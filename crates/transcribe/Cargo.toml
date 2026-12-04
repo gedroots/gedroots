@@ -1,0 +1,21 @@
+[package]
+name = "gedroots-transcribe"
+version = "0.1.0"
+edition = "2024"
+description = "Local transcription of record images for GEDRoots (LightOnOCR through llama.cpp)"
+repository.workspace = true
+license.workspace = true
+
+[dependencies]
+# llama.cpp, built from source (needs CMake and a C++ compiler), with the vision
+# models (mtmd). Exact version: the bindings change often.
+llama-cpp-2 = { version = "=0.1.161", default-features = false, features = ["mtmd"] }
+# The versions the app already uses.
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "tiff", "webp"] }
+ureq = { version = "2", features = ["native-certs"] }
+dirs = "6"
+sha2 = "0.10"
+
+# Apple GPUs through Metal. Elsewhere the CPU for now (Vulkan later).
+[target.'cfg(target_os = "macos")'.dependencies]
+llama-cpp-2 = { version = "=0.1.161", default-features = false, features = ["mtmd", "metal"] }
