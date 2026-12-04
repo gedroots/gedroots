@@ -47,6 +47,10 @@ pub(super) struct ResearchState {
 pub(super) struct Live {
     /// The lead it last noted something on (key).
     pub lead: Option<String>,
+    /// The person whose sheet it last read, or whose lead it last noted on.
+    pub person: Option<String>,
+    /// The sidebar's short line when the last call was a note: the lead's title (“Death of …”).
+    pub about: Option<String>,
     /// What it did, in the interface's language.
     pub text: String,
     pub at: std::time::Instant,
@@ -144,7 +148,7 @@ fn result_icon(r: SearchResult) -> (IconName, Hsla) {
 fn agent_label(agent: &str) -> String {
     match agent {
         gedcom::research_log::UNKNOWN_AGENT => t!("research.by_agent").into_owned(),
-        name => name.to_string(),
+        name => crate::agent::display_name(name),
     }
 }
 
@@ -240,15 +244,15 @@ impl Workspace {
             .map(|(a, l)| (a.as_str(), l))
     }
 
-    /// An agent is working on this tree now.
-    pub(super) fn agent_working(&self) -> bool {
-        self.research.live.values().any(|l| l.at.elapsed() < LIVE)
-    }
-
     /// An agent called a tool: the Research page shows it while it works.
     pub(crate) fn agent_activity(&mut self, a: crate::agent::Activity, cx: &mut Context<Self>) {
         use crate::agent::{Doing, NoteKind};
         let name = |x: &str| self.doc.as_ref().map(|d| d.ged.person_ref(x).name).unwrap_or_default();
+        let person = match &a.doing {
+            Doing::ReadsPerson(x) => Some(x.clone()),
+            Doing::Notes { lead, .. } => lead.split('|').next().map(str::to_string),
+            _ => None,
+        };
         let (text, lead) = match a.doing {
             Doing::Resume => (t!("research.activity.resume"), None),
             Doing::ReadsPerson(x) => (t!("research.activity.person", name = name(&x)), None),
@@ -269,10 +273,22 @@ impl Workspace {
             Doing::ProposesChapter => (t!("research.activity.chapter"), None),
             Doing::ReadsQuality => (t!("research.activity.quality"), None),
         };
+        // When it notes on a lead, the sidebar names the lead (“Death of …”).
+        let about = lead.as_ref().and_then(|k| self.lead(k)).map(lead_title);
         let at = std::time::Instant::now();
-        let entry = self.research.live.entry(a.agent).or_insert(Live { lead: None, text: String::new(), at });
+        let entry = self.research.live.entry(a.agent).or_insert(Live {
+            lead: None,
+            person: None,
+            about: None,
+            text: String::new(),
+            at,
+        });
         entry.text = text.into_owned();
         entry.at = at;
+        entry.about = about;
+        if person.is_some() {
+            entry.person = person;
+        }
         // It stays on its lead until it notes something on another one.
         if lead.is_some() {
             entry.lead = lead;
@@ -394,8 +410,8 @@ impl Workspace {
         self.edit_ged(move |g| g.set_research_state(&owner, goal, state, ""), msg, window, cx);
     }
 
-    /// Copy Request for the Agent: what to paste in the agent's conversation.
-    pub(super) fn copy_agent_request(&mut self, key: String, cx: &mut Context<Self>) {
+    /// Ask the Agent on a lead: the request opens in the agent, typed in but not sent.
+    pub(super) fn ask_agent(&mut self, key: String, cx: &mut Context<Self>) {
         let Some(l) = self.lead(&key) else { return };
         let goal = match l.goal {
             Goal::Birth => "birth",
@@ -404,9 +420,87 @@ impl Workspace {
             Goal::Parents => "parents",
         };
         let text = t!("research.agent_request", lead = lead_title(l), person = l.person.id, goal = goal).into_owned();
-        cx.write_to_clipboard(ClipboardItem::new_string(text));
-        self.set_status(t!("research.request_copied"), false);
+        self.send_to_agent(text, cx);
+    }
+
+    /// Ask the Agent on a person: find the records missing on their sheet.
+    pub(super) fn ask_agent_about(&mut self, xref: String, cx: &mut Context<Self>) {
+        let Some(doc) = self.doc.as_ref() else { return };
+        let name = doc.ged.person_ref(&xref).name;
+        let text = t!("research.agent_request_person", name = name, person = xref).into_owned();
+        self.send_to_agent(text, cx);
+    }
+
+    /// Opens the agent on a new conversation with the request typed in (its link), and copies the
+    /// request as well: an agent with no link, or not installed, gets it by pasting.
+    fn send_to_agent(&mut self, text: String, cx: &mut Context<Self>) {
+        cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
+        let opened = crate::agent::current_client().and_then(|c| Some((c.product()?, c.ask_link(&text)?)));
+        match opened {
+            Some((agent, link)) => {
+                cx.open_url(&link);
+                self.set_status(t!("research.request_opened", agent = agent), false);
+            }
+            None => self.set_status(t!("research.request_copied"), false),
+        }
         cx.notify();
+    }
+
+    /// The agent that worked last on this tree, while it counts as working.
+    fn agent_now(&self) -> Option<(&str, &Live)> {
+        self.research
+            .live
+            .iter()
+            .filter(|(_, l)| l.at.elapsed() < LIVE)
+            .max_by_key(|(_, l)| l.at)
+            .map(|(a, l)| (a.as_str(), l))
+    }
+
+    /// Shows what the agent is on: its lead on the Research page, else the person it reads.
+    fn follow_agent(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some((_, live)) = self.agent_now() else { return };
+        let (lead, person) = (live.lead.clone(), live.person.clone());
+        if let Some(key) = lead.filter(|k| self.lead(k).is_some()) {
+            self.show_view(View::Research, window, cx);
+            self.select(key, window, cx);
+        } else if let Some(x) = person {
+            self.goto(x, window, cx);
+        }
+    }
+
+    /// Sidebar, under “To Review”: the agent at work and what it last did, on every page. A click
+    /// shows what it is on.
+    pub(super) fn render_agent_presence(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let (agent, live) = self.agent_now()?;
+        let target = live.lead.is_some() || live.person.is_some();
+        Some(
+            v_flex()
+                .id("agent-presence")
+                .mt_1()
+                .px_2()
+                .py_1p5()
+                .gap_0p5()
+                .rounded(theme::RADIUS_SM)
+                .text_sm()
+                .when(target, |d| d.cursor_pointer().hover(|d| d.bg(theme::hover())))
+                .child(
+                    h_flex()
+                        .gap_2()
+                        .items_center()
+                        .child(working("agent-presence-working", 14.))
+                        .child(div().min_w_0().truncate().font_weight(FontWeight::SEMIBOLD).child(agent_label(agent))),
+                )
+                .child(
+                    div()
+                        .pl(px(22.))
+                        .text_xs()
+                        .text_color(theme::muted())
+                        .line_clamp(2)
+                        .child(live.about.clone().unwrap_or_else(|| live.text.clone())),
+                )
+                .when(target, |d| d.on_click(cx.listener(|this, _, w, cx| this.follow_agent(w, cx))))
+                .into_any_element(),
+        )
     }
 
     /// Enter Record… on a lead: choose the source, then the record opens with its event and its
@@ -446,9 +540,7 @@ impl Workspace {
                 if ignored { label::resume_lead() } else { label::ignore_lead() },
                 move |this, w, cx| this.set_lead_ignored(k2.clone(), !ignored, w, cx),
             ))
-            .item(menus::act(&ws, label::copy_agent_request(), move |this, _, cx| {
-                this.copy_agent_request(k3.clone(), cx)
-            }))
+            .item(menus::act(&ws, label::ask_agent(), move |this, _, cx| this.ask_agent(k3.clone(), cx)))
             .separator()
             .item(menus::act(&ws, t!("research.open_person"), move |this, w, cx| this.goto(person.clone(), w, cx)))
         })

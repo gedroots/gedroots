@@ -74,7 +74,7 @@ actions!(
         NoteSearch,
         IgnoreLead,
         ResumeLead,
-        CopyAgentRequest,
+        AskAgent,
         // Source
         NewSource,
         NewRepository,
@@ -460,8 +460,8 @@ pub mod label {
     pub fn resume_lead() -> SharedString {
         t!("cmd.resume_lead").into()
     }
-    pub fn copy_agent_request() -> SharedString {
-        t!("cmd.copy_agent_request").into()
+    pub fn ask_agent() -> SharedString {
+        t!("cmd.ask_agent").into()
     }
     pub fn add_event() -> SharedString {
         t!("cmd.add_event").into()
@@ -801,7 +801,7 @@ fn palette_only() -> Vec<(SharedString, Vec<Item>)> {
                 a(t!("cmd.relative_events"), ToggleRelativeEvents),
                 Sub(
                     t!("menu.research").into(),
-                    vec![a(label::note_search(), NoteSearch), a(label::copy_agent_request(), CopyAgentRequest)],
+                    vec![a(label::note_search(), NoteSearch), a(label::ask_agent(), AskAgent)],
                 ),
             ],
         ),

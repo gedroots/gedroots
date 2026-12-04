@@ -224,6 +224,21 @@ pub(crate) fn note_client(name: &str) {
     }
 }
 
+/// The agent a request goes to: the one connected since launch, else the one chosen in the
+/// “AI Agents” window.
+pub fn current_client() -> Option<clients::Client> {
+    let connected = last_client().map(|(n, _)| clients::Client::from_client_info(&n));
+    connected.filter(|c| *c != clients::Client::Other).or_else(|| clients::Client::from_id(&load().client))
+}
+
+/// Name to show for an agent, from the name it gave when connecting (`claude-code` → Claude Code).
+pub fn display_name(client_info: &str) -> String {
+    clients::Client::from_client_info(client_info)
+        .product()
+        .map(str::to_string)
+        .unwrap_or_else(|| client_info.to_string())
+}
+
 pub fn status() -> Status {
     STATUS.lock().unwrap_or_else(|e| e.into_inner()).clone()
 }

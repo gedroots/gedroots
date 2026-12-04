@@ -119,9 +119,13 @@ state (in progress, to find, no result, ignored; the leads in progress show what
 and for each lead the agent working on it now with its last action, its clues with what speaks for
 and against, the last handoff (folded) and its next search, what is known with the record to find,
 its estimated years and why, where to look and the log, each agent's entries marked with its name. What agents do live comes from their
-tool calls and is never kept (a green dot on Research while one is at work, gone two minutes after
-its last call); what they note is in the file. Copy Request for the Agent (the lead's context
-menu) puts a request for one lead on the clipboard, to paste in the agent's conversation.
+tool calls and is never kept: under To Review, the sidebar shows the agent at work and its last
+call on every page (gone two minutes after it), and a click shows the lead or the person it is on.
+What they note is in the file. Ask the Agent (Person › Research, the lead's context menu; on the
+Individuals page, the person shown) opens the agent's own link on a new conversation with the
+request typed in and not sent (`claude-cli://open?q=` for Claude Code, `claude://claude.ai/new?q=`
+for Claude Desktop, `codex://new?prompt=` for Codex, `cursor://anysphere.cursor-deeplink/prompt?text=`
+for Cursor); the request is copied as well, the only path for agents with no such link.
 
 ## Proposals and review
 
