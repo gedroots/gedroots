@@ -151,6 +151,19 @@
     }
     if (best) return done(best, 'file');
 
+    // A record page that only shows a thumbnail but links its scan's IIIF image (Open Archives:
+    // `/viewer/iiif.php?…&info_json=…/info.json`): that image, when the page links exactly one.
+    const linked = new Set(
+      [...document.querySelectorAll('a[href]')]
+        .map((a) => decodeURIComponent(a.href).match(/(https?:\/\/[^\s?&#]+)\/info\.json/))
+        .filter(Boolean)
+        .map((m) => m[1]),
+    );
+    if (linked.size === 1) {
+      const b = await iiif([...linked][0]);
+      if (b) return done(b, 'iiif');
+    }
+
     // 4. The viewer's canvas, once it shows something: an empty or all-black canvas (the viewer
     //    still loading) is not an image. A canvas drawn from another site's images cannot be read.
     const canvas = [...document.querySelectorAll('canvas')].sort((a, b) => b.width * b.height - a.width * a.height)[0];
