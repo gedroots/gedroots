@@ -24,6 +24,13 @@
     const b = await r.blob();
     return b.type.startsWith('image/') && b.size > 20000 ? b : null;
   };
+  // A page of a register, not a banner or a background: large on both sides, not a strip.
+  const looksLikeRecord = async (b) => {
+    const bitmap = await createImageBitmap(b).catch(() => null);
+    if (!bitmap) return false;
+    const [w, h] = [bitmap.width, bitmap.height];
+    return Math.min(w, h) >= 1000 && Math.max(w, h) / Math.min(w, h) <= 2.2;
+  };
   const json = async (url) => {
     const r = await fetch(url, { credentials: 'include' }).catch(() => null);
     return r && r.ok ? r.json().catch(() => null) : null;
@@ -88,11 +95,12 @@
       break;
     }
 
-    // 3. The largest image downloaded, then the largest shown.
+    // 3. The largest image downloaded, then the largest shown, if it looks like a record (a notice
+    //    page's background or banner is not one). Style sheets' images are never records.
     const skip = /thumb|vignette|miniature|logo|icon|sprite|picto|banner|avatar/i;
     const entries = performance.getEntriesByType('resource');
     const candidates = entries
-      .filter((e) => /\.(jpe?g|png|webp)(\?|$)/i.test(e.name) && !skip.test(e.name))
+      .filter((e) => e.initiatorType !== 'css' && /\.(jpe?g|png|webp)(\?|$)/i.test(e.name) && !skip.test(e.name))
       .sort((a, b) => (b.decodedBodySize || 0) - (a.decodedBodySize || 0))
       .slice(0, 3)
       .map((e) => e.name);
@@ -103,7 +111,7 @@
     let best = null;
     for (const url of [...candidates, ...shown.slice(0, 1)]) {
       const b = await image(url);
-      if (b && (!best || b.size > best.size)) best = b;
+      if (b && (!best || b.size > best.size) && (await looksLikeRecord(b))) best = b;
     }
     if (best) return done(best, 'file');
 

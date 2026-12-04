@@ -27,11 +27,21 @@
       const box = overlay(button);
       if (!box || !TERMS.test(box.innerText || '')) continue;
       done = true;
+      observer.disconnect();
       button.click();
       return;
     }
   };
-  const observer = new MutationObserver(tryAccept);
+  // Viewers restyle the page all the time (zoom, pan): look at most every 250 ms.
+  let pending = false;
+  const observer = new MutationObserver(() => {
+    if (pending || done) return;
+    pending = true;
+    setTimeout(() => {
+      pending = false;
+      tryAccept();
+    }, 250);
+  });
   const start = () => {
     observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style'] });
     tryAccept();
