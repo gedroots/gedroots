@@ -7,8 +7,18 @@
 (() => {
   if (window.top !== window || window.__gedroots) return;
   window.__gedroots = true;
-  const TERMS = /conditions\s+(g[ée]n[ée]rales\s+)?de\s+r[ée]-?utilisation|r[ée]utilisation\s+des\s+(donn[ée]es|images|informations\s+publiques)|terms\s+of\s+re-?use|re-?use\s+conditions/i;
-  const ACCEPT = /^(j['’]\s?accepte|accepter|accepte|accept|i\s+accept|i\s+agree|j['’]ai\s+compris)\b/i;
+  // The conditions' names, by language: French, English, German, Italian, Dutch, Spanish.
+  const TERMS = new RegExp([
+    'conditions\\s+(g[ée]n[ée]rales\\s+)?de\\s+r[ée]-?utilisation', 'r[ée]utilisation\\s+des\\s+(donn[ée]es|images|informations\\s+publiques)',
+    'terms\\s+of\\s+(re-?)?use', 're-?use\\s+conditions',
+    'nutzungsbedingungen', 'condizioni\\s+(d[\'’]uso|di\\s+(ri)?utilizzo)', 'gebruiksvoorwaarden', 'condiciones\\s+de\\s+(uso|reutilizaci[óo]n)',
+  ].join('|'), 'i');
+  // Their accept buttons, in the same languages.
+  const ACCEPT = new RegExp('^(' + [
+    'j[\'’]\\s?accepte', 'accepter', 'accepte', 'j[\'’]ai\\s+compris', 'accept', 'i\\s+accept', 'i\\s+agree',
+    'akzeptieren', 'zustimmen', 'ich\\s+stimme\\s+zu', 'einverstanden', 'accetto', 'accetta', 'akkoord', 'ik\\s+ga\\s+akkoord', 'accepteren',
+    'acepto', 'aceptar',
+  ].join('|') + ')\\b', 'i');
   const visible = (e) => !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length);
   let done = false;
   // The dialog that holds a button: the nearest overlay above it (a fixed layer, or a dialog).
@@ -25,7 +35,9 @@
     for (const button of buttons) {
       if (!visible(button) || !ACCEPT.test((button.innerText || button.value || '').trim())) continue;
       const box = overlay(button);
-      if (!box || !TERMS.test(box.innerText || '')) continue;
+      const text = (box && box.innerText) || '';
+      // A cookie banner is never answered, even when it names the conditions.
+      if (!TERMS.test(text) || /cookie/i.test(text)) continue;
       done = true;
       observer.disconnect();
       button.click();
