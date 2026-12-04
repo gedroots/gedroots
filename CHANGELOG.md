@@ -1,5 +1,14 @@
 # Changelog
 
+## [2026.12.0](https://github.com/gedroots/gedroots/releases/tag/v2026.12.0) - 2026-12-04
+
+### 🔄 Changed
+
+- Paste or drop an act image to open Record Entry by @antoninguyot in [#190](https://github.com/gedroots/gedroots/pull/190)
+- Open a lead's registers online by @antoninguyot in [#189](https://github.com/gedroots/gedroots/pull/189)
+- One-click connection and GEDRoots cards in the agent's chat by @antoninguyot in [#193](https://github.com/gedroots/gedroots/pull/193)
+- Show the agent at work and hand it requests without copy-paste by @antoninguyot in [#191](https://github.com/gedroots/gedroots/pull/191)
+
 ## [2026.11.11](https://github.com/gedroots/gedroots/releases/tag/v2026.11.11) - 2026-11-09
 
 ### 🔄 Changed
