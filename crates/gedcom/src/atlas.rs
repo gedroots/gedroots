@@ -34,7 +34,8 @@ pub struct Country {
     /// Kinds of records, best first.
     #[serde(default)]
     pub records: Vec<Record>,
-    /// Archives putting registers online, by region (French départements).
+    /// Archives putting registers online: for the whole country, or by region (French
+    /// départements).
     #[serde(default)]
     pub archives: Vec<Archives>,
 }
@@ -43,8 +44,13 @@ pub struct Country {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Archives {
-    /// Names of the region found in places (“Haute-Loire”), compared without case or accents.
+    /// Names of the region found in places (“Haute-Loire”), compared without case or accents;
+    /// none for the whole country.
+    #[serde(default)]
     pub region: Vec<String>,
+    /// Kinds of records they hold; none for all.
+    #[serde(default)]
+    pub records: Vec<RecordType>,
     /// Page listing the registers of the region (often a search form).
     pub url: String,
     /// Address of the registers of one town, with variables: `{town}`, `{TOWN}` (capitals without
@@ -202,11 +208,15 @@ pub fn by_code(code: &str) -> Option<&'static Country> {
     COUNTRIES.iter().find(|p| p.code.eq_ignore_ascii_case(code))
 }
 
-/// Archives of the region named in `place`, in `country`.
-pub fn archives_of(country: &'static Country, place: &str) -> Option<&'static Archives> {
+/// Archives holding the `record` registers of `place`, in `country`: those of the region named in
+/// the place, otherwise those of the whole country.
+pub fn archives_of(country: &'static Country, place: &str, record: RecordType) -> Option<&'static Archives> {
     let parts: Vec<String> =
         place.split([',', '(', ')']).map(|s| sort_key(s.trim())).filter(|s| !s.is_empty()).collect();
-    country.archives.iter().find(|a| a.region.iter().any(|r| parts.contains(&sort_key(r))))
+    let holding = || country.archives.iter().filter(|a| a.records.is_empty() || a.records.contains(&record));
+    holding()
+        .find(|a| a.region.iter().any(|r| parts.contains(&sort_key(r))))
+        .or_else(|| holding().find(|a| a.region.is_empty()))
 }
 
 /// Country of the country named in a place (“Agneaux, Manche, France”, “Agneaux (Manche, France)”):
@@ -262,19 +272,31 @@ mod tests {
     #[test]
     fn archives_of_a_town() {
         let fr = by_code("FR").unwrap();
-        let rhone = archives_of(fr, "Lucenay, 69480, Rhône, Auvergne-Rhône-Alpes, France").unwrap();
+        let civil = RecordType::CivilRegistration;
+        let church = RecordType::ChurchRegisters;
+        let rhone = archives_of(fr, "Lucenay, 69480, Rhône, Auvergne-Rhône-Alpes, France", civil).unwrap();
         let (url, town) = rhone.url_for("Saint-Germain-au-Mont-d'Or", Some((1792, 1868)));
         assert!(town);
         assert!(url.contains("GeographicName=SAINT-GERMAIN-AU-MONT-D%27OR&2-date_begin=1792&2-date_end=1868"), "{url}");
-        let marne = archives_of(fr, ", La Celle-sous-Chantemerle, 51260, Marne, Grand Est, France").unwrap();
+        let marne = archives_of(fr, ", La Celle-sous-Chantemerle, 51260, Marne, Grand Est, France", civil).unwrap();
         assert!(
             marne.url_for("La Celle-sous-Chantemerle", None).0.contains("Celle-sous-Chantemerle%20%28La%29%20(Marne")
         );
         // Bouches-du-Rhône is not Rhône, Haute-Loire is not Loire.
-        assert!(archives_of(fr, "Marseille, Bouches-du-Rhône, France").unwrap().url.contains("archives13"));
-        assert!(archives_of(fr, "Raucoules, Haute-Loire, France").unwrap().url.contains("archives43"));
-        let (url, town) = archives_of(fr, "Unias, Loire, France").unwrap().url_for("Unias", None);
+        assert!(archives_of(fr, "Marseille, Bouches-du-Rhône, France", civil).unwrap().url.contains("archives13"));
+        assert!(archives_of(fr, "Raucoules, Haute-Loire, France", civil).unwrap().url.contains("archives43"));
+        let (url, town) = archives_of(fr, "Unias, Loire, France", civil).unwrap().url_for("Unias", None);
         assert!(!town && url.contains("archives.loire.fr"));
+        // A country's archives, by kind of records; other countries through the generic file.
+        let de = by_code("DE").unwrap();
+        assert!(archives_of(de, "Münster, Nordrhein-Westfalen, Deutschland", church).is_some());
+        assert!(archives_of(de, "Münster, Nordrhein-Westfalen, Deutschland", civil).is_none());
+        let nl = archives_of(by_code("NL").unwrap(), "Utrecht, Nederland", civil).unwrap();
+        let (url, town) = nl.url_for("Utrecht", Some((1800, 1810)));
+        assert!(town && url.contains("eventplace=Utrecht"), "{url}");
+        let no = archives_of(generic(), "Bergen, Hordaland, Norge", church).unwrap();
+        assert!(no.url_for("Bergen", Some((1800, 1810))).0.contains("s=Bergen&from=1800&to=1810"));
+        assert!(archives_of(generic(), "Lisboa, Portugal", church).is_none());
     }
 
     #[test]

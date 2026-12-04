@@ -817,6 +817,7 @@ impl<'g> Context<'g> {
     fn archive_link(
         &self,
         country: &'static Country,
+        record: RecordType,
         place: &str,
         used: &[UsedRegister],
         years: Option<Years>,
@@ -828,7 +829,7 @@ impl<'g> Context<'g> {
         if let Some(r) = used.iter().find(|r| !r.link.is_empty() && near(r)) {
             return Some(ArchiveLink { kind: LinkKind::Register, url: r.link.clone() });
         }
-        let a = atlas::archives_of(country, place)?;
+        let a = atlas::archives_of(country, place, record)?;
         let (url, town) = a.url_for(&self.g.commune(place), years.map(|y| (y.from, y.to)));
         Some(ArchiveLink { kind: if town { LinkKind::Town } else { LinkKind::Archives }, url })
     }
@@ -1274,7 +1275,7 @@ impl Gedcom {
                     RecordType::CivilRegistration | RecordType::ChurchRegisters | RecordType::RegistrationIndex
                         if !place.is_empty() =>
                     {
-                        ctx.archive_link(country, place, &used_registers, years.or(l.years))
+                        ctx.archive_link(country, record, place, &used_registers, years.or(l.years))
                     }
                     _ => None,
                 };
