@@ -32,14 +32,14 @@
     return b.type.startsWith('image/') && b.size > 20000 ? b : null;
   };
   // A page of a register, not a banner or a background: not a strip, and large, or shown large
-  // (an image that fills half the window is what the person is reading: PARES shows 878×1260).
+  // (an image that fills most of the window's height or width is what the person is reading:
+  // PARES shows 878×1260, portrait in a landscape window).
   const looksLikeRecord = async (b, shownLarge) => {
     const bitmap = await createImageBitmap(b).catch(() => null);
     if (!bitmap) return false;
     const [w, h] = [bitmap.width, bitmap.height];
     return Math.max(w, h) / Math.min(w, h) <= 2.2 && (Math.min(w, h) >= 1000 || (shownLarge && Math.min(w, h) >= 500));
   };
-  const viewport = window.innerWidth * window.innerHeight;
   const json = async (url) => {
     const r = await get(url);
     return r && r.ok ? r.json().catch(() => null) : null;
@@ -62,14 +62,20 @@
     const loaded = performance.getEntriesByType('resource').map((e) => e.name);
     const IIIF = /^(.*?)\/(full|square|\d+,\d+,\d+,\d+|pct:[\d.,]+)\/(full|max|\^?!?\d*,?\d*|pct:[\d.]+)\/!?\d+(\.\d+)?\/(default|color|gray|bitonal|native)\.(jpg|jpeg|png|webp)(\?.*)?$/i;
     const here = decodeURIComponent(location.href);
+    // The IIIF image a loaded URL belongs to: a tile, or its info.json (a viewer asks the
+    // info.json of a new view before any tile).
+    const iiifBase = (url) => {
+      const m = url.match(IIIF) || url.match(/^(.*)\/info\.json(\?.*)?$/);
+      return m ? m[1] : null;
+    };
 
     // 1. The file named like the view in the page's address.
     const ids = new Set(here.split(/[/?&=#]/).map((s) => s.replace(/\.(jpe?g|png|webp|tiff?|jp2)$/i, '')).filter((s) => s.length >= 6 && /\d/.test(s)));
     for (let i = loaded.length - 1; i >= 0; i--) {
       const url = loaded[i];
-      const m = url.match(IIIF);
-      if (m && ids.has(stem(m[1]))) {
-        const b = await iiif(m[1]);
+      const base = iiifBase(url);
+      if (base && ids.has(stem(base))) {
+        const b = await iiif(base);
         if (b) return done(b, 'iiif');
       } else if (/\.(jpe?g|png|webp)(\?|$)/i.test(url) && ids.has(stem(url))) {
         const b = await image(url);
@@ -78,10 +84,10 @@
     }
     // The view named in the address, not loaded yet, on the image server of a view that was
     // (Antenati: `…/detail/…/w63MDK6`, images at `iiif/2/w63MDK6`).
-    const last = [...loaded].reverse().map((u) => u.match(IIIF)).find(Boolean);
+    const last = [...loaded].reverse().map(iiifBase).find(Boolean);
     const named = stem(location.href);
-    if (last && named.length >= 6 && /\d/.test(named) && stem(last[1]) !== named) {
-      const b = await iiif(last[1].replace(/\/[^/]+$/, '/' + named));
+    if (last && named.length >= 6 && /\d/.test(named) && stem(last) !== named) {
+      const b = await iiif(last.replace(/\/[^/]+$/, '/' + named));
       if (b) return done(b, 'iiif');
     }
 
@@ -106,7 +112,7 @@
     }
     // Otherwise the image whose tiles the page loaded last.
     if (last) {
-      const b = await iiif(last[1]);
+      const b = await iiif(last);
       if (b) return done(b, 'iiif');
     }
     // Deep Zoom tiles of an IIPImage server, which also speaks IIIF (Porta fontium:
@@ -136,7 +142,7 @@
     const large = new Set();
     if (shown) {
       const r = shown.getBoundingClientRect();
-      if (r.width * r.height >= viewport / 2) large.add(shown.src);
+      if (r.height >= 0.6 * window.innerHeight || r.width >= 0.6 * window.innerWidth) large.add(shown.src);
     }
     let best = null;
     for (const url of [...candidates, ...(shown ? [shown.src] : [])]) {
