@@ -1,0 +1,108 @@
+---
+title: Reading old records on your own computer
+type: blog
+date: 2026-12-05
+description: We tested nine small transcription models on newspapers, handwritten registers and Fraktur, then adapted the best one to the way genealogists check names.
+authors: GEDRoots
+---
+
+*December 5, 2026*
+
+Most of genealogy is reading. A birth register, a census page or a newspaper notice holds a handful of facts, and you copy them out by hand before you can enter them in your tree. GEDRoots already lets an [AI agent](/workflows/ai-agents) read record images for you, but an agent needs a network connection, an account and some setup. We wanted to know whether a small model, running on your own computer and offline, could give you a useful first draft.
+
+This post describes the benchmark we ran, what we built from it, and what is still missing. Short version: one model stood out, it is good on print and fair on handwriting, and it gets exactly the wrong words wrong. Most of the work went into dealing with that last part.
+
+## The test set
+
+We picked nine images that look like what genealogists actually transcribe:
+
+| Kind | Samples |
+| --- | --- |
+| Printed, French | Four columns from French-language newspapers of Maine (1897 and 1906): births with godparents, marriages, a parish register, an obituary. One of them is worn and blurry. |
+| Printed, other languages | A German column in Fraktur (*Indiana Tribüne*, 1902) and a Spanish list of deaths (*El Fronterizo*, Tucson, 1897). |
+| Handwritten | A French birth record from 1870, a military register form from 1890 (printed with handwriting), and a page of the 1872 French census (a handwritten table). |
+
+The newspapers are public domain and come from the Library of Congress's [Chronicling America](https://chroniclingamerica.loc.gov). The three handwritten documents come from a family tree and concern people who died long ago.
+
+![Birth notices with godparents from a French-language newspaper of Maine, 1897. The third notice prints "Jeseph".](./images/naissances-1897.jpg)
+
+The usual measure for this task is the character error rate: the share of characters that differ from a reference transcription. It is a poor measure for genealogy. A transcription can get 94 % of the characters right and still misspell the father's surname, and that is the only part you needed. So we also listed the **key facts** of each image (names, dates, ages, places, 134 in all) and counted those read exactly, accents included.
+
+All runs used the same cloud machine: 4 CPU cores, 15 GB of memory, no GPU. A recent laptop, especially a Mac with Apple silicon, should be faster, but we have not measured it yet.
+
+## Results
+
+| Model | Key facts found | Median time per image |
+| --- | --- | --- |
+| **LightOnOCR-3 1B** | **113 / 134 (84 %)** | 22 s |
+| GLM-OCR 0.9B | 94 / 134 (70 %) | 30 s |
+| Granite Docling V2 2B | 92 / 134 (69 %) | 100 s |
+| Qwen3-VL 2B | 81 / 134 (60 %) | 40 s |
+| PP-OCRv6 (French) | 76 / 134 (57 %) | 3 s |
+| Granite Docling V2 500M | 75 / 134 (56 %) | 23 s |
+| LightOnOCR-3 0.8B | 75 / 134 (56 %) | 11 s |
+| PaddleOCR-VL 1.6 | 72 / 134 (54 %) | 44 s |
+| Tesseract 5 | 57 / 134 (43 %) | 0.4 s |
+
+We started this benchmark for [Granite Docling V2](https://huggingface.co/blog/ibm-granite/granite-docling-v2-compact-vision-language-models), which IBM had just released. It reads clean print almost perfectly, and it read the Fraktur column better than any other model. But [LightOnOCR-3 1B](https://huggingface.co/lightonai) from LightOn won overall, and by the widest margin where genealogists need it: 15 of 19 facts on the 1870 birth record and 22 of 28 cells of the census table, where most models fell apart.
+
+On the two cleanest printed columns, every system was close to perfect, including Tesseract, which is 50 times faster. The differences are all in worn print, tables and handwriting.
+
+### What the numbers hide
+
+- **Fluent text with wrong names.** On handwriting, models do not produce gibberish. They produce smooth, plausible French with the proper nouns quietly replaced: *Dorne* for Dorme, *Lézanne* or *Cézanne* for Sézanne, *Juyot* for Guyot. One model invented *Jérusalem* as a first name. Someone skimming the text will not notice.
+- **Silent omissions.** The smallest Granite model skipped a whole line of a parish register and merged two deaths into one, with no sign that anything was missing.
+- **Whole pages.** Every model shrinks the image to fit its input. On a full newspaper page, small type becomes unreadable and the model invents names. The same column, cropped, came out almost perfect.
+- **Loops.** On forms and tables, some models repeat the same token until they run out of room ("2, 2, 2, 2…"). Any integration has to detect this and stop.
+
+### Compared with an AI agent
+
+We also gave the nine images to three AI agents (Claude, through Claude Code), with no access to the reference transcriptions. They found **128 of 134** facts, against 111 for the local model running in GEDRoots' engine. On the three handwritten documents the gap is wide: 52 of 56 facts for the agents, 40 for the local model. Most of the agents' misses were not misreadings: an accent the print does not have, or a village name where our reference turned out to be wrong.
+
+One caveat: we wrote the references with the help of Claude, zooming into each image, so the agents and the references could share a mistake. The gap on handwriting is too large to come from that alone.
+
+So the local model does not replace an agent. It gives a free, offline, immediate first draft, close to the agent on clean print and clearly behind it on handwriting and Fraktur.
+
+## Adapting it to genealogy
+
+A first draft that hides its mistakes in the names is dangerous for a family tree. Most of the design work went into making those mistakes visible.
+
+### Mark the words to check
+
+While it writes each word, the model knows how sure it is. We keep the probability of every token and give each word the confidence of its least certain token. Words under 60 % are marked as **words to check**.
+
+On the 1870 birth record, the words under that threshold were exactly the misread ones: *Dorne* (0.21), *Sézanne*, *Mearcoult*, and *précaution* where the clerk wrote *présentation*. On the military form, *Juyot* and the misread first name. On the births column, only one word was flagged: *Jeseph*. Look closely at the third notice in the scan above: the newspaper itself printed *Jeseph*. The model read it correctly and was right to be unsure.
+
+### Use the tree, but never silently
+
+The obvious next idea is to correct the words using the names already in your tree. We tried it on the benchmark, with the 1,158 names, places and occupations of the tree the handwritten records come from. On handwriting it helped: the local model went from 41 to 45 of 56 facts. But it also made confident mistakes. *Sézanne*, a town that was not in the tree, became *Suzanne*, a first name that was. And on the newspapers, which are about people outside the tree, the total fell from 113 to 107.
+
+We also looked at two other ways to bring in the tree:
+
+- **Fine-tuning a model on your own tree** teaches it a handwriting and a page layout, not a list of names. It needs hundreds of corrected lines and a GPU. Not useful today.
+- **Giving the tree to the model in a prompt** is not possible: this model takes an image and returns text, with no instructions.
+
+So the tree comes in when you review, not in the model. The plan is to underline each word to check and, when you click it, suggest the closest names from your tree: first the people already linked to the record, then their relatives, then the rest of the tree. You choose, or keep the word as read.
+
+### Read the right part of the page
+
+Because models lose small type on a whole page, the engine cuts tall images into strips, at the emptiest row between two lines of text. The plan for the record editor is to let you draw the area you want to transcribe on the image.
+
+### Run it inside the app
+
+GEDRoots is written in Rust. LightOnOCR runs in [llama.cpp](https://github.com/ggml-org/llama.cpp), a C++ runtime we can build into the app through the `llama-cpp-2` crate, with Metal on macOS and the CPU elsewhere. Granite Docling V2, at the time of writing, does not run in llama.cpp yet, which was another reason to set it aside.
+
+Two details cost us more time than the rest:
+
+- The version of llama.cpp we use enlarges every image to 1,540 pixels before reading it. A small newspaper crop took 124 seconds instead of 13. The engine now tells it to keep each image at its own size.
+- Built without the right options, llama.cpp's code for Intel and AMD processors runs without their vector instructions, several times slower. The engine turns them on for llama.cpp alone and checks at startup that the processor supports them.
+
+The model is about 1.1 GB. It is not part of the installer: GEDRoots downloads it the first time you use transcription, from a community conversion of LightOnOCR to the llama.cpp format, pinned to a fixed version and checked by its SHA-256 fingerprint. After that, everything stays on your computer.
+
+## Where this stands
+
+- **The engine** (the model, the strips, the words to check, the download) is written and under review. It is not in a release yet, and it has only been run on Linux so far.
+- **The record editor action**, with the drawn area and the progress bar, and the **tree suggestions** come next.
+- **The AI agent** stays the better reader for handwriting and Fraktur, and remains the way to go for hard records.
+
+We are still looking at ways to close the gap on handwriting: letting the model compare the candidate names from your tree against the image itself, instead of picking by spelling, and training a model once on openly published datasets of old French handwriting. We will write about what works when it does.
