@@ -18,8 +18,15 @@
     for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
     return btoa(s);
   };
-  const image = async (url) => {
+  // With the page's session; an image server of another site may refuse that (CORS) and accept
+  // the request without it (Antenati).
+  const get = async (url) => {
     const r = await fetch(url, { credentials: 'include' }).catch(() => null);
+    if (r && r.ok) return r;
+    return fetch(url, { credentials: 'omit' }).catch(() => null);
+  };
+  const image = async (url) => {
+    const r = await get(url);
     if (!r || !r.ok) return null;
     const b = await r.blob();
     return b.type.startsWith('image/') && b.size > 20000 ? b : null;
@@ -32,7 +39,7 @@
     return Math.min(w, h) >= 1000 && Math.max(w, h) / Math.min(w, h) <= 2.2;
   };
   const json = async (url) => {
-    const r = await fetch(url, { credentials: 'include' }).catch(() => null);
+    const r = await get(url);
     return r && r.ok ? r.json().catch(() => null) : null;
   };
   // The whole image at full size, from a IIIF Image API service.
@@ -96,13 +103,15 @@
     }
 
     // 3. The largest image downloaded, then the largest shown, if it looks like a record (a notice
-    //    page's background or banner is not one). Style sheets' images are never records.
+    //    page's background or banner is not one). Style sheets' images are never records. An image
+    //    may have no extension (Matricula serves them through `/image/…`): its type says.
     const skip = /thumb|vignette|miniature|logo|icon|sprite|picto|banner|avatar/i;
     const entries = performance.getEntriesByType('resource');
     const candidates = entries
-      .filter((e) => e.initiatorType !== 'css' && /\.(jpe?g|png|webp)(\?|$)/i.test(e.name) && !skip.test(e.name))
+      .filter((e) => e.initiatorType !== 'css' && !skip.test(e.name))
+      .filter((e) => /\.(jpe?g|png|webp)(\?|$)/i.test(e.name) || (/^(img|fetch|xmlhttprequest|other)$/.test(e.initiatorType) && !/\.(js|mjs|css|json|svg|gif|ico|woff2?|ttf|html?)(\?|$)/i.test(e.name)))
       .sort((a, b) => (b.decodedBodySize || 0) - (a.decodedBodySize || 0))
-      .slice(0, 3)
+      .slice(0, 6)
       .map((e) => e.name);
     const shown = [...document.images]
       .filter((i) => i.naturalWidth * i.naturalHeight > 250000 && !skip.test(i.src))
@@ -115,11 +124,27 @@
     }
     if (best) return done(best, 'file');
 
-    // 4. The viewer's canvas.
+    // 4. The viewer's canvas, once it shows something: an empty or all-black canvas (the viewer
+    //    still loading) is not an image. A canvas drawn from another site's images cannot be read.
     const canvas = [...document.querySelectorAll('canvas')].sort((a, b) => b.width * b.height - a.width * a.height)[0];
     if (canvas && canvas.width * canvas.height > 250000) {
-      const url = canvas.toDataURL('image/jpeg', 0.92);
-      return send({ ok: true, via: 'screen', mime: 'image/jpeg', data: url.slice(url.indexOf(',') + 1) });
+      try {
+        const probe = document.createElement('canvas');
+        probe.width = probe.height = 32;
+        const ctx = probe.getContext('2d');
+        ctx.drawImage(canvas, 0, 0, 32, 32);
+        const px = ctx.getImageData(0, 0, 32, 32).data;
+        let min = 255, max = 0;
+        for (let i = 0; i < px.length; i += 4) {
+          const v = (px[i] + px[i + 1] + px[i + 2]) / 3;
+          min = Math.min(min, v);
+          max = Math.max(max, v);
+        }
+        if (max - min > 24) {
+          const url = canvas.toDataURL('image/jpeg', 0.92);
+          return send({ ok: true, via: 'screen', mime: 'image/jpeg', data: url.slice(url.indexOf(',') + 1) });
+        }
+      } catch (e) {}
     }
     send({ ok: false });
   } catch (e) {
