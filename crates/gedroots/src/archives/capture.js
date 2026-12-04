@@ -58,7 +58,9 @@
     return file.replace(/\.(jpe?g|png|webp|tiff?|jp2)$/i, '');
   };
   // The page may still be loading the view: look again a few times before giving up.
-  const attempt = async () => {
+  // Looks in one frame: the page, or a viewer framed in it from the same site (szukajwarchiwach).
+  const attempt = async (frame) => {
+    const { document, performance, location } = frame;
     const loaded = performance.getEntriesByType('resource').map((e) => e.name);
     const IIIF = /^(.*?)\/(full|square|\d+,\d+,\d+,\d+|pct:[\d.,]+)\/(full|max|\^?!?\d*,?\d*|pct:[\d.]+)\/!?\d+(\.\d+)?\/(default|color|gray|bitonal|native)\.(jpg|jpeg|png|webp)(\?.*)?$/i;
     const here = decodeURIComponent(location.href);
@@ -142,7 +144,7 @@
     const large = new Set();
     if (shown) {
       const r = shown.getBoundingClientRect();
-      if (r.height >= 0.6 * window.innerHeight || r.width >= 0.6 * window.innerWidth) large.add(shown.src);
+      if (r.height >= 0.6 * frame.innerHeight || r.width >= 0.6 * frame.innerWidth) large.add(shown.src);
     }
     let best = null;
     for (const url of [...candidates, ...(shown ? [shown.src] : [])]) {
@@ -191,7 +193,15 @@
   };
   try {
     for (let i = 0; i < 3; i++) {
-      if (await attempt()) return;
+      // The page first, then the frames it can read (another site's frames cannot be read).
+      const frames = [window, ...[...document.querySelectorAll('iframe')].map((f) => {
+        try {
+          return f.contentWindow && f.contentWindow.document && f.contentWindow;
+        } catch (e) {
+          return null;
+        }
+      }).filter(Boolean)];
+      for (const frame of frames) if (await attempt(frame)) return;
       await new Promise((r) => setTimeout(r, 1500));
     }
     send({ ok: false });
