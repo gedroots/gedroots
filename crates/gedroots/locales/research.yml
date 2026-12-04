@@ -138,21 +138,6 @@ research.resumed:
 research.request_copied:
   en: Request copied, paste it in your agent’s conversation
   fr: Demande copiée, colle-la dans la conversation de ton agent
-research.request_queued:
-  en: "Request sent to %{agent}: it gets it at its next step (it is copied as well)"
-  fr: "Demande envoyée à %{agent} : il la reçoit à sa prochaine étape (elle est aussi copiée)"
-research.request_delivered:
-  en: "%{agent} got your request"
-  fr: "%{agent} a reçu ta demande"
-research.request_received:
-  en: Got your request
-  fr: A reçu ta demande
-research.request_waiting:
-  en: Your request is waiting for its next step
-  fr: Ta demande attend sa prochaine étape
-research.request_open_new:
-  en: Open in a New Conversation
-  fr: Ouvrir dans une nouvelle conversation
 research.request_opened:
   en: "Request typed in %{agent}: read it and press Enter (it is copied as well)"
   fr: "Demande saisie dans %{agent} : relis-la et appuie sur Entrée (elle est aussi copiée)"

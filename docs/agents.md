@@ -122,15 +122,11 @@ its estimated years and why, where to look and the log, each agent's entries mar
 tool calls and is never kept: under To Review, the sidebar shows the agent at work and its last
 call on every page (gone two minutes after it), and a click shows the lead or the person it is on.
 What they note is in the file. Ask the Agent (Person › Research, the lead's context menu; on the
-Individuals page, the person shown) sends a request and copies it as well:
-
-- an agent at work on the tree (a tool call in the last two minutes) gets it in `user_requests`,
-  in the answer of its next tool call, in its own conversation; the sidebar says it is waiting,
-  then received. If the agent stops calling, the sidebar offers to open it in a new conversation;
-- otherwise the agent opens on a new conversation with the request typed in and not sent, through
-  its own link (`claude-cli://open?q=` for Claude Code, `claude://claude.ai/new?q=` for Claude
-  Desktop, `codex://new?prompt=` for Codex, `cursor://anysphere.cursor-deeplink/prompt?text=` for
-  Cursor), when the system knows an app for it (`url_handler.rs`); else the request is only copied.
+Individuals page, the person shown) opens the agent on a new conversation with the request typed
+in and not sent, through its own link (`claude-cli://open?q=` for Claude Code,
+`claude://claude.ai/new?q=` for Claude Desktop, `codex://new?prompt=` for Codex,
+`cursor://anysphere.cursor-deeplink/prompt?text=` for Cursor), when the system knows an app for it
+(`url_handler.rs`); the request is copied as well, the only path for other agents.
 
 Proposals waiting show on the app's icon (`badge.rs`): the Dock badge on macOS, a flash of the
 taskbar button on Windows when new ones arrive in the background, nothing on Linux.
