@@ -105,4 +105,4 @@ The model is about 1.1 GB. It is not part of the installer: GEDRoots downloads i
 - **The record editor action**, with the drawn area and the progress bar, and the **tree suggestions** come next.
 - **The AI agent** stays the better reader for handwriting and Fraktur, and remains the way to go for hard records.
 
-We are still looking at ways to close the gap on handwriting: letting the model compare the candidate names from your tree against the image itself, instead of picking by spelling, and training a model once on openly published datasets of old French handwriting. We will write about what works when it does.
+We are now testing a way to close part of the gap on handwriting. For each word to check, the model reads the image again and scores the candidate names from your tree (*Dorme*, *Dorne*…), so that the image decides, not the spelling. That should catch its typical mistakes on proper nouns without the false corrections of the earlier attempt. Further out, a model trained once on openly published datasets of old French handwriting could help too. We will write about what works when it does.
