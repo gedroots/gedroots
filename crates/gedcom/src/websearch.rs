@@ -163,7 +163,7 @@ impl Gedcom {
 
     /// Municipality of a place: the “Commune” (or “Ville”) jurisdiction of the place format,
     /// otherwise the first non-empty part.
-    fn commune(&self, place: &str) -> String {
+    pub(crate) fn commune(&self, place: &str) -> String {
         let parts: Vec<&str> = place.split(',').map(str::trim).collect();
         let form = self.place_form();
         let key = |s: &str| s.to_lowercase();
@@ -178,7 +178,7 @@ impl Gedcom {
 }
 
 /// Encoding of a value in a URL (UTF-8, `%20` for spaces).
-fn encode(s: &str) -> String {
+pub(crate) fn encode(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for b in s.bytes() {
         match b {

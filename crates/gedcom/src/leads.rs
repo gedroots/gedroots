@@ -198,6 +198,31 @@ pub struct UsedRegister {
     pub cited: usize,
     /// Years of those events.
     pub years: Option<Years>,
+    /// Web page of an act of this register (a citation's or the source's web link), to reopen
+    /// the register online.
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "String::is_empty"))]
+    pub link: String,
+}
+
+/// Where a link of [`WhereToLook`] leads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, schemars::JsonSchema))]
+#[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
+pub enum LinkKind {
+    /// A register of the place the file already cites, at one of its acts.
+    Register,
+    /// The archives' list of the registers of the town (and years).
+    Town,
+    /// The archives' page of registers, for the whole region.
+    Archives,
+}
+
+/// A web page where the registers of a [`WhereToLook`] can be read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, schemars::JsonSchema))]
+pub struct ArchiveLink {
+    pub kind: LinkKind,
+    pub url: String,
 }
 
 /// Where to look: a kind of records, a place and years.
@@ -222,6 +247,10 @@ pub struct WhereToLook {
     /// Registers of this place the file already cites, most cited first.
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Vec::is_empty"))]
     pub used_registers: Vec<UsedRegister>,
+    /// Where to read these registers online: a register already cited, the town's registers on
+    /// the archives' site, or the archives' page (from the Atlas).
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    pub link: Option<ArchiveLink>,
 }
 
 /// What an entry of a lead's research log is.
@@ -602,8 +631,10 @@ impl<'g> Context<'g> {
                 let recorded =
                     [Goal::Birth, Goal::Marriage, Goal::Death].iter().any(|g| g.tags().contains(&ev.tag.as_str()));
                 if !place.is_empty() && recorded {
-                    for s in ev.children_with("SOUR").filter_map(|s| s.pointer()) {
-                        self.cite(s, &place, &ev.tag, years);
+                    for s in ev.children_with("SOUR") {
+                        let Some(p) = s.pointer() else { continue };
+                        let link = self.web_link(s).or_else(|| g.get(p).and_then(|n| self.web_link(n)));
+                        self.cite(p, &place, &ev.tag, years, link);
                     }
                 }
                 let Some((lo, _)) = years else { continue };
@@ -661,7 +692,18 @@ impl<'g> Context<'g> {
             .map_or(atlas::generic(), |(c, _)| c);
     }
 
-    fn cite(&mut self, source: &str, place: &str, tag: &str, years: Option<(i32, i32)>) {
+    /// Web link of a citation or a source: the first of its multimedia objects that is a web page.
+    fn web_link(&self, node: &crate::Node) -> Option<String> {
+        node.children_with("OBJE").find_map(|o| {
+            let file = match o.pointer() {
+                Some(x) => self.g.get(x)?.child_val("FILE")?,
+                None => o.child_val("FILE")?,
+            };
+            (file.starts_with("http://") || file.starts_with("https://")).then(|| file.to_string())
+        })
+    }
+
+    fn cite(&mut self, source: &str, place: &str, tag: &str, years: Option<(i32, i32)>, link: Option<String>) {
         let g = self.g;
         let Some(node) = g.get(source).filter(|n| n.tag == "SOUR") else { return };
         let src = crate::model::Source::new(node);
@@ -687,6 +729,7 @@ impl<'g> Context<'g> {
                 call_number: call.to_string(),
                 cited: 0,
                 years: period,
+                link: String::new(),
             },
             named: false,
             texts: Vec::new(),
@@ -699,6 +742,11 @@ impl<'g> Context<'g> {
         }
         c.texts.push(text);
         c.reg.cited += 1;
+        if let Some(l) = link
+            && c.reg.link.is_empty()
+        {
+            c.reg.link = l;
+        }
         if let Some((lo, hi)) = years
             && period.is_none()
         {
@@ -762,6 +810,28 @@ impl<'g> Context<'g> {
 
     fn country(&self, place: &str) -> &'static Country {
         atlas::in_place(place).unwrap_or(self.default_country)
+    }
+
+    /// Where to read the registers of `place` online: a register already cited with a web link
+    /// (close in time), otherwise the town's registers or the page of the archives of its region.
+    fn archive_link(
+        &self,
+        country: &'static Country,
+        record: RecordType,
+        place: &str,
+        used: &[UsedRegister],
+        years: Option<Years>,
+    ) -> Option<ArchiveLink> {
+        let near = |r: &UsedRegister| match (years, r.years) {
+            (Some(n), Some(y)) => y.overlaps(n.from - 10, n.to + 10),
+            _ => false,
+        };
+        if let Some(r) = used.iter().find(|r| !r.link.is_empty() && near(r)) {
+            return Some(ArchiveLink { kind: LinkKind::Register, url: r.link.clone() });
+        }
+        let a = atlas::archives_of(country, place, record)?;
+        let (url, town) = a.url_for(&self.g.commune(place), years.map(|y| (y.from, y.to)));
+        Some(ArchiveLink { kind: if town { LinkKind::Town } else { LinkKind::Archives }, url })
     }
 
     /// Registers of `place` already cited, those of the same kind of event first.
@@ -1193,6 +1263,22 @@ impl Gedcom {
                 if i > 0 && !matches!(record, RecordType::CivilRegistration | RecordType::ChurchRegisters) {
                     continue;
                 }
+                let used_registers = match record {
+                    RecordType::CivilRegistration | RecordType::ChurchRegisters | RecordType::RegistrationIndex
+                        if !place.is_empty() =>
+                    {
+                        ctx.used_registers(place, l.goal, years.or(l.years))
+                    }
+                    _ => Vec::new(),
+                };
+                let link = match record {
+                    RecordType::CivilRegistration | RecordType::ChurchRegisters | RecordType::RegistrationIndex
+                        if !place.is_empty() =>
+                    {
+                        ctx.archive_link(country, record, place, &used_registers, years.or(l.years))
+                    }
+                    _ => None,
+                };
                 l.where_to_look.push(WhereToLook {
                     record,
                     label,
@@ -1202,14 +1288,8 @@ impl Gedcom {
                     census_years: census,
                     public_until,
                     // Registers of the place: civil or church registers and their indexes.
-                    used_registers: match record {
-                        RecordType::CivilRegistration | RecordType::ChurchRegisters | RecordType::RegistrationIndex
-                            if !place.is_empty() =>
-                        {
-                            ctx.used_registers(place, l.goal, years.or(l.years))
-                        }
-                        _ => Vec::new(),
-                    },
+                    used_registers,
+                    link,
                 });
             }
         }

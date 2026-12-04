@@ -106,6 +106,9 @@ its record is cited. A baptism counts as a birth, a burial as a death.
   number and period:
   register, source, archive, call number, number of events, years), close in time, those of the
   same kind of event first.
+- **Link**: where to read the registers online: a register of the place the file already cites
+  with a web link (`register`), otherwise the town's registers on the archives' site (`town`) or
+  the archives' page of registers (`archives`), from the Atlas's `archives`.
 
 What the agent plans, searches, suspects (clues) and leaves for the next one (handoffs) is kept in
 the file, under the person (or the family for a marriage), with the agent's name, as a
