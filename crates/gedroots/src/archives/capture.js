@@ -31,13 +31,15 @@
     const b = await r.blob();
     return b.type.startsWith('image/') && b.size > 20000 ? b : null;
   };
-  // A page of a register, not a banner or a background: large on both sides, not a strip.
-  const looksLikeRecord = async (b) => {
+  // A page of a register, not a banner or a background: not a strip, and large, or shown large
+  // (an image that fills half the window is what the person is reading: PARES shows 878×1260).
+  const looksLikeRecord = async (b, shownLarge) => {
     const bitmap = await createImageBitmap(b).catch(() => null);
     if (!bitmap) return false;
     const [w, h] = [bitmap.width, bitmap.height];
-    return Math.min(w, h) >= 1000 && Math.max(w, h) / Math.min(w, h) <= 2.2;
+    return Math.max(w, h) / Math.min(w, h) <= 2.2 && (Math.min(w, h) >= 1000 || (shownLarge && Math.min(w, h) >= 500));
   };
+  const viewport = window.innerWidth * window.innerHeight;
   const json = async (url) => {
     const r = await get(url);
     return r && r.ok ? r.json().catch(() => null) : null;
@@ -50,18 +52,19 @@
     return (await image(base + (v3 ? '/full/max/0/default.jpg' : '/full/full/0/default.jpg'))) ||
       (await image(base + (v3 ? '/full/full/0/default.jpg' : '/full/max/0/default.jpg')));
   };
-  const done = async (b, via) => send({ ok: true, via, mime: b.type, data: await base64(b) });
+  const done = async (b, via) => (send({ ok: true, via, mime: b.type, data: await base64(b) }), true);
   const stem = (url) => {
     const file = decodeURIComponent(url.split(/[?#]/)[0].replace(/\/+$/, '')).split('/').pop() || '';
     return file.replace(/\.(jpe?g|png|webp|tiff?|jp2)$/i, '');
   };
-  try {
+  // The page may still be loading the view: look again a few times before giving up.
+  const attempt = async () => {
     const loaded = performance.getEntriesByType('resource').map((e) => e.name);
     const IIIF = /^(.*?)\/(full|square|\d+,\d+,\d+,\d+|pct:[\d.,]+)\/(full|max|\^?!?\d*,?\d*|pct:[\d.]+)\/!?\d+(\.\d+)?\/(default|color|gray|bitonal|native)\.(jpg|jpeg|png|webp)(\?.*)?$/i;
     const here = decodeURIComponent(location.href);
 
     // 1. The file named like the view in the page's address.
-    const ids = new Set(here.split(/[/?&=#]/).map((s) => s.replace(/\.(jpe?g|png|webp|tiff?|jp2)$/i, '')).filter((s) => s.length >= 8 && /\d/.test(s)));
+    const ids = new Set(here.split(/[/?&=#]/).map((s) => s.replace(/\.(jpe?g|png|webp|tiff?|jp2)$/i, '')).filter((s) => s.length >= 6 && /\d/.test(s)));
     for (let i = loaded.length - 1; i >= 0; i--) {
       const url = loaded[i];
       const m = url.match(IIIF);
@@ -73,11 +76,19 @@
         if (b) return done(b, 'file');
       }
     }
+    // The view named in the address, not loaded yet, on the image server of a view that was
+    // (Antenati: `…/detail/…/w63MDK6`, images at `iiif/2/w63MDK6`).
+    const last = [...loaded].reverse().map((u) => u.match(IIIF)).find(Boolean);
+    const named = stem(location.href);
+    if (last && named.length >= 6 && /\d/.test(named) && stem(last[1]) !== named) {
+      const b = await iiif(last[1].replace(/\/[^/]+$/, '/' + named));
+      if (b) return done(b, 'iiif');
+    }
 
     // 2. IIIF: the canvas named in the page's address, in the manifest the page loaded.
     const canvasId = (here.match(/https?:\/\/[^\s?&#]*\/canvas\/[^\s?&#]*/) || [])[0];
     if (canvasId) {
-      for (const url of loaded.filter((u) => /manifest/i.test(u)).reverse()) {
+      for (const url of loaded.filter((u) => /manifest/i.test(u) && !/\.(js|webmanifest)(\?|$)/i.test(u)).reverse()) {
         const m = await json(url);
         if (!m) continue;
         const canvases = (m.sequences || []).flatMap((s) => s.canvases || []).concat(m.items || []);
@@ -94,10 +105,16 @@
       }
     }
     // Otherwise the image whose tiles the page loaded last.
-    for (let i = loaded.length - 1; i >= 0; i--) {
-      const m = loaded[i].match(IIIF);
+    if (last) {
+      const b = await iiif(last[1]);
+      if (b) return done(b, 'iiif');
+    }
+    // Deep Zoom tiles of an IIPImage server, which also speaks IIIF (Porta fontium:
+    // `iipsrv.fcgi?DeepZoom=/x/y.jp2_files/12/0_0.jpg` → `iipsrv.fcgi?IIIF=/x/y.jp2`).
+    for (const url of [...loaded].reverse()) {
+      const m = url.match(/^(.*?)\?DeepZoom=(.*?)_files\//);
       if (!m) continue;
-      const b = await iiif(m[1]);
+      const b = await iiif(m[1] + '?IIIF=' + m[2]);
       if (b) return done(b, 'iiif');
       break;
     }
@@ -115,12 +132,16 @@
       .map((e) => e.name);
     const shown = [...document.images]
       .filter((i) => i.naturalWidth * i.naturalHeight > 250000 && !skip.test(i.src))
-      .sort((a, b) => b.naturalWidth * b.naturalHeight - a.naturalWidth * a.naturalHeight)
-      .map((i) => i.src);
+      .sort((a, b) => b.naturalWidth * b.naturalHeight - a.naturalWidth * a.naturalHeight)[0];
+    const large = new Set();
+    if (shown) {
+      const r = shown.getBoundingClientRect();
+      if (r.width * r.height >= viewport / 2) large.add(shown.src);
+    }
     let best = null;
-    for (const url of [...candidates, ...shown.slice(0, 1)]) {
+    for (const url of [...candidates, ...(shown ? [shown.src] : [])]) {
       const b = await image(url);
-      if (b && (!best || b.size > best.size) && (await looksLikeRecord(b))) best = b;
+      if (b && (!best || b.size > best.size) && (await looksLikeRecord(b, large.has(url)))) best = b;
     }
     if (best) return done(best, 'file');
 
@@ -142,9 +163,17 @@
         }
         if (max - min > 24) {
           const url = canvas.toDataURL('image/jpeg', 0.92);
-          return send({ ok: true, via: 'screen', mime: 'image/jpeg', data: url.slice(url.indexOf(',') + 1) });
+          send({ ok: true, via: 'screen', mime: 'image/jpeg', data: url.slice(url.indexOf(',') + 1) });
+          return true;
         }
       } catch (e) {}
+    }
+    return false;
+  };
+  try {
+    for (let i = 0; i < 3; i++) {
+      if (await attempt()) return;
+      await new Promise((r) => setTimeout(r, 1500));
     }
     send({ ok: false });
   } catch (e) {

@@ -240,6 +240,9 @@ impl Archives {
 
     fn capture(&mut self, cx: &mut Context<Self>) {
         let Some(p) = &self.page else { return };
+        if let Some(url) = p.url() {
+            self.url = url;
+        }
         self.capturing = true;
         self.message = None;
         p.run(engine::CAPTURE_JS);
@@ -446,6 +449,11 @@ mod engine {
             let _ = self.view.evaluate_script(js);
         }
 
+        /// The page's address now: some sites never finish loading (no load event).
+        pub fn url(&self) -> Option<String> {
+            self.view.url().ok().filter(|u| !u.is_empty())
+        }
+
         /// Fills the window below `top`.
         pub fn place(&self, top: f32, size: Size<Pixels>) {
             let (w, h) = (f32::from(size.width) as f64, (f32::from(size.height) - top).max(0.) as f64);
@@ -492,6 +500,9 @@ mod engine {
         }
         pub fn load(&self, _: &str) {}
         pub fn run(&self, _: &str) {}
+        pub fn url(&self) -> Option<String> {
+            None
+        }
         pub fn place(&self, _: f32, _: Size<Pixels>) {}
     }
 
