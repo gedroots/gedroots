@@ -1,11 +1,15 @@
-// Enter Record… in the Archives window: the image of the act shown, sent to the app in base64.
+// Enter Record… in the Archives window: the original image of the view shown, sent to the app in
+// base64. Everything is fetched by the page itself, with its own session.
 //
-// 1. IIIF (the image standard of many archive viewers): the image whose tiles the page loaded
-//    last, whole and at full size, asked of the same image server.
-// 2. Otherwise the largest image the page downloaded (viewers that load the page's JPEG and draw
-//    it in a canvas) or shows.
-// 3. Otherwise the viewer's canvas, at the size of the screen.
-// Everything is fetched by the page itself, with its own session.
+// The view shown, not the last one loaded: viewers load the next views ahead of time.
+// 1. An image the page loaded whose file is named like the view in the page's address (Ligeo
+//    visualizer: `…/ark:/…/{uuid}` shows `/images/{uuid}.jpg`, the original; `?img=…_0167.jpg`).
+// 2. IIIF (the image standard of many archive viewers), whole and at full size, asked of the image
+//    server: the canvas named in the page's address, looked up in the manifest the page loaded
+//    (Ligeo Monocle: `?id=…/canvas/0/70`), else the image whose tiles the page loaded last.
+// 3. Otherwise the largest image the page downloaded (viewers that draw a JPEG in a canvas) or
+//    shows.
+// 4. Otherwise the viewer's canvas, at the size of the screen.
 (async () => {
   const send = (o) => window.ipc.postMessage(JSON.stringify(Object.assign({ kind: 'capture' }, o)));
   const base64 = async (blob) => {
@@ -15,32 +19,79 @@
     return btoa(s);
   };
   const image = async (url) => {
-    const r = await fetch(url, { credentials: 'include' });
-    if (!r.ok) return null;
+    const r = await fetch(url, { credentials: 'include' }).catch(() => null);
+    if (!r || !r.ok) return null;
     const b = await r.blob();
     return b.type.startsWith('image/') && b.size > 20000 ? b : null;
   };
+  const json = async (url) => {
+    const r = await fetch(url, { credentials: 'include' }).catch(() => null);
+    return r && r.ok ? r.json().catch(() => null) : null;
+  };
+  // The whole image at full size, from a IIIF Image API service.
+  const iiif = async (base) => {
+    base = base.replace(/\/(info\.json)?$/, '');
+    const info = await json(base + '/info.json');
+    const v3 = JSON.stringify((info && info['@context']) || '').includes('/3/');
+    return (await image(base + (v3 ? '/full/max/0/default.jpg' : '/full/full/0/default.jpg'))) ||
+      (await image(base + (v3 ? '/full/full/0/default.jpg' : '/full/max/0/default.jpg')));
+  };
+  const done = async (b, via) => send({ ok: true, via, mime: b.type, data: await base64(b) });
+  const stem = (url) => {
+    const file = decodeURIComponent(url.split(/[?#]/)[0].replace(/\/+$/, '')).split('/').pop() || '';
+    return file.replace(/\.(jpe?g|png|webp|tiff?|jp2)$/i, '');
+  };
   try {
-    const loaded = performance.getEntriesByType('resource');
-    // 1. IIIF Image API: {base}/{region}/{size}/{rotation}/{quality}.{format}
+    const loaded = performance.getEntriesByType('resource').map((e) => e.name);
     const IIIF = /^(.*?)\/(full|square|\d+,\d+,\d+,\d+|pct:[\d.,]+)\/(full|max|\^?!?\d*,?\d*|pct:[\d.]+)\/!?\d+(\.\d+)?\/(default|color|gray|bitonal|native)\.(jpg|jpeg|png|webp)(\?.*)?$/i;
+    const here = decodeURIComponent(location.href);
+
+    // 1. The file named like the view in the page's address.
+    const ids = new Set(here.split(/[/?&=#]/).map((s) => s.replace(/\.(jpe?g|png|webp|tiff?|jp2)$/i, '')).filter((s) => s.length >= 8 && /\d/.test(s)));
     for (let i = loaded.length - 1; i >= 0; i--) {
-      const m = loaded[i].name.match(IIIF);
+      const url = loaded[i];
+      const m = url.match(IIIF);
+      if (m && ids.has(stem(m[1]))) {
+        const b = await iiif(m[1]);
+        if (b) return done(b, 'iiif');
+      } else if (/\.(jpe?g|png|webp)(\?|$)/i.test(url) && ids.has(stem(url))) {
+        const b = await image(url);
+        if (b) return done(b, 'file');
+      }
+    }
+
+    // 2. IIIF: the canvas named in the page's address, in the manifest the page loaded.
+    const canvasId = (here.match(/https?:\/\/[^\s?&#]*\/canvas\/[^\s?&#]*/) || [])[0];
+    if (canvasId) {
+      for (const url of loaded.filter((u) => /manifest/i.test(u)).reverse()) {
+        const m = await json(url);
+        if (!m) continue;
+        const canvases = (m.sequences || []).flatMap((s) => s.canvases || []).concat(m.items || []);
+        const canvas = canvases.find((c) => (c['@id'] || c.id) === canvasId);
+        if (!canvas) continue;
+        const v2 = canvas.images && canvas.images[0] && canvas.images[0].resource;
+        const v3 = canvas.items && canvas.items[0] && canvas.items[0].items && canvas.items[0].items[0] && canvas.items[0].items[0].body;
+        const res = v2 || v3;
+        let service = res && res.service;
+        if (Array.isArray(service)) service = service[0];
+        const base = service && (service['@id'] || service.id);
+        const b = (base && (await iiif(base))) || (res && (await image(res['@id'] || res.id)));
+        if (b) return done(b, 'iiif');
+      }
+    }
+    // Otherwise the image whose tiles the page loaded last.
+    for (let i = loaded.length - 1; i >= 0; i--) {
+      const m = loaded[i].match(IIIF);
       if (!m) continue;
-      const base = m[1];
-      let v3 = false;
-      try {
-        const info = await (await fetch(base + '/info.json', { credentials: 'include' })).json();
-        v3 = JSON.stringify(info['@context'] || '').includes('/3/');
-      } catch (e) {}
-      const b = (await image(base + (v3 ? '/full/max/0/default.jpg' : '/full/full/0/default.jpg'))) ||
-        (await image(base + (v3 ? '/full/full/0/default.jpg' : '/full/max/0/default.jpg')));
-      if (b) return send({ ok: true, via: 'iiif', mime: b.type, data: await base64(b) });
+      const b = await iiif(m[1]);
+      if (b) return done(b, 'iiif');
       break;
     }
-    // 2. The largest image downloaded, then the largest shown.
+
+    // 3. The largest image downloaded, then the largest shown.
     const skip = /thumb|vignette|miniature|logo|icon|sprite|picto|banner|avatar/i;
-    const candidates = loaded
+    const entries = performance.getEntriesByType('resource');
+    const candidates = entries
       .filter((e) => /\.(jpe?g|png|webp)(\?|$)/i.test(e.name) && !skip.test(e.name))
       .sort((a, b) => (b.decodedBodySize || 0) - (a.decodedBodySize || 0))
       .slice(0, 3)
@@ -51,11 +102,12 @@
       .map((i) => i.src);
     let best = null;
     for (const url of [...candidates, ...shown.slice(0, 1)]) {
-      const b = await image(url).catch(() => null);
+      const b = await image(url);
       if (b && (!best || b.size > best.size)) best = b;
     }
-    if (best) return send({ ok: true, via: 'file', mime: best.type, data: await base64(best) });
-    // 3. The viewer's canvas.
+    if (best) return done(best, 'file');
+
+    // 4. The viewer's canvas.
     const canvas = [...document.querySelectorAll('canvas')].sort((a, b) => b.width * b.height - a.width * a.height)[0];
     if (canvas && canvas.width * canvas.height > 250000) {
       const url = canvas.toDataURL('image/jpeg', 0.92);
