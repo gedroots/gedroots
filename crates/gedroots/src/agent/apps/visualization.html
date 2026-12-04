@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<style>/*STYLE*/
+.figure { margin-top: 10px; display: flex; justify-content: center; }
+.figure svg { width: 100%; max-width: 560px; height: auto; display: block; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; font-size: 12px; }
+.chip { display: inline-flex; align-items: center; gap: 5px; }
+.sw { width: 10px; height: 10px; border-radius: 3px; }
+.sw.unknown { border: 1px dashed currentColor; }
+.caption { margin-top: 6px; font-size: 12px; }
+</style></head>
+<body><div class="card" id="card"></div>
+<script>/*SCRIPT*/
+const root = document.getElementById("card");
+let args = null;
+let tree = null;
+
+function render(c) {
+  root.replaceChildren();
+  root.append(gr.el("h1", "", c.title), gr.el("div", "meta muted", c.meta));
+  const fig = gr.el("div", "figure");
+  fig.setAttribute("role", "img");
+  fig.setAttribute("aria-label", c.title + " — " + c.meta);
+  fig.innerHTML = c.svg;
+  root.append(fig);
+  if (c.legend.length) {
+    const l = gr.el("div", "legend muted");
+    for (const x of c.legend) {
+      const chip = gr.el("span", "chip");
+      const sw = gr.el("span", "sw" + (x.unknown ? " unknown" : ""));
+      if (!x.unknown) sw.style.background = x.color;
+      chip.append(sw, document.createTextNode(x.label + " · " + x.count));
+      l.append(chip);
+    }
+    root.append(l);
+  }
+  if (c.caption) root.append(gr.el("div", "caption muted", c.caption));
+  const actions = gr.el("div", "actions");
+  const open = gr.el("button", "", c.open);
+  open.onclick = async () => {
+    open.disabled = true;
+    try {
+      await gr.call("open_in_gedroots", args);
+    } catch (e) { root.append(gr.el("div", "error", e.message)); }
+    open.disabled = false;
+  };
+  actions.append(open);
+  root.append(actions);
+}
+
+async function load() {
+  if (!args) return;
+  try { render(await gr.call("visualization_card", { ...args, dark: gr.dark() })); }
+  catch (e) { root.replaceChildren(gr.el("div", "error", e.message)); }
+}
+
+gr.start({
+  onInput: (a) => { tree = a.tree || null; },
+  onResult: (sc, r) => {
+    const v = sc.visualization;
+    if (r.isError || !v) return; // the list of visualizations has no card
+    args = { tree, visualization: v.name, person: v.person, line: v.line, generations: v.generations };
+    load();
+  },
+  onContext: (c) => { if (c.theme) load(); },
+});
+</script></body></html>

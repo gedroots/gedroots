@@ -41,6 +41,9 @@ qrcode = { version = "0.14", default-features = false }
 tokio-util = "0.7.20"
 hayro = "0.8.0"
 similar = "2.7.0"
+# “Add to Codex”: adds the server to `~/.codex/config.toml`, keeping the rest of the file as it is
+# (already used by Typst).
+toml_edit = { version = "0.25", default-features = false, features = ["parse", "display"] }
 # Cursor install link (configuration in base64).
 base64 = "0.22"
 # Updates from the GitHub releases. Same version as the `vpk` packager in mise.release.toml.
