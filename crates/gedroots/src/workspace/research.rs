@@ -37,6 +37,8 @@ pub(super) struct ResearchState {
     pub menu_lead: Rc<RefCell<Option<String>>>,
     /// What each connected agent is doing, by its name.
     pub live: std::collections::HashMap<String, Live>,
+    /// Requests sent with Ask the Agent to the agent at work, until its next tool call takes them.
+    pub asks: Vec<PendingAsk>,
     /// The handoff is unfolded (folded by default: the clues and the log say the rest).
     pub handoff_open: bool,
     /// Only the leads of this group (scope bar); `None`: all of them.
@@ -56,6 +58,14 @@ pub(super) struct Live {
     pub at: std::time::Instant,
 }
 
+/// A request waiting for the agent's next tool call.
+pub(super) struct PendingAsk {
+    pub id: u64,
+    pub text: String,
+    /// The agent it waits for (its MCP name).
+    pub agent: String,
+}
+
 /// How long an agent counts as working after its last tool call.
 const LIVE: std::time::Duration = std::time::Duration::from_secs(120);
 
@@ -70,6 +80,7 @@ impl Default for ResearchState {
             status: None,
             menu_lead: Rc::default(),
             live: Default::default(),
+            asks: Vec::new(),
         }
     }
 }
@@ -431,12 +442,25 @@ impl Workspace {
         self.send_to_agent(text, cx);
     }
 
-    /// Opens the agent on a new conversation with the request typed in (its link), and copies the
-    /// request as well: an agent with no link, or not installed, gets it by pasting.
+    /// Sends a request to the agent. One at work on this tree gets it in the answer of its next
+    /// tool call, in its own conversation; otherwise the agent opens on a new conversation with the
+    /// request typed in (its link). The request is copied as well.
     fn send_to_agent(&mut self, text: String, cx: &mut Context<Self>) {
         cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
-        let opened = crate::agent::current_client().and_then(|c| Some((c.product()?, c.ask_link(&text)?)));
-        match opened {
+        if let Some(agent) = self.agent_now().map(|(a, _)| a.to_string()) {
+            self.set_status(t!("research.request_queued", agent = agent_label(&agent)), false);
+            self.research.asks.push(PendingAsk { id: crate::agent::next_request_id(), text, agent });
+            cx.notify();
+            return;
+        }
+        self.open_in_agent(&text, cx);
+    }
+
+    /// Opens the agent on a new conversation with `text` typed in, when it has a link and the
+    /// system knows an app for it; otherwise says the request is copied.
+    fn open_in_agent(&mut self, text: &str, cx: &mut Context<Self>) {
+        let link = crate::agent::current_client().and_then(|c| Some((c.product()?, c.ask_link(text)?)));
+        match link.filter(|(_, l)| crate::url_handler::can_open(l) != Some(false)) {
             Some((agent, link)) => {
                 cx.open_url(&link);
                 self.set_status(t!("research.request_opened", agent = agent), false);
@@ -444,6 +468,34 @@ impl Workspace {
             None => self.set_status(t!("research.request_copied"), false),
         }
         cx.notify();
+    }
+
+    /// The user's requests not given to an agent yet, for the agent's next answer.
+    pub(crate) fn agent_requests(&self) -> Vec<crate::agent::UserRequest> {
+        self.research.asks.iter().map(|a| crate::agent::UserRequest { id: a.id, text: a.text.clone() }).collect()
+    }
+
+    /// An agent has just been given these requests: they leave the queue, and the sidebar says so.
+    pub(crate) fn requests_delivered(&mut self, ids: &[u64], agent: &str, cx: &mut Context<Self>) {
+        let before = self.research.asks.len();
+        self.research.asks.retain(|a| !ids.contains(&a.id));
+        if self.research.asks.len() == before {
+            return;
+        }
+        if let Some(live) = self.research.live.get_mut(agent) {
+            live.about = Some(t!("research.request_received").into_owned());
+        }
+        self.set_status(t!("research.request_delivered", agent = agent_label(agent)), false);
+        cx.notify();
+    }
+
+    /// The agent did not come back for the request: it opens on a new conversation instead.
+    fn open_pending_ask(&mut self, cx: &mut Context<Self>) {
+        if self.research.asks.is_empty() {
+            return;
+        }
+        let ask = self.research.asks.remove(0);
+        self.open_in_agent(&ask.text, cx);
     }
 
     /// The agent that worked last on this tree, while it counts as working.
@@ -469,10 +521,39 @@ impl Workspace {
     }
 
     /// Sidebar, under “To Review”: the agent at work and what it last did, on every page. A click
-    /// shows what it is on.
+    /// shows what it is on. A request waiting for it shows instead, with a way to open it in a new
+    /// conversation once the agent has stopped calling.
     pub(super) fn render_agent_presence(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let (agent, live) = self.agent_now()?;
-        let target = live.lead.is_some() || live.person.is_some();
+        let now = self.agent_now();
+        let ask = self.research.asks.first();
+        let (agent, line, target) = match (ask, now) {
+            (Some(a), _) => (a.agent.as_str(), t!("research.request_waiting").into_owned(), false),
+            (None, Some((agent, live))) => (
+                agent,
+                live.about.clone().unwrap_or_else(|| live.text.clone()),
+                live.lead.is_some() || live.person.is_some(),
+            ),
+            (None, None) => return None,
+        };
+        // Quiet for long: the request will not be taken, unless opened in a new conversation.
+        let stalled = ask.is_some() && now.is_none();
+        let head = h_flex()
+            .gap_2()
+            .items_center()
+            .when(!stalled, |d| d.child(working("agent-presence-working", 14.)))
+            .when(stalled, |d| d.child(Icon::new(IconName::Hourglass).size(px(14.)).text_color(theme::muted())))
+            .child(div().min_w_0().truncate().font_weight(FontWeight::SEMIBOLD).child(agent_label(agent)));
+        let open = stalled.then(|| {
+            div()
+                .id("agent-presence-open")
+                .pl(px(22.))
+                .text_xs()
+                .text_color(theme::accent())
+                .cursor_pointer()
+                .hover(|d| d.underline())
+                .child(t!("research.request_open_new").into_owned())
+                .on_click(cx.listener(|this, _, _, cx| this.open_pending_ask(cx)))
+        });
         Some(
             v_flex()
                 .id("agent-presence")
@@ -483,21 +564,9 @@ impl Workspace {
                 .rounded(theme::RADIUS_SM)
                 .text_sm()
                 .when(target, |d| d.cursor_pointer().hover(|d| d.bg(theme::hover())))
-                .child(
-                    h_flex()
-                        .gap_2()
-                        .items_center()
-                        .child(working("agent-presence-working", 14.))
-                        .child(div().min_w_0().truncate().font_weight(FontWeight::SEMIBOLD).child(agent_label(agent))),
-                )
-                .child(
-                    div()
-                        .pl(px(22.))
-                        .text_xs()
-                        .text_color(theme::muted())
-                        .line_clamp(2)
-                        .child(live.about.clone().unwrap_or_else(|| live.text.clone())),
-                )
+                .child(head)
+                .child(div().pl(px(22.)).text_xs().text_color(theme::muted()).line_clamp(2).child(line))
+                .children(open)
                 .when(target, |d| d.on_click(cx.listener(|this, _, w, cx| this.follow_agent(w, cx))))
                 .into_any_element(),
         )

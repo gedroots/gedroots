@@ -537,6 +537,12 @@ pub struct Answer<T> {
     /// `replaces`), opened in record entry. Only present when something happened.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub news: Vec<Decision>,
+    /// What the user just asked you from GEDRoots (Ask the Agent on a person or a research lead),
+    /// as if they had typed it in this conversation: tell them in a word that you got it, finish
+    /// the step you are on, then do it before going back to your own plan. Only present when they
+    /// asked something.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub user_requests: Vec<String>,
 }
 
 /// Error returned to the agent (tool result marked as an error, which it can read and correct).
@@ -571,7 +577,14 @@ impl GedrootsMcp {
             told.insert(s.key.clone(), all.len()).unwrap_or(0).min(all.len())
         };
         let news = all[from.max(all.len().saturating_sub(NEWS))..].to_vec();
-        Ok(Json(Answer { result, news }))
+        // The user's requests go to this session only: the window drops them from its queue.
+        let user_requests: Vec<String> = s.requests.iter().map(|r| r.text.clone()).collect();
+        if !s.requests.is_empty() {
+            let ids = s.requests.iter().map(|r| r.id).collect();
+            let _ =
+                self.bridge.try_send(Ask { tree: None, request: Request::Delivered { ids, agent: self.agent_name() } });
+        }
+        Ok(Json(Answer { result, news, user_requests }))
     }
 
     /// Sends `request` to the window of `tree` (the one in front by default).
@@ -1369,12 +1382,18 @@ mod tests {
                             key: String::new(),
                             ged: ged.clone(),
                             queue: Default::default(),
+                            requests: Vec::new(),
                         }));
                     }
                     Request::Quality(reply) => {
                         let issues = gedcom::quality::run(&ged);
                         let _ = reply.send(Some((
-                            Snapshot { key: String::new(), ged: ged.clone(), queue: Default::default() },
+                            Snapshot {
+                                key: String::new(),
+                                ged: ged.clone(),
+                                queue: Default::default(),
+                                requests: Vec::new(),
+                            },
                             issues,
                         )));
                     }

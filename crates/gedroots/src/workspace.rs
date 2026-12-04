@@ -657,6 +657,7 @@ impl Workspace {
         // Mobile devices: a file closed with its window is no longer served.
         let me = cx.entity_id();
         let release_sub = cx.on_release(move |this: &mut Self, cx| {
+            crate::badge::remove(me.as_u64());
             if let Some(doc) = &mut this.doc {
                 doc.flush();
             }
@@ -4157,6 +4158,7 @@ impl Workspace {
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.check_tour(window, cx);
+        self.update_badge(cx.entity_id(), Some(window));
         // Search suggestions: visible while the field has the focus.
         let focused = self.filter.read(cx).focus_handle(cx).is_focused(window);
         if focused && !self.search_focused {
@@ -4372,6 +4374,22 @@ impl Render for Workspace {
 // ----------------------------------------------------------------------
 
 impl Workspace {
+    /// Proposals waiting here, on the app's icon (`badge`); the window's handle is needed on
+    /// Windows, and known only while rendering.
+    pub(crate) fn update_badge(&self, id: EntityId, window: Option<&Window>) {
+        #[cfg(target_os = "windows")]
+        let handle = window.and_then(|w| {
+            use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+            match HasWindowHandle::window_handle(w).ok()?.as_raw() {
+                RawWindowHandle::Win32(h) => Some(h.hwnd.get()),
+                _ => None,
+            }
+        });
+        #[cfg(not(target_os = "windows"))]
+        let handle = window.and(None);
+        crate::badge::set(id.as_u64(), self.review_count(), handle);
+    }
+
     /// Individual selected in the main window.
     pub(crate) fn selected_individual(&self) -> Option<String> {
         let doc = self.doc.as_ref()?;

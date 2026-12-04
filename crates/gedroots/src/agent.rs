@@ -65,6 +65,27 @@ pub enum Request {
     Connected,
     /// What an agent is doing, for the Research page (not kept: shown while it works).
     Activity(Activity),
+    /// The user's requests (Ask the Agent) that an agent has just been given in a tool's answer:
+    /// they leave the queue of whichever window holds them.
+    Delivered {
+        ids: Vec<u64>,
+        agent: String,
+    },
+}
+
+/// A request the user sent from GEDRoots (Ask the Agent) to the agent at work, given to it in the
+/// answer of its next tool call.
+#[derive(Clone, Debug)]
+pub struct UserRequest {
+    /// Unique across windows since launch.
+    pub id: u64,
+    pub text: String,
+}
+
+/// A new id for a user request.
+pub fn next_request_id() -> u64 {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+    NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
 }
 
 /// A tool an agent just called, as the Research page tells it.
@@ -174,6 +195,8 @@ pub struct Snapshot {
     pub ged: Gedcom,
     /// The review page: waiting proposals and what became of the others.
     pub queue: propose::Queue,
+    /// What the user asked the agent from this window, not given to an agent yet.
+    pub requests: Vec<UserRequest>,
 }
 
 /// Window whose file the agent reads: the last one activated.
@@ -265,15 +288,15 @@ pub fn install(cx: &mut App) {
                     let _ = reply.send(res);
                 }
                 Request::ProposeChange(req, reply) => {
-                    let res = cx.update(|cx| workspace(tree, cx)?.update(cx, |ws, cx| ws.add_change(*req, cx)));
+                    let res = cx.update(|cx| changed(workspace(tree, cx)?, cx, |ws, cx| ws.add_change(*req, cx)));
                     let _ = reply.send(res);
                 }
                 Request::Propose(pending, reply) => {
-                    let res = cx.update(|cx| workspace(tree, cx)?.update(cx, |ws, cx| ws.add_proposal(*pending, cx)));
+                    let res = cx.update(|cx| changed(workspace(tree, cx)?, cx, |ws, cx| ws.add_proposal(*pending, cx)));
                     let _ = reply.send(res);
                 }
                 Request::ProposeChapter(req, reply) => {
-                    let res = cx.update(|cx| workspace(tree, cx)?.update(cx, |ws, cx| ws.add_chapter(*req, cx)));
+                    let res = cx.update(|cx| changed(workspace(tree, cx)?, cx, |ws, cx| ws.add_chapter(*req, cx)));
                     let _ = reply.send(res);
                 }
                 Request::Edit(edit, reply) => {
@@ -281,7 +304,7 @@ pub fn install(cx: &mut App) {
                     let _ = reply.send(res);
                 }
                 Request::Withdraw(id, reply) => {
-                    let res = cx.update(|cx| workspace(tree, cx)?.update(cx, |ws, cx| ws.withdraw_proposal(&id, cx)));
+                    let res = cx.update(|cx| changed(workspace(tree, cx)?, cx, |ws, cx| ws.withdraw_proposal(&id, cx)));
                     let _ = reply.send(res);
                 }
                 Request::Trees(reply) => {
@@ -293,6 +316,11 @@ pub fn install(cx: &mut App) {
                     let _ =
                         cx.update(|cx| workspace(tree, cx).map(|ws| ws.update(cx, |ws, cx| ws.agent_activity(a, cx))));
                 }
+                Request::Delivered { ids, agent } => cx.update(|cx| {
+                    for ws in crate::windows::workspaces(cx).into_iter().filter_map(|w| w.upgrade()) {
+                        ws.update(cx, |ws, cx| ws.requests_delivered(&ids, &agent, cx));
+                    }
+                }),
             }
         }
     })
@@ -301,6 +329,18 @@ pub fn install(cx: &mut App) {
     if settings.enabled {
         start(&settings.token);
     }
+}
+
+/// Applies an agent's change to a window's To Review, then shows the count on the app's icon at
+/// once: a window in the background may not draw again before the user comes back.
+fn changed<T>(
+    ws: Entity<crate::workspace::Workspace>,
+    cx: &mut App,
+    f: impl FnOnce(&mut crate::workspace::Workspace, &mut Context<crate::workspace::Workspace>) -> T,
+) -> T {
+    let res = ws.update(cx, f);
+    ws.read(cx).update_badge(ws.entity_id(), None);
+    res
 }
 
 /// The open trees, the one in front first, with their windows.
