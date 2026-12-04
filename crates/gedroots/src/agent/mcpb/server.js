@@ -20,6 +20,10 @@ let session = null;
 let protocol = null;
 /** The `initialize` request, replayed when the app was restarted (new session). */
 let init = null;
+/** GEDRoots did not answer `initialize`: the bridge answered for it and waits for the app. */
+let offline = false;
+/** How often to look for GEDRoots while it is closed. */
+const WAIT_MS = 3000;
 
 function token() {
   try {
@@ -82,10 +86,51 @@ async function reopen() {
   return true;
 }
 
+/**
+ * GEDRoots was closed when the client started: the session opens anyway with no tools, so the
+ * client does not mark the server as failed, and the tools appear as soon as GEDRoots is open.
+ */
+function startOffline(msg) {
+  offline = true;
+  send({
+    jsonrpc: "2.0",
+    id: msg.id,
+    result: {
+      protocolVersion: (msg.params && msg.params.protocolVersion) || "2025-06-18",
+      capabilities: { tools: { listChanged: true }, prompts: { listChanged: true }, resources: {} },
+      serverInfo: { name: "gedroots", version: "0" },
+      instructions: CLOSED,
+    },
+  });
+  const timer = setInterval(async () => {
+    try {
+      if (!(await reopen())) return;
+    } catch {
+      return;
+    }
+    clearInterval(timer);
+    offline = false;
+    send({ jsonrpc: "2.0", method: "notifications/tools/list_changed" });
+    send({ jsonrpc: "2.0", method: "notifications/prompts/list_changed" });
+  }, WAIT_MS);
+  timer.unref();
+}
+
+/** Answer while GEDRoots is closed: empty lists, an error for anything else. */
+function answerOffline(msg) {
+  if (msg.id === undefined) return;
+  const empty = { "tools/list": "tools", "prompts/list": "prompts", "resources/list": "resources" }[msg.method];
+  if (empty) send({ jsonrpc: "2.0", id: msg.id, result: { [empty]: [] } });
+  else if (msg.method === "ping") send({ jsonrpc: "2.0", id: msg.id, result: {} });
+  else send({ jsonrpc: "2.0", id: msg.id, error: { code: -32000, message: CLOSED } });
+}
+
 async function forward(msg) {
   if (msg.method === "initialize") {
     init = msg;
     session = null;
+  } else if (offline) {
+    return answerOffline(msg);
   }
   try {
     let { status, out } = await post(msg);
@@ -100,6 +145,7 @@ async function forward(msg) {
       send(m);
     }
   } catch (e) {
+    if (msg.method === "initialize" && e.message !== "token") return startOffline(msg);
     if (msg.id === undefined) return;
     const message = e.message === "token" ? "GEDRoots refused the token: turn AI agents off and on again in GEDRoots." : CLOSED;
     send({ jsonrpc: "2.0", id: msg.id, error: { code: -32000, message } });
