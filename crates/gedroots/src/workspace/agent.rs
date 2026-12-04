@@ -485,3 +485,24 @@ fn field(label: String, file: Option<String>, block: Div) -> Div {
         )
         .child(block)
 }
+
+impl Workspace {
+    /// Shows in this window what an agent's card asks: a proposal in To Review, or a
+    /// visualization.
+    pub(crate) fn agent_show(
+        &mut self,
+        show: agent::apps::Show,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Result<(), String> {
+        match show {
+            agent::apps::Show::Proposal(id) => self.show_proposal(&id, cx),
+            agent::apps::Show::Visualization { kind, person, line, generations } => {
+                let kind = gedroots_viz::Kind::from_slug(&kind).ok_or("no such visualization")?;
+                self.open_location(View::Visualizations, Some(kind.slug().to_string()), window, cx);
+                self.show_viz_scope(person, line, generations, cx);
+                Ok(())
+            }
+        }
+    }
+}

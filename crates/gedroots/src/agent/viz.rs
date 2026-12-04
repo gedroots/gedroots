@@ -98,15 +98,29 @@ pub fn list() -> Vec<VizSummary> {
         .collect()
 }
 
-/// The data of a visualization, for a person (the root person by default).
-pub fn read(g: &Gedcom, p: &ReadVizParams, year: i32) -> Result<Visualization, String> {
+/// A visualization drawn for `p`: its kind, person, line and generations, and the figure.
+pub struct Drawn {
+    pub kind: Kind,
+    pub person: String,
+    pub line: Line,
+    pub generations: u32,
+    pub figure: gedroots_viz::Figure,
+}
+
+/// `ancestors` (default) or `descendants`.
+pub fn parse_line(line: Option<&str>) -> Result<Line, String> {
+    match line.map(|l| l.trim().to_ascii_lowercase()).as_deref() {
+        None | Some("" | "ancestors") => Ok(Line::Ancestors),
+        Some("descendants") => Ok(Line::Descendants),
+        Some(other) => Err(format!("no line `{other}`: ancestors or descendants")),
+    }
+}
+
+/// Draws the visualization `p` names, for a person (the root person by default), with `palette`.
+pub fn draw(g: &Gedcom, p: &ReadVizParams, year: i32, palette: &Palette) -> Result<Drawn, String> {
     let name = p.visualization.as_deref().unwrap_or_default().trim();
     let kind = Kind::from_slug(name).ok_or_else(|| format!("no visualization `{name}`: one of {}", names()))?;
-    let line = match p.line.as_deref().map(|l| l.trim().to_ascii_lowercase()).as_deref() {
-        None | Some("" | "ancestors") => Line::Ancestors,
-        Some("descendants") => Line::Descendants,
-        Some(other) => return Err(format!("no line `{other}`: ancestors or descendants")),
-    };
+    let line = parse_line(p.line.as_deref())?;
     if !kind.supports(line) {
         return Err(format!("`{}` is drawn for ancestors only", kind.slug()));
     }
@@ -117,9 +131,15 @@ pub fn read(g: &Gedcom, p: &ReadVizParams, year: i32) -> Result<Visualization, S
     let scope = Scope::new(&person, line, p.generations.unwrap_or(gedroots_viz::scope::DEFAULT_GENERATIONS));
     let generations = scope.generations;
     let tree = Tree::new(g, scope).map_err(|_| format!("no person `{person}` in the tree"))?;
-    let figure = tree.figure(kind, &Palette::PRINT, year).ok_or_else(|| {
+    let figure = tree.figure(kind, palette, year).ok_or_else(|| {
         format!("the tree has too little for `{}` here (too few dated lives, located places or ages)", kind.slug())
     })?;
+    Ok(Drawn { kind, person, line, generations, figure })
+}
+
+/// The data of a visualization, for a person (the root person by default).
+pub fn read(g: &Gedcom, p: &ReadVizParams, year: i32) -> Result<Visualization, String> {
+    let Drawn { kind, person, line, generations, figure } = draw(g, p, year, &Palette::PRINT)?;
     let legend = |l: LegendItem| Legend { label: l.label, people: l.count, unknown: l.unknown };
     Ok(Visualization {
         name: kind.slug().into(),

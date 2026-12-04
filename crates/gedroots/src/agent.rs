@@ -15,6 +15,7 @@
 //! The setting and the token belong to the machine: they live in the platform's configuration
 //! folder, never in the `.ged`.
 
+pub mod apps;
 pub mod book;
 pub mod change;
 pub mod clients;
@@ -60,6 +61,10 @@ pub enum Request {
     /// Change to the research log (plan, searches), never to the tree's data: applied at once,
     /// with an undo point, and announced in the top bar.
     Edit(Edit, tokio::sync::oneshot::Sender<Result<(), String>>),
+    /// What a card in the agent's chat shows of a proposal.
+    Card(String, tokio::sync::oneshot::Sender<Result<apps::ProposalCard, String>>),
+    /// A card's button: shows a proposal or a visualization in the window, brought to the front.
+    Show(apps::Show, tokio::sync::oneshot::Sender<Result<(), String>>),
     /// The trees open in GEDRoots, the one in front first.
     Trees(tokio::sync::oneshot::Sender<Vec<Tree>>),
     /// An agent has just opened a session: the “AI Agents” window updates.
@@ -268,6 +273,22 @@ pub fn install(cx: &mut App) {
                 }
                 Request::Withdraw(id, reply) => {
                     let res = cx.update(|cx| workspace(tree, cx)?.update(cx, |ws, cx| ws.withdraw_proposal(&id, cx)));
+                    let _ = reply.send(res);
+                }
+                Request::Card(id, reply) => {
+                    let res = cx.update(|cx| workspace(tree, cx)?.read(cx).proposal_card(&id));
+                    let _ = reply.send(res);
+                }
+                Request::Show(show, reply) => {
+                    let res = cx.update(|cx| {
+                        let ws = workspace(tree, cx)?;
+                        let window = crate::windows::window_of(ws.entity_id(), cx).ok_or_else(|| no_tree(tree))?;
+                        crate::windows::bring_to_front(window, cx);
+                        cx.update_window(window, |_, window, cx| {
+                            ws.update(cx, |ws, cx| ws.agent_show(show, window, cx))
+                        })
+                        .map_err(|e| e.to_string())?
+                    });
                     let _ = reply.send(res);
                 }
                 Request::Trees(reply) => {

@@ -113,3 +113,47 @@ agent:
   port_unavailable:
     en: "Port %{port} is unavailable: %{error}"
     fr: "Port %{port} indisponible : %{error}"
+  # Cards an agent's chat draws (MCP Apps, crates/gedroots/src/agent/apps)
+  card:
+    waiting:
+      en: "Waiting in To Review"
+      fr: "En attente dans À relire"
+    saved:
+      en: "Saved to the tree"
+      fr: "Enregistré dans l'arbre"
+    rejected:
+      en: "Rejected"
+      fr: "Refusé"
+    changes_requested:
+      en: "Changes requested"
+      fr: "Modifications demandées"
+    edited:
+      en: "Opened in Record Entry"
+      fr: "Ouvert dans la saisie d'acte"
+    withdrawn:
+      en: "Withdrawn"
+      fr: "Retiré"
+    replaced:
+      en: "Replaced by a correction"
+      fr: "Remplacé par une correction"
+    in_tree:
+      en: "In the tree: %{value}"
+      fr: "Dans l'arbre : %{value}"
+    open:
+      en: "Open in GEDRoots"
+      fr: "Ouvrir dans GEDRoots"
+    more:
+      en: "+ %{n} more"
+      fr: "+ %{n} autres"
+    image_alt:
+      en: "Image of the record: %{title}"
+      fr: "Image de l'acte : %{title}"
+    ancestors:
+      en: "Ancestors of %{name}"
+      fr: "Ascendance de %{name}"
+    descendants:
+      en: "Descendants of %{name}"
+      fr: "Descendance de %{name}"
+    generations:
+      en: "%{n} generations"
+      fr: "%{n} générations"

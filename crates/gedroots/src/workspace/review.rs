@@ -1515,6 +1515,118 @@ pub(super) fn copy_out_of_cache(g: &mut Gedcom, base: &std::path::Path, media: &
     Ok(copied)
 }
 
+impl Workspace {
+    /// The card an agent's chat shows of proposal `id`: what saving it writes while it waits,
+    /// otherwise what became of it.
+    pub(crate) fn proposal_card(&self, id: &str) -> Result<crate::agent::apps::ProposalCard, String> {
+        use crate::agent::apps::{ProposalCard, ROWS, Row};
+        let id = id.trim();
+        let g = &self.doc.as_ref().ok_or("no tree is open")?.ged;
+        let status = |o: Outcome| {
+            let (key, label) = match o {
+                Outcome::Waiting => ("waiting", t!("agent.card.waiting")),
+                Outcome::Saved => ("saved", t!("agent.card.saved")),
+                Outcome::Rejected => ("rejected", t!("agent.card.rejected")),
+                Outcome::ChangesRequested => ("changes_requested", t!("agent.card.changes_requested")),
+                Outcome::Edited => ("edited", t!("agent.card.edited")),
+                Outcome::Withdrawn => ("withdrawn", t!("agent.card.withdrawn")),
+                Outcome::Replaced => ("replaced", t!("agent.card.replaced")),
+            };
+            (key.to_string(), label.into_owned())
+        };
+        let Some(item) = self.review.items.iter().find(|it| it.id == id) else {
+            let stored = g.agent_proposal(id).ok_or_else(|| format!("no proposal {id}"))?;
+            let (status, status_label) = status(stored.outcome);
+            // Replaced: the note names the proposal that took its place, not a reason.
+            let note = if stored.outcome == Outcome::Replaced { String::new() } else { stored.note };
+            return Ok(ProposalCard {
+                id: id.to_string(),
+                status,
+                status_label,
+                title: stored.title,
+                meta: String::new(),
+                rows: Vec::new(),
+                more: String::new(),
+                note,
+                image: None,
+                image_alt: String::new(),
+                open: String::new(),
+                image_path: None,
+            });
+        };
+        let p = &item.pending.proposal;
+        let tone = |c: Change| match c {
+            Change::Same => "same",
+            Change::Refined => "refined",
+            Change::Differs => "differs",
+            Change::Added | Change::Create | Change::Link | Change::Mention => "new",
+        };
+        let mut rows: Vec<Row> = p
+            .compare(g)
+            .into_iter()
+            .filter(|r| r.change != Change::Same)
+            .map(|r| {
+                let (label, name, value, tree) = match &r.field {
+                    Field::Date => {
+                        (t!("review.date").into_owned(), String::new(), show_date(&r.proposed), show_date(&r.current))
+                    }
+                    Field::Place => (
+                        t!("review.place").into_owned(),
+                        String::new(),
+                        gedcom::short_place(&r.proposed),
+                        gedcom::short_place(&r.current),
+                    ),
+                    Field::Address => (t!("review.address").into_owned(), String::new(), r.proposed, r.current),
+                    Field::Person { role, .. } => (role.clone(), String::new(), r.proposed, r.current),
+                    Field::Fact { label, name, .. } => (label.clone(), name.clone(), r.proposed, r.current),
+                };
+                let tree = if r.change == Change::Differs {
+                    t!("agent.card.in_tree", value = tree.as_str()).into_owned()
+                } else {
+                    String::new()
+                };
+                Row { label, name, value, tree, tag: change_tag(r.change).0, tone: tone(r.change).into() }
+            })
+            .collect();
+        // Contradictions first: they are what the user will have to decide.
+        rows.sort_by_key(|r| r.tone != "differs");
+        let more = rows.len().saturating_sub(ROWS);
+        rows.truncate(ROWS);
+        let meta = [
+            Some(p.act.date.trim()).filter(|d| !d.is_empty()).map(|d| gedcom::Date::parse(d).display()),
+            Some(gedcom::short_place(&p.act.place)).filter(|pl| !pl.is_empty()),
+        ]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join(" · ");
+        let (status, status_label) = status(Outcome::Waiting);
+        let title = title(g, p);
+        Ok(ProposalCard {
+            id: id.to_string(),
+            status,
+            status_label,
+            image_alt: t!("agent.card.image_alt", title = title.as_str()).into_owned(),
+            title,
+            meta,
+            rows,
+            more: if more > 0 { t!("agent.card.more", n = more).into_owned() } else { String::new() },
+            note: String::new(),
+            image: None,
+            open: t!("agent.card.open").into_owned(),
+            image_path: item.pending.preview.clone().or_else(|| item.pending.image.clone()),
+        })
+    }
+
+    /// Shows proposal `id` in To Review, as the card's button asks.
+    pub(crate) fn show_proposal(&mut self, id: &str, cx: &mut Context<Self>) -> Result<(), String> {
+        let i = self.review.items.iter().position(|it| it.id == id.trim()).ok_or("it is no longer waiting")?;
+        self.open_review(cx);
+        self.review_select(i, cx);
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::display_spaces;

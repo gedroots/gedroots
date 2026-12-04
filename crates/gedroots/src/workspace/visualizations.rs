@@ -211,6 +211,27 @@ impl Workspace {
         cx.notify();
     }
 
+    /// Shows the scope an agent's card drew: its person, line and generations.
+    pub(super) fn show_viz_scope(
+        &mut self,
+        person: Option<String>,
+        line: Option<Line>,
+        generations: Option<u32>,
+        cx: &mut Context<Self>,
+    ) {
+        self.set_viz(cx, |v| {
+            if person.is_some() {
+                v.subject = person;
+            }
+            if let Some(l) = line {
+                v.line = l;
+            }
+            if let Some(n) = generations {
+                v.generations = n;
+            }
+        });
+    }
+
     fn set_viz(&mut self, cx: &mut Context<Self>, f: impl FnOnce(&mut VizState)) {
         // Another scope has other years.
         self.viz.period = None;

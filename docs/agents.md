@@ -228,6 +228,28 @@ region filled from the best candidate, the tree's spelling kept), and the agent 
 same way. A location is refused for a place the proposal does not name, or one the tree has
 already located (moving it is a `propose_change` with `set_coordinates`).
 
+## Cards in the chat (MCP Apps)
+
+Hosts that draw [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview) (extension
+`io.modelcontextprotocol/ui`: Claude Desktop and claude.ai, Cursor, VS Code, ChatGPT…) show a
+small GEDRoots card under two tools; the others keep the text answer, which stays complete
+(`agent/apps.rs`, pages in `agent/apps/`).
+
+- **Proposal card** under `propose_act`: the act's image, its date and place, what saving it
+  writes (contradictions with the tree first, with the tree's value), and its status. While the
+  proposal waits, the card asks GEDRoots again every few seconds and follows the decision taken in
+  the app (saved, rejected with the user's reason, changes requested, withdrawn). Its only button,
+  **Open in GEDRoots**, brings the window to the front on that proposal in To Review: reviewing
+  and rejecting stay in the app, in one place.
+- **Visualization card** under `read_visualization`: the drawing, in the host's light or dark
+  theme, with its legend and caption, and **Open in GEDRoots** on the same visualization.
+
+The pages load nothing from outside (script, style and image are inline) and follow the host's
+colours and fonts. They read their data through tools only they can call (`proposal_card`,
+`visualization_card`, `open_in_gedroots`, `_meta.ui.visibility: ["app"]`): the data never goes
+through the model, and a card never consumes the `news` meant for the agent. These tools and the
+`ui://` pages are listed only to hosts that declared the extension when they connected.
+
 ## Privacy and safety
 
 - **Living people are not set apart.** The agent reads every person the way the app shows them
