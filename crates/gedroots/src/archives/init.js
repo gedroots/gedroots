@@ -1,8 +1,7 @@
 // Run in every page of the Archives window, before the page's own scripts.
 //
 // Archive viewers ask the reader to accept their reuse conditions in a dialog before showing the
-// registers. GEDRoots accepts them for the user (the user chose so), once per page, and tells the
-// app, which shows "Conditions accepted" with their text. Only a dialog (a layer over the page)
+// registers. GEDRoots accepts them for the user (the user chose so), once per page. Only a dialog (a layer over the page)
 // that speaks of reuse conditions is answered, and only with its button that says "accept": never
 // a cookie banner, a captcha or a sign-in.
 (() => {
@@ -28,9 +27,7 @@
       const box = overlay(button);
       if (!box || !TERMS.test(box.innerText || '')) continue;
       done = true;
-      const text = (box.innerText || '').trim().slice(0, 6000);
       button.click();
-      window.ipc.postMessage(JSON.stringify({ kind: 'terms', host: location.host, text }));
       return;
     }
   };

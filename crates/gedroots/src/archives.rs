@@ -7,7 +7,7 @@
 //!
 //! What it does for genealogy:
 //! - the reuse conditions that archive viewers ask to accept are accepted for the user (Antonin,
-//!   2026-12-04), and the bar says so; captchas and sign-ins stay the user's;
+//!   2026-12-04), silently; captchas and sign-ins stay the user's;
 //! - **Enter Record…** takes the act's image from the viewer, at full size when the viewer serves
 //!   IIIF, and opens Record Entry in the tree's window with it; the page's address becomes the
 //!   act's web link when the record is saved.
@@ -109,8 +109,6 @@ enum PageEvent {
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 enum Message {
-    /// Reuse conditions accepted on `host`; `text` is what they say.
-    Terms { host: String, text: String },
     /// The act's image (base64), or why there is none.
     Capture {
         ok: bool,
@@ -130,10 +128,6 @@ pub struct Archives {
     address: Entity<InputState>,
     title: String,
     url: String,
-    /// Hosts whose reuse conditions were accepted in this session, with their text.
-    accepted: Vec<(String, String)>,
-    /// The text of the current host's conditions shows under the bar.
-    show_terms: bool,
     /// Enter Record… is getting the image.
     capturing: bool,
     message: Option<(SharedString, bool)>,
@@ -180,8 +174,6 @@ impl Archives {
             address,
             title: String::new(),
             url: url.unwrap_or_default(),
-            accepted: Vec::new(),
-            show_terms: false,
             capturing: false,
             message: None,
             _subs: subs,
@@ -206,15 +198,10 @@ impl Archives {
                 if !self.address.read(cx).focus_handle(cx).is_focused(window) {
                     self.address.update(cx, |s, cx| s.set_value(url, window, cx));
                 }
-                self.show_terms = false;
             }
             PageEvent::Title(title) => self.title = title,
             PageEvent::NewWindow(url) => self.load(&url, window, cx),
             PageEvent::Message(json) => match serde_json::from_str::<Message>(&json) {
-                Ok(Message::Terms { host, text }) => {
-                    self.accepted.retain(|(h, _)| *h != host);
-                    self.accepted.push((host, text));
-                }
                 Ok(Message::Capture { ok, via, mime, data, error }) => {
                     self.capturing = false;
                     match ok.then(|| image_of(&mime, &data)).flatten() {
@@ -259,15 +246,6 @@ impl Archives {
         cx.notify();
     }
 
-    fn host(&self) -> &str {
-        gedcom::host(&self.url)
-    }
-
-    fn terms(&self) -> Option<&str> {
-        let host = self.host();
-        self.accepted.iter().find(|(h, _)| h == host).map(|(_, t)| t.as_str())
-    }
-
     fn render_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let mac = cfg!(target_os = "macos");
         let can = self.page.is_some();
@@ -310,19 +288,6 @@ impl Archives {
                     })),
             )
             .child(div().flex_1().min_w_0().px_2().child(Input::new(&self.address).small()))
-            .when_some(self.terms().map(|_| ()), |d, _| {
-                d.child(
-                    Button::new("archives-terms")
-                        .ghost()
-                        .small()
-                        .label(t!("archives.terms_accepted"))
-                        .tooltip(t!("archives.terms_tooltip"))
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.show_terms = !this.show_terms;
-                            cx.notify();
-                        })),
-                )
-            })
             .child(
                 Button::new("archives-enter")
                     .small()
@@ -336,10 +301,9 @@ impl Archives {
 
 impl Render for Archives {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let terms = if self.show_terms { self.terms().map(str::to_string) } else { None };
         let message = self.message.clone();
-        // Below the bar (and the conditions, when shown), the page.
-        let top = BAR + if terms.is_some() { TERMS_HEIGHT } else { 0. } + if message.is_some() { 26. } else { 0. };
+        // Below the bar (and the message, when there is one), the page.
+        let top = BAR + if message.is_some() { 26. } else { 0. };
         if let Some(p) = &self.page {
             p.place(top, window.viewport_size());
         }
@@ -349,21 +313,6 @@ impl Render for Archives {
             .text_color(theme::text())
             .text_sm()
             .child(self.render_bar(cx))
-            .when_some(terms, |d, text| {
-                d.child(
-                    theme::scroll_y("archives-terms-text")
-                        .h(px(TERMS_HEIGHT))
-                        .flex_none()
-                        .px_4()
-                        .py_2()
-                        .bg(theme::surface())
-                        .border_b_1()
-                        .border_color(theme::border())
-                        .text_xs()
-                        .text_color(theme::muted())
-                        .child(text),
-                )
-            })
             .when_some(message, |d, (text, error)| {
                 d.child(
                     div()
@@ -390,8 +339,6 @@ impl Render for Archives {
             })
     }
 }
-
-const TERMS_HEIGHT: f32 = 120.;
 
 /// What was typed in the address field, as an address: `archives.marne.fr` → `https://…`.
 fn typed_url(typed: &str) -> Option<String> {
@@ -574,7 +521,5 @@ mod tests {
         assert!(ok && via == "iiif");
         assert_eq!(image_of(&mime, &data).map(|(_, f)| f), Some(ImageFormat::Jpeg));
         assert!(image_of("text/html", &data).is_none());
-        let m: Message = serde_json::from_str(r#"{"kind":"terms","host":"archives.marne.fr","text":"…"}"#).unwrap();
-        assert!(matches!(m, Message::Terms { host, .. } if host == "archives.marne.fr"));
     }
 }

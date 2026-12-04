@@ -17,12 +17,6 @@ archives:
   enter_record:
     en: Enter Record…
     fr: Saisir l’acte…
-  terms_accepted:
-    en: Conditions Accepted
-    fr: Conditions acceptées
-  terms_tooltip:
-    en: GEDRoots accepted this site’s reuse conditions for you. Show them
-    fr: GEDRoots a accepté pour vous les conditions de réutilisation de ce site. Les afficher
   taken:
     en: Image sent to Record Entry
     fr: Image envoyée à la saisie d’acte
