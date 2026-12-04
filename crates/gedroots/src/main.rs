@@ -16,6 +16,7 @@ mod i18n;
 mod images;
 mod map;
 mod mobile;
+mod pasted;
 mod recent;
 mod report;
 mod sample;

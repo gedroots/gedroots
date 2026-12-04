@@ -327,6 +327,9 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new(if cfg!(target_os = "windows") { "ctrl-y" } else { shortcut!("shift-z") }, Redo, WS),
         KeyBinding::new(shortcut!("f"), FocusSearch, WS),
         KeyBinding::new(shortcut!("e"), EnterRecord, WS),
+        // Outside a text field too (fields bind it themselves): an image pasted anywhere opens
+        // Record Entry with it.
+        KeyBinding::new(shortcut!("v"), input::Paste, WS),
         // Like Contacts: ⌘L edits the record, and saves it when pressed again.
         KeyBinding::new(shortcut!("l"), EditRecord, WS),
         KeyBinding::new(shortcut!("enter"), AcceptProposal, WS),

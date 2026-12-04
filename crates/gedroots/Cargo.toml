@@ -64,6 +64,7 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = [
     "NSMenu",
     "NSMenuItem",
     "NSPanel",
+    "NSPasteboard",
     "NSPopUpButton",
     "NSResponder",
     "NSSavePanel",
@@ -73,7 +74,7 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = [
     "NSView",
     "NSWindow",
 ] }
-objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSGeometry", "NSObject", "NSString", "NSURL"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSData", "NSGeometry", "NSObject", "NSString", "NSURL"] }
 
 # Save dialog with a format choice: the common dialog on Windows (same version as GPUI)…
 [target.'cfg(windows)'.dependencies]
