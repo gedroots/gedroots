@@ -18,6 +18,7 @@
 pub mod book;
 pub mod change;
 pub mod clients;
+pub mod mcpb;
 mod prompts;
 pub mod propose;
 mod tools;
@@ -379,7 +380,7 @@ fn stop() {
 // Setting: `<config>/GEDRoots/agents`, `key=value` lines
 // ----------------------------------------------------------------------
 
-fn settings_path() -> Option<PathBuf> {
+pub(crate) fn settings_path() -> Option<PathBuf> {
     Some(dirs::config_dir()?.join("GEDRoots").join("agents"))
 }
 

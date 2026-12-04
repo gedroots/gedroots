@@ -37,6 +37,8 @@ pub enum Setup {
     Config { file: String, text: String },
     /// Link that opens the editor on its install, with the configuration as a fallback.
     Link { url: String, file: String, text: String },
+    /// Extension file (`.mcpb`) opened with the app, with the configuration as a fallback.
+    Bundle { file: String, text: String },
     /// Address and header to enter in the client.
     Generic,
 }
@@ -138,7 +140,7 @@ impl Client {
                     "command": "npx",
                     "args": ["-y", "mcp-remote", url, "--header", header],
                 }}});
-                Setup::Config { file: "claude_desktop_config.json".into(), text: pretty(&cfg) }
+                Setup::Bundle { file: "claude_desktop_config.json".into(), text: pretty(&cfg) }
             }
             Client::Cursor => {
                 let server = serde_json::json!({ "url": url, "headers": { "Authorization": auth } });
@@ -213,7 +215,7 @@ mod tests {
             assert_eq!(Client::from_id(c.id()), Some(c));
             match c.setup(URL, "tok") {
                 Setup::Command(s) => assert!(s.contains(URL) && s.contains("Authorization: Bearer tok"), "{s}"),
-                Setup::Config { text, .. } | Setup::Link { text, .. } => {
+                Setup::Config { text, .. } | Setup::Link { text, .. } | Setup::Bundle { text, .. } => {
                     assert!(text.contains(URL) && text.contains("Bearer tok"), "{text}")
                 }
                 Setup::Generic => assert_eq!(c, Client::Other),

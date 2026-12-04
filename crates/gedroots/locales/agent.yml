@@ -60,6 +60,9 @@ agent:
   show_file:
     en: Show File
     fr: Afficher le fichier
+  bundle_failed:
+    en: "Couldn’t prepare the extension: %{error}"
+    fr: "Impossible de préparer l’extension : %{error}"
   needs_node:
     en: Requires Node.js
     fr: Node.js requis

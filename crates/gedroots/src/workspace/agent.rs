@@ -241,83 +241,30 @@ impl Workspace {
                 body = body.child(field(t!("agent.in_terminal").into_owned(), None, self.code(d, "cmd", &cmd, cx)));
             }
             Setup::Config { file, text } => {
-                // Claude Desktop: Node.js and the file first, the block is long.
-                if c == Client::ClaudeDesktop {
-                    let reveal = c.config_file();
-                    body = body.child(
-                        h_flex()
-                            .gap_3()
-                            .items_center()
-                            .when_some(reveal, |h, path| {
-                                h.child(
-                                    Button::new("agent-reveal")
-                                        .small()
-                                        .icon(IconName::FolderOpen)
-                                        .label(t!("agent.show_file").into_owned())
-                                        .on_click(move |_, _, cx| {
-                                            if path.exists() {
-                                                cx.reveal_path(&path);
-                                            } else if let Some(dir) = path.parent() {
-                                                cx.open_with_system(dir);
-                                            }
-                                        }),
-                                )
-                            })
-                            .child(
-                                h_flex()
-                                    .gap_1()
-                                    .items_center()
-                                    .text_xs()
-                                    .text_color(theme::muted())
-                                    .child(Icon::new(IconName::Info).size(px(14.)))
-                                    .child(t!("agent.needs_node").into_owned()),
-                            ),
-                    );
-                }
                 body = body.child(field(t!("agent.add_to").into_owned(), Some(file), self.code(d, "cfg", &text, cx)));
             }
             Setup::Link { url, file, text } => {
-                let product = name(c);
-                body = body
-                    .child(
-                        h_flex().child(
-                            Button::new("agent-install")
-                                .primary()
-                                .icon(IconName::ExternalLink)
-                                .label(t!("agent.install_in", app = product).into_owned())
-                                .on_click(move |_, _, cx| cx.open_url(&url)),
-                        ),
-                    )
-                    .child(
-                        v_flex()
-                            .gap_2()
-                            .child(
-                                h_flex()
-                                    .id("agent-manual")
-                                    .gap_1()
-                                    .items_center()
-                                    .text_xs()
-                                    .text_color(theme::muted())
-                                    .cursor_pointer()
-                                    .child(
-                                        Icon::new(if d.manual {
-                                            IconName::ChevronDown
-                                        } else {
-                                            IconName::ChevronRight
-                                        })
-                                        .size(px(14.)),
-                                    )
-                                    .child(t!("agent.manual").into_owned())
-                                    .child(mono(file))
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        if let Some(d) = this.agent_dialog() {
-                                            d.manual = !d.manual;
-                                        }
-                                        cx.notify();
-                                    })),
-                            )
-                            .when(d.manual, |v| v.child(self.code(d, "cfg", &text, cx))),
-                    );
+                let install = Button::new("agent-install")
+                    .primary()
+                    .icon(IconName::ExternalLink)
+                    .label(t!("agent.install_in", app = name(c)).into_owned())
+                    .on_click(move |_, _, cx| cx.open_url(&url));
+                body = body.child(h_flex().child(install)).child(self.manual(d, c, file, text, cx));
+            }
+            Setup::Bundle { file, text } => {
+                // Claude Desktop: the extension opens its install window; no Node.js, no file.
+                let install = Button::new("agent-install")
+                    .primary()
+                    .icon(IconName::ExternalLink)
+                    .label(t!("agent.install_in", app = name(c)).into_owned())
+                    .on_click(cx.listener(|this, _, _, cx| match agent::mcpb::write() {
+                        Ok(path) => cx.open_with_system(&path),
+                        Err(e) => {
+                            this.set_status(t!("agent.bundle_failed", error = e), true);
+                            cx.notify();
+                        }
+                    }));
+                body = body.child(h_flex().child(install)).child(self.manual(d, c, file, text, cx));
             }
             Setup::Generic => body = body.child(self.generic(d, cx)),
         }
@@ -366,6 +313,58 @@ impl Workspace {
             .p_4()
             .child(body)
             .into_any_element()
+    }
+
+    /// Configuration by hand, folded under the install button.
+    fn manual(&self, d: &AgentDialog, c: Client, file: String, text: String, cx: &mut Context<Self>) -> Div {
+        let toggle = h_flex()
+            .id("agent-manual")
+            .gap_1()
+            .items_center()
+            .text_xs()
+            .text_color(theme::muted())
+            .cursor_pointer()
+            .child(Icon::new(if d.manual { IconName::ChevronDown } else { IconName::ChevronRight }).size(px(14.)))
+            .child(t!("agent.manual").into_owned())
+            .child(mono(file))
+            .on_click(cx.listener(|this, _, _, cx| {
+                if let Some(d) = this.agent_dialog() {
+                    d.manual = !d.manual;
+                }
+                cx.notify();
+            }));
+        // Claude Desktop by hand: the file to open, and the Node.js its bridge needs.
+        let desktop = (d.manual && c == Client::ClaudeDesktop).then(|| {
+            let reveal = c.config_file();
+            h_flex()
+                .gap_3()
+                .items_center()
+                .when_some(reveal, |h, path| {
+                    h.child(
+                        Button::new("agent-reveal")
+                            .small()
+                            .icon(IconName::FolderOpen)
+                            .label(t!("agent.show_file").into_owned())
+                            .on_click(move |_, _, cx| {
+                                if path.exists() {
+                                    cx.reveal_path(&path);
+                                } else if let Some(dir) = path.parent() {
+                                    cx.open_with_system(dir);
+                                }
+                            }),
+                    )
+                })
+                .child(
+                    h_flex()
+                        .gap_1()
+                        .items_center()
+                        .text_xs()
+                        .text_color(theme::muted())
+                        .child(Icon::new(IconName::Info).size(px(14.)))
+                        .child(t!("agent.needs_node").into_owned()),
+                )
+        });
+        v_flex().gap_2().child(toggle).children(desktop).when(d.manual, |v| v.child(self.code(d, "cfg", &text, cx)))
     }
 
     /// Code block (token masked) with its copy button.
