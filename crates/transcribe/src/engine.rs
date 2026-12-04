@@ -29,6 +29,15 @@ const BATCH: u32 = 512;
 /// Pixels per side of an image token (14 px patches merged 2 by 2).
 const PATCH: u32 = 28;
 
+/// Head start of a name of the tree over the model's reading, in log-probability
+/// (a name of the tree is about 7 times likelier a priori than an unknown word).
+/// On the benchmark, 2 and 3 fix the same names (Dorme, Guyot, Venceslas…) and
+/// replace nothing that was right.
+pub const TREE_PRIOR: f32 = 2.0;
+
+/// Gives the names a doubtful word may be (see [`Engine::candidates`]).
+pub type Candidates = dyn Fn(&str) -> Vec<String>;
+
 /// A part of the image, in pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Region {
@@ -62,6 +71,12 @@ pub struct Engine {
     /// facts out of 134, but twice as slow overall and up to 10 times on small
     /// crops (the image costs up to 2,500 tokens instead of a few hundred).
     pub upscale: bool,
+    /// Names that a doubtful word may be, given the word as read: in the app,
+    /// the names and places of the open tree close to it in spelling. The model
+    /// scores the reading and each name against the image, the names getting a
+    /// head start ([`TREE_PRIOR`]), and keeps the likeliest; the word then
+    /// remembers its first reading ([`crate::Word::read_as`]).
+    pub candidates: Option<Box<Candidates>>,
 }
 
 fn backend() -> Result<&'static LlamaBackend, Error> {
@@ -88,7 +103,14 @@ impl Engine {
             .map_err(|e| Error::Engine(format!("model: {e}")))?;
         let threads = std::thread::available_parallelism().map(|n| n.get().min(8) as i32).unwrap_or(4);
         let projector = projector.to_str().ok_or_else(|| Error::Engine(format!("path {}", projector.display())))?;
-        let engine = Self { model, projector: projector.to_owned(), threads, max_tokens: 4096, upscale: false };
+        let engine = Self {
+            model,
+            projector: projector.to_owned(),
+            threads,
+            max_tokens: 4096,
+            upscale: false,
+            candidates: None,
+        };
         // Check the projector now rather than at the first transcription.
         engine.vision(None)?;
         Ok(engine)
@@ -151,76 +173,195 @@ impl Engine {
             let native = (w.div_ceil(PATCH) * h.div_ceil(PATCH)) as i32;
             let limit = (!self.upscale && w.max(h) < tiles::MODEL_EDGE).then_some(native);
             let mut vision = self.vision(limit)?;
-            let text = read(&self.model, &mut vision, self.max_tokens, &mut context, &part, cancel, |tokens| {
+            let text = self.read(&mut vision, &mut context, &part, cancel, |tokens| {
                 progress(Progress { strip, strips, tokens })
             })?;
             result.append(text);
         }
         Ok(result)
     }
-}
 
-/// Reads one strip: greedy decoding, keeping each token's probability.
-fn read(
-    model: &LlamaModel,
-    vision: &mut MtmdContext,
-    max_tokens: usize,
-    context: &mut LlamaContext,
-    image: &RgbImage,
-    cancel: &AtomicBool,
-    mut progress: impl FnMut(usize),
-) -> Result<Transcription, Error> {
-    context.clear_kv_cache();
-    let bitmap = MtmdBitmap::from_image_data(image.width(), image.height(), image.as_raw())
-        .map_err(|e| Error::Engine(format!("image: {e}")))?;
-    let prompt = MtmdInputText {
-        text: format!("{PROMPT_BEFORE}{}{PROMPT_AFTER}", mtmd_default_marker()),
-        add_special: true,
-        parse_special: true,
-    };
-    let chunks = vision.tokenize(prompt, &[&bitmap]).map_err(|e| Error::Engine(format!("tokenize: {e}")))?;
-    if cancel.load(Ordering::Relaxed) {
-        return Err(Error::Cancelled);
-    }
-    let mut position = chunks
-        .eval_chunks(vision, context, 0, 0, BATCH as i32, true)
-        .map_err(|e| Error::Engine(format!("image encoding: {e}")))?;
-
-    let vocab = model.vocab();
-    let mut tokens: Vec<i32> = Vec::new();
-    let mut pieces: Vec<(Vec<u8>, f32)> = Vec::new();
-    let mut batch = LlamaBatch::new(1, 1);
-    let mut truncated = false;
-    loop {
+    /// Reads one strip: greedy decoding, keeping each token's probability.
+    fn read(
+        &self,
+        vision: &mut MtmdContext,
+        context: &mut LlamaContext,
+        image: &RgbImage,
+        cancel: &AtomicBool,
+        mut progress: impl FnMut(usize),
+    ) -> Result<Transcription, Error> {
+        context.clear_kv_cache();
+        let bitmap = MtmdBitmap::from_image_data(image.width(), image.height(), image.as_raw())
+            .map_err(|e| Error::Engine(format!("image: {e}")))?;
+        let prompt = MtmdInputText {
+            text: format!("{PROMPT_BEFORE}{}{PROMPT_AFTER}", mtmd_default_marker()),
+            add_special: true,
+            parse_special: true,
+        };
+        let chunks = vision.tokenize(prompt, &[&bitmap]).map_err(|e| Error::Engine(format!("tokenize: {e}")))?;
         if cancel.load(Ordering::Relaxed) {
             return Err(Error::Cancelled);
         }
-        let (token, probability) = greedy(context.get_logits_ith(-1));
-        if vocab.is_eog(token) {
-            break;
+        let mut position = chunks
+            .eval_chunks(vision, context, 0, 0, BATCH as i32, true)
+            .map_err(|e| Error::Engine(format!("image encoding: {e}")))?;
+
+        let start = position;
+        let vocab = self.model.vocab();
+        let mut tokens: Vec<i32> = Vec::new();
+        let mut pieces: Vec<Piece> = Vec::new();
+        let mut batch = LlamaBatch::new(1, 1);
+        let mut truncated = false;
+        loop {
+            if cancel.load(Ordering::Relaxed) {
+                return Err(Error::Cancelled);
+            }
+            let (token, probability) = greedy(context.get_logits_ith(-1));
+            if vocab.is_eog(token) {
+                break;
+            }
+            tokens.push(token.0);
+            pieces.push(Piece { bytes: vocab.token_to_piece(token, false, None), probability, read_as: None });
+            progress(tokens.len());
+            if let Some(start) = repetition_start(&tokens) {
+                pieces.truncate(start);
+                truncated = true;
+                break;
+            }
+            if tokens.len() >= self.max_tokens || position as u32 >= CONTEXT - 1 {
+                truncated = true;
+                break;
+            }
+            batch.clear();
+            batch.add(token, position, &[0], true).map_err(|e| Error::Engine(e.to_string()))?;
+            context.decode(&mut batch).map_err(|e| Error::Engine(format!("decode: {e}")))?;
+            position += 1;
         }
-        tokens.push(token.0);
-        pieces.push((vocab.token_to_piece(token, false, None), probability));
-        progress(tokens.len());
-        if let Some(start) = repetition_start(&tokens) {
-            pieces.truncate(start);
-            truncated = true;
-            break;
+        if let Some(candidates) = self.candidates.as_deref() {
+            tokens.truncate(pieces.len());
+            rerank(&self.model, context, start, &mut tokens, &mut pieces, candidates)?;
         }
-        if tokens.len() >= max_tokens || position as u32 >= CONTEXT - 1 {
-            truncated = true;
-            break;
+        let mut builder = TextBuilder::default();
+        for piece in &pieces {
+            match &piece.read_as {
+                Some(read_as) => builder.push_replacement(&piece.bytes, piece.probability, read_as),
+                None => builder.push(&piece.bytes, piece.probability),
+            }
         }
-        batch.clear();
-        batch.add(token, position, &[0], true).map_err(|e| Error::Engine(e.to_string()))?;
-        context.decode(&mut batch).map_err(|e| Error::Engine(format!("decode: {e}")))?;
-        position += 1;
+        Ok(builder.finish(truncated))
     }
-    let mut builder = TextBuilder::default();
-    for (piece, probability) in &pieces {
-        builder.push(piece, *probability);
+}
+
+/// A generated token's text, or a name that replaced several tokens.
+struct Piece {
+    bytes: Vec<u8>,
+    probability: f32,
+    read_as: Option<String>,
+}
+
+/// For each doubtful word, scores the original reading and the candidate names
+/// against the image (teacher forcing) and keeps the likeliest.
+fn rerank(
+    model: &LlamaModel,
+    context: &mut LlamaContext,
+    start: i32,
+    tokens: &mut Vec<i32>,
+    pieces: &mut Vec<Piece>,
+    candidates: &Candidates,
+) -> Result<(), Error> {
+    let vocab = model.vocab();
+    // Byte offsets of each token in the whole text.
+    let mut bytes = Vec::new();
+    let mut offsets = Vec::new();
+    for piece in pieces.iter() {
+        offsets.push(bytes.len());
+        bytes.extend_from_slice(&piece.bytes);
     }
-    Ok(builder.finish(truncated))
+    offsets.push(bytes.len());
+    let text = String::from_utf8_lossy(&bytes).into_owned();
+    if text.len() != bytes.len() {
+        return Ok(());
+    }
+    // Words: (byte range, token range).
+    let mut words = Vec::new();
+    let mut at = None;
+    for (i, c) in text.char_indices().chain([(text.len(), ' ')]) {
+        match (c.is_whitespace(), at) {
+            (false, None) => at = Some(i),
+            (true, Some(s)) => {
+                let first = offsets.partition_point(|&o| o <= s) - 1;
+                let last = offsets.partition_point(|&o| o < i);
+                words.push((s..i, first..last));
+                at = None;
+            }
+            _ => {}
+        }
+    }
+    for (range, toks) in words.into_iter().rev() {
+        let confidence = pieces[toks.clone()].iter().map(|p| p.probability).fold(1.0f32, f32::min);
+        if confidence >= crate::CHECK_BELOW || toks.start == 0 {
+            continue;
+        }
+        let word = &text[range.clone()];
+        let core = word.trim_matches(|c: char| !c.is_alphabetic());
+        if core.chars().count() < 3 {
+            continue;
+        }
+        let names = candidates(core);
+        if names.is_empty() {
+            continue;
+        }
+        let span = String::from_utf8_lossy(&bytes[offsets[toks.start]..offsets[toks.end]]).into_owned();
+        let mut variants: Vec<(Vec<LlamaToken>, String)> =
+            vec![(tokens[toks.clone()].iter().map(|&t| LlamaToken(t)).collect(), span.clone())];
+        for name in names {
+            let variant = span.replacen(core, &name, 1);
+            if variant != span {
+                variants.push((vocab.tokenize(variant.as_bytes(), false, false), variant));
+            }
+        }
+        let previous = LlamaToken(tokens[toks.start - 1]);
+        let next = tokens.get(toks.end).map(|&t| LlamaToken(t));
+        let mut scores = Vec::new();
+        for (i, (seq, _)) in variants.iter().enumerate() {
+            let mut seq = seq.clone();
+            seq.extend(next);
+            let prior = if i == 0 { 0.0 } else { TREE_PRIOR };
+            scores.push(score(context, start + toks.start as i32 - 1, previous, &seq)? + prior);
+        }
+        let (best, &best_score) =
+            scores.iter().enumerate().max_by(|a, b| a.1.total_cmp(b.1)).expect("one variant at least");
+        if best != 0 {
+            let total: f32 = scores.iter().map(|s| (s - best_score).exp()).sum();
+            let (seq, variant) = variants.swap_remove(best);
+            let piece = Piece { bytes: variant.into_bytes(), probability: 1.0 / total, read_as: Some(core.to_owned()) };
+            // Words are handled from the end: the ones left only use the tokens
+            // before this one, whose indexes do not change.
+            pieces.splice(toks.clone(), [piece]);
+            tokens.splice(toks.clone(), seq.first().map(|t| t.0));
+        }
+    }
+    Ok(())
+}
+
+/// Log-probability of `seq` following `previous` (at `position`), given what the
+/// context holds before `position`.
+fn score(context: &mut LlamaContext, position: i32, previous: LlamaToken, seq: &[LlamaToken]) -> Result<f32, Error> {
+    context.clear_kv_cache_seq(Some(0), Some(position as u32), None).map_err(|e| Error::Engine(e.to_string()))?;
+    let mut batch = LlamaBatch::new(seq.len() + 1, 1);
+    batch.add(previous, position, &[0], true).map_err(|e| Error::Engine(e.to_string()))?;
+    for (i, &token) in seq.iter().enumerate() {
+        batch.add(token, position + 1 + i as i32, &[0], true).map_err(|e| Error::Engine(e.to_string()))?;
+    }
+    context.decode(&mut batch).map_err(|e| Error::Engine(format!("decode: {e}")))?;
+    let mut total = 0.0;
+    for (i, token) in seq.iter().enumerate() {
+        let logits = context.get_logits_ith(i as i32);
+        let max = logits.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+        let sum: f32 = logits.iter().map(|l| (l - max).exp()).sum();
+        total += logits[token.0 as usize] - max - sum.ln();
+    }
+    Ok(total)
 }
 
 /// The most likely token and its probability (softmax of the logits).

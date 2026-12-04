@@ -7,6 +7,9 @@ pub struct Word {
     pub range: std::ops::Range<usize>,
     /// Lowest probability among the tokens that wrote the word, from 0 to 1.
     pub confidence: f32,
+    /// What the model first read, when a name of the tree replaced it (see
+    /// [`crate::Engine::candidates`]).
+    pub read_as: Option<String>,
 }
 
 /// The text read on an image, with a confidence for each word.
@@ -38,10 +41,12 @@ impl Transcription {
         }
         let offset = self.text.len();
         self.text.push_str(&other.text);
-        self.words.extend(other.words.into_iter().map(|word| Word {
-            range: word.range.start + offset..word.range.end + offset,
-            confidence: word.confidence,
-        }));
+        self.words.extend(
+            other
+                .words
+                .into_iter()
+                .map(|word| Word { range: word.range.start + offset..word.range.end + offset, ..word }),
+        );
         self.truncated |= other.truncated;
     }
 }
@@ -53,12 +58,24 @@ impl Transcription {
 /// that wrote it.
 #[derive(Default)]
 pub(crate) struct TextBuilder {
-    chars: Vec<(char, f32)>,
+    /// Each character, its probability, and the original reading of the word
+    /// it belongs to when it was replaced (index in `read_as`).
+    chars: Vec<(char, f32, Option<usize>)>,
     pending: Vec<u8>,
     pending_prob: f32,
+    read_as: Vec<String>,
+    current_read_as: Option<usize>,
 }
 
 impl TextBuilder {
+    /// Adds a piece that replaced what the model first read (`read_as`).
+    pub fn push_replacement(&mut self, piece: &[u8], prob: f32, read_as: &str) {
+        self.read_as.push(read_as.to_owned());
+        self.current_read_as = Some(self.read_as.len() - 1);
+        self.push(piece, prob);
+        self.current_read_as = None;
+    }
+
     pub fn push(&mut self, piece: &[u8], prob: f32) {
         if self.pending.is_empty() {
             self.pending_prob = prob;
@@ -70,7 +87,7 @@ impl TextBuilder {
             match std::str::from_utf8(&self.pending) {
                 Ok(text) => {
                     let p = self.pending_prob;
-                    self.chars.extend(text.chars().map(|c| (c, p)));
+                    self.chars.extend(text.chars().map(|c| (c, p, self.current_read_as)));
                     self.pending.clear();
                     return;
                 }
@@ -79,7 +96,7 @@ impl TextBuilder {
                     if valid > 0 {
                         let text = std::str::from_utf8(&self.pending[..valid]).unwrap_or_default();
                         let p = self.pending_prob;
-                        self.chars.extend(text.chars().map(|c| (c, p)));
+                        self.chars.extend(text.chars().map(|c| (c, p, self.current_read_as)));
                         self.pending.drain(..valid);
                     }
                     match error.error_len() {
@@ -87,7 +104,7 @@ impl TextBuilder {
                         None => return,
                         // Invalid bytes: replace them and go on.
                         Some(len) => {
-                            self.chars.push((char::REPLACEMENT_CHARACTER, self.pending_prob));
+                            self.chars.push((char::REPLACEMENT_CHARACTER, self.pending_prob, self.current_read_as));
                             self.pending.drain(..len);
                         }
                     }
@@ -99,18 +116,18 @@ impl TextBuilder {
     pub fn finish(self, truncated: bool) -> Transcription {
         // Drop the spaces at the end of lines (the model writes Markdown line
         // breaks, "two spaces then newline").
-        let mut cleaned: Vec<(char, f32)> = Vec::with_capacity(self.chars.len());
-        for (c, prob) in self.chars {
+        let mut cleaned: Vec<(char, f32, Option<usize>)> = Vec::with_capacity(self.chars.len());
+        for (c, prob, read_as) in self.chars {
             if c == '\n' {
-                while cleaned.last().is_some_and(|(c, _)| *c != '\n' && c.is_whitespace()) {
+                while cleaned.last().is_some_and(|(c, _, _)| *c != '\n' && c.is_whitespace()) {
                     cleaned.pop();
                 }
             }
-            cleaned.push((c, prob));
+            cleaned.push((c, prob, read_as));
         }
         // Trim the blank lines and spaces around the text.
-        let start = cleaned.iter().position(|(c, _)| !c.is_whitespace());
-        let end = cleaned.iter().rposition(|(c, _)| !c.is_whitespace());
+        let start = cleaned.iter().position(|(c, _, _)| !c.is_whitespace());
+        let end = cleaned.iter().rposition(|(c, _, _)| !c.is_whitespace());
         let chars = match (start, end) {
             (Some(start), Some(end)) => &cleaned[start..=end],
             _ => &[][..],
@@ -118,20 +135,17 @@ impl TextBuilder {
         let mut text = String::new();
         let mut words = Vec::new();
         let mut current: Option<Word> = None;
-        for &(c, prob) in chars {
+        for &(c, prob, read_as) in chars {
             let at = text.len();
             text.push(c);
             if c.is_whitespace() {
                 words.extend(current.take());
             } else {
-                match current.as_mut() {
-                    Some(word) => {
-                        word.range.end = text.len();
-                        word.confidence = word.confidence.min(prob);
-                    }
-                    None => {
-                        current = Some(Word { range: at..text.len(), confidence: prob });
-                    }
+                let current = current.get_or_insert(Word { range: at..at, confidence: prob, read_as: None });
+                current.range.end = text.len();
+                current.confidence = current.confidence.min(prob);
+                if let Some(i) = read_as {
+                    current.read_as.get_or_insert_with(|| self.read_as[i].clone());
                 }
             }
         }
@@ -184,6 +198,19 @@ mod tests {
         assert_eq!(t.words[2].confidence, 0.41);
         let uncertain: Vec<_> = t.uncertain(0.6).map(|(w, _)| w).collect();
         assert_eq!(uncertain, ["Dorne,"]);
+    }
+
+    #[test]
+    fn replaced_words_keep_their_first_reading() {
+        let mut builder = TextBuilder::default();
+        builder.push(b"nous", 0.99);
+        builder.push_replacement(b" Dorme", 0.8, "Dorne");
+        builder.push(b" maire", 0.99);
+        let t = builder.finish(false);
+        assert_eq!(t.text, "nous Dorme maire");
+        assert_eq!(t.words[1].read_as.as_deref(), Some("Dorne"));
+        assert_eq!(t.words[0].read_as, None);
+        assert_eq!(t.words[2].read_as, None);
     }
 
     #[test]

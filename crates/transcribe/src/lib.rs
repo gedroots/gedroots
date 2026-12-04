@@ -29,7 +29,7 @@ mod model;
 mod text;
 pub mod tiles;
 
-pub use engine::{Engine, Progress, Region};
+pub use engine::{Candidates, Engine, Progress, Region, TREE_PRIOR};
 pub use model::{LIGHTON_OCR, MODEL_DIR_ENV, Model, ModelFile, remove};
 pub use text::{Transcription, Word};
 
