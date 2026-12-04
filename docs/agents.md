@@ -15,7 +15,7 @@ buttons give the real value):
 | Agent | How |
 | --- | --- |
 | Claude Code, Gemini CLI | A command to run once in a terminal (`claude mcp add --transport http …`, `gemini mcp add --transport http …`) |
-| Codex | A block to add to `~/.codex/config.toml` (`url` and `http_headers`) |
+| Codex | **Add to Codex** writes the `[mcp_servers.gedroots]` section (`url` and `http_headers`) in `$CODEX_HOME/config.toml` (default `~/.codex/config.toml`, shared by the Codex CLI, its editor extension and app), keeping the rest of the file as it is (`toml_edit`); the block is there as a fallback |
 | Claude Desktop | **Add to Claude Desktop** writes a GEDRoots extension (`.mcpb`, built in `agent/mcpb.rs`) to the cache folder and opens it: Claude Desktop shows its install window. The extension is a small Node.js script run by Claude Desktop's own Node.js that passes its stdio messages to the HTTP server; it reads the token from the agents setting file at each session (the token is never copied) and opens a new session when GEDRoots was restarted. Claude Desktop's connectors cannot reach `127.0.0.1`, hence the bridge. The `claude_desktop_config.json` block (through `npx mcp-remote`, needs Node.js) stays as a fallback |
 | Cursor, VS Code | **Add to Cursor / VS Code** opens the editor's install link (`cursor://anysphere.cursor-deeplink/mcp/install`, `vscode:mcp/install`); the `mcp.json` block is there as a fallback |
 | Other MCP client | Address, transport (Streamable HTTP) and `Authorization` header |

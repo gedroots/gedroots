@@ -48,9 +48,6 @@ agent:
   in_terminal:
     en: In a terminal
     fr: Dans un terminal
-  add_to:
-    en: Add to
-    fr: Ajouter à
   install_in:
     en: "Add to %{app}"
     fr: "Ajouter à %{app}"
@@ -60,6 +57,12 @@ agent:
   show_file:
     en: Show File
     fr: Afficher le fichier
+  added:
+    en: "Added to %{app}: restart it to see GEDRoots"
+    fr: "Ajouté à %{app} : relancez-le pour voir GEDRoots"
+  write_failed:
+    en: "Couldn’t update the configuration: %{error}"
+    fr: "Impossible de modifier la configuration : %{error}"
   bundle_failed:
     en: "Couldn’t prepare the extension: %{error}"
     fr: "Impossible de préparer l’extension : %{error}"

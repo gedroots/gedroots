@@ -240,8 +240,21 @@ impl Workspace {
             Setup::Command(cmd) => {
                 body = body.child(field(t!("agent.in_terminal").into_owned(), None, self.code(d, "cmd", &cmd, cx)));
             }
-            Setup::Config { file, text } => {
-                body = body.child(field(t!("agent.add_to").into_owned(), Some(file), self.code(d, "cfg", &text, cx)));
+            Setup::Write { file, text } => {
+                // Codex: GEDRoots writes its server in the configuration file.
+                let install = Button::new("agent-install")
+                    .primary()
+                    .icon(IconName::Plus)
+                    .label(t!("agent.install_in", app = name(c)).into_owned())
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        let token = this.agent_dialog().map(|d| d.token.clone()).unwrap_or_default();
+                        match crate::agent::clients::add_to_codex(&agent::url(), &token) {
+                            Ok(_) => this.set_status(t!("agent.added", app = "Codex"), false),
+                            Err(e) => this.set_status(t!("agent.write_failed", error = e), true),
+                        }
+                        cx.notify();
+                    }));
+                body = body.child(h_flex().child(install)).child(self.manual(d, c, file, text, cx));
             }
             Setup::Link { url, file, text } => {
                 let install = Button::new("agent-install")
