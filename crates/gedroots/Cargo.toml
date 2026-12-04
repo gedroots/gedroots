@@ -41,6 +41,9 @@ qrcode = { version = "0.14", default-features = false }
 tokio-util = "0.7.20"
 hayro = "0.8.0"
 similar = "2.7.0"
+# “Add to Codex”: adds the server to `~/.codex/config.toml`, keeping the rest of the file as it is
+# (already used by Typst).
+toml_edit = { version = "0.25", default-features = false, features = ["parse", "display"] }
 # Cursor install link (configuration in base64).
 base64 = "0.22"
 # Updates from the GitHub releases. Same version as the `vpk` packager in mise.release.toml.
@@ -65,6 +68,7 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = [
     "NSMenu",
     "NSMenuItem",
     "NSPanel",
+    "NSPasteboard",
     "NSPopUpButton",
     "NSResponder",
     "NSSavePanel",
@@ -75,7 +79,7 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = [
     "NSWindow",
     "NSWorkspace",
 ] }
-objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSGeometry", "NSObject", "NSString", "NSURL"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSData", "NSGeometry", "NSObject", "NSString", "NSURL"] }
 
 # Save dialog with a format choice: the common dialog on Windows (same version as GPUI)…
 [target.'cfg(windows)'.dependencies]

@@ -15,8 +15,8 @@ buttons give the real value):
 | Agent | How |
 | --- | --- |
 | Claude Code, Gemini CLI | A command to run once in a terminal (`claude mcp add --transport http …`, `gemini mcp add --transport http …`) |
-| Codex | A block to add to `~/.codex/config.toml` (`url` and `http_headers`) |
-| Claude Desktop | A block for `claude_desktop_config.json`, through `npx mcp-remote` (Node.js), since its connectors cannot reach `127.0.0.1` |
+| Codex | **Add to Codex** writes the `[mcp_servers.gedroots]` section (`url` and `http_headers`) in `$CODEX_HOME/config.toml` (default `~/.codex/config.toml`, shared by the Codex CLI, its editor extension and app), keeping the rest of the file as it is (`toml_edit`); the block is there as a fallback |
+| Claude Desktop | **Add to Claude Desktop** writes a GEDRoots extension (`.mcpb`, built in `agent/mcpb.rs`) to the cache folder and opens it: Claude Desktop shows its install window. The extension is a small Node.js script run by Claude Desktop's own Node.js that passes its stdio messages to the HTTP server; it reads the token from the agents setting file at each session (the token is never copied) and opens a new session when GEDRoots was restarted. Claude Desktop's connectors cannot reach `127.0.0.1`, hence the bridge. The `claude_desktop_config.json` block (through `npx mcp-remote`, needs Node.js) stays as a fallback |
 | Cursor, VS Code | **Add to Cursor / VS Code** opens the editor's install link (`cursor://anysphere.cursor-deeplink/mcp/install`, `vscode:mcp/install`); the `mcp.json` block is there as a fallback |
 | Other MCP client | Address, transport (Streamable HTTP) and `Authorization` header |
 
@@ -106,6 +106,9 @@ its record is cited. A baptism counts as a birth, a burial as a death.
   number and period:
   register, source, archive, call number, number of events, years), close in time, those of the
   same kind of event first.
+- **Link**: where to read the registers online: a register of the place the file already cites
+  with a web link (`register`), otherwise the town's registers on the archives' site (`town`) or
+  the archives' page of registers (`archives`), from the Atlas's `archives`.
 
 What the agent plans, searches, suspects (clues) and leaves for the next one (handoffs) is kept in
 the file, under the person (or the family for a marriage), with the agent's name, as a
@@ -235,6 +238,28 @@ region filled from the best candidate, the tree's spelling kept), and the agent 
 `set_coordinates` then `rename_place`. In the app, Locate on a place's record completes it the
 same way. A location is refused for a place the proposal does not name, or one the tree has
 already located (moving it is a `propose_change` with `set_coordinates`).
+
+## Cards in the chat (MCP Apps)
+
+Hosts that draw [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview) (extension
+`io.modelcontextprotocol/ui`: Claude Desktop and claude.ai, Cursor, VS Code, ChatGPT…) show a
+small GEDRoots card under two tools; the others keep the text answer, which stays complete
+(`agent/apps.rs`, pages in `agent/apps/`).
+
+- **Proposal card** under `propose_act`: the act's image, its date and place, what saving it
+  writes (contradictions with the tree first, with the tree's value), and its status. While the
+  proposal waits, the card asks GEDRoots again every few seconds and follows the decision taken in
+  the app (saved, rejected with the user's reason, changes requested, withdrawn). Its only button,
+  **Open in GEDRoots**, brings the window to the front on that proposal in To Review: reviewing
+  and rejecting stay in the app, in one place.
+- **Visualization card** under `read_visualization`: the drawing, in the host's light or dark
+  theme, with its legend and caption, and **Open in GEDRoots** on the same visualization.
+
+The pages load nothing from outside (script, style and image are inline) and follow the host's
+colours and fonts. They read their data through tools only they can call (`proposal_card`,
+`visualization_card`, `open_in_gedroots`, `_meta.ui.visibility: ["app"]`): the data never goes
+through the model, and a card never consumes the `news` meant for the agent. These tools and the
+`ui://` pages are listed only to hosts that declared the extension when they connected.
 
 ## Privacy and safety
 

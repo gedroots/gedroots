@@ -25,9 +25,11 @@ How to work:
    tree under her maiden name, but acts after her marriage (her children's, her death) may name her
    by her husband's: search both. Follow where to look in order: an index first when there is one
    (French decennial tables, from 1793, give the year of an act), then the registers of the
-   estimated years, around the place. For France, the registers are at the archives
-   départementales of the place's département (civil registers from 1792, parish registers before);
-   elsewhere, at the regional or national archive that publishes them. Search in my own browser, if
+   estimated years, around the place. When a where-to-look entry has a `link`, start from it: a
+   register the file already cites (`register`), the town's registers on the archives' site
+   (`town`) or the archives' page of registers (`archives`). Otherwise, for France, the registers
+   are at the archives départementales of the place's département (civil registers from 1792,
+   parish registers before); elsewhere, at the regional or national archive that publishes them. Search in my own browser, if
    you have a browser tool, at a human pace. Never get around a login, a captcha or the site's
    terms: stop, hand over to me and wait. Do not use commercial genealogy sites (Geneanet,
    Ancestry, MyHeritage, Filae) unless I ask.

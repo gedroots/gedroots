@@ -15,7 +15,9 @@ use super::relatives::PickPurpose;
 use super::*;
 use crate::commands::label;
 use crate::t;
-use gedcom::leads::{DEFAULT_FOCUS, Goal, Lead, LogEntry, LogKind, RecordType, WhereToLook, Years};
+use gedcom::leads::{
+    ArchiveLink, DEFAULT_FOCUS, Goal, Lead, LinkKind, LogEntry, LogKind, RecordType, WhereToLook, Years,
+};
 use gedcom::research::current_year;
 use gedcom::research_log::{NewEntry, SearchResult, TaskState};
 use gpui_kit::component::Selectable;
@@ -1031,7 +1033,8 @@ impl Workspace {
                             d.child(
                                 div().text_xs().text_color(theme::muted()).child(t!("research.public_until", year = y)),
                             )
-                        }),
+                        })
+                        .children(w.link.as_ref().map(|link| h_flex().pt_1().child(archive_button(i, link)))),
                 )
         });
         let where_ = (!l.where_to_look.is_empty()).then(|| {
@@ -1222,4 +1225,21 @@ fn goal_label(goal: Goal) -> std::borrow::Cow<'static, str> {
         Goal::Death => t!("research.goal.death"),
         Goal::Parents => t!("research.goal.parents"),
     }
+}
+
+/// Opens the registers of a “where to look” row online: a register the file already cites, the
+/// town's registers, or the archives' page; the tooltip says which.
+fn archive_button(i: usize, link: &ArchiveLink) -> Button {
+    let url = link.url.clone();
+    let tip = match link.kind {
+        LinkKind::Register => t!("research.link.register"),
+        LinkKind::Town => t!("research.link.town"),
+        LinkKind::Archives => t!("research.link.archives"),
+    };
+    Button::new(("lead-archives", i))
+        .small()
+        .icon(IconName::ExternalLink)
+        .label(t!("ws.open_host", host = gedcom::weblink::host(&link.url)).into_owned())
+        .tooltip(tip.into_owned())
+        .on_click(move |_, _, cx| cx.open_url(&url))
 }

@@ -14,6 +14,12 @@ where to look for a record ([agents](agents.md#research-leads-and-log); `crates/
 The country of a place is the last part of the place that names a country of the Atlas; a place
 that names none takes the file's most frequent country.
 
+Its `archives` give where the registers of a place are online: the page of the archives of the
+region (a French département) or of the country, and for some sites the address of a town's
+registers for given years. A lead's civil and church registers link there, unless the file
+already cites a register of the same town with a web link, close in time: that register comes
+first.
+
 ## Updating the data
 
 1. Change the data in gedroots/atlas, through a pull request there.

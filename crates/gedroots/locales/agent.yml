@@ -48,9 +48,6 @@ agent:
   in_terminal:
     en: In a terminal
     fr: Dans un terminal
-  add_to:
-    en: Add to
-    fr: Ajouter à
   install_in:
     en: "Add to %{app}"
     fr: "Ajouter à %{app}"
@@ -60,6 +57,15 @@ agent:
   show_file:
     en: Show File
     fr: Afficher le fichier
+  added:
+    en: "Added to %{app}: restart it to see GEDRoots"
+    fr: "Ajouté à %{app} : relancez-le pour voir GEDRoots"
+  write_failed:
+    en: "Couldn’t update the configuration: %{error}"
+    fr: "Impossible de modifier la configuration : %{error}"
+  bundle_failed:
+    en: "Couldn’t prepare the extension: %{error}"
+    fr: "Impossible de préparer l’extension : %{error}"
   needs_node:
     en: Requires Node.js
     fr: Node.js requis
@@ -107,3 +113,47 @@ agent:
   port_unavailable:
     en: "Port %{port} is unavailable: %{error}"
     fr: "Port %{port} indisponible : %{error}"
+  # Cards an agent's chat draws (MCP Apps, crates/gedroots/src/agent/apps)
+  card:
+    waiting:
+      en: "Waiting in To Review"
+      fr: "En attente dans À relire"
+    saved:
+      en: "Saved to the tree"
+      fr: "Enregistré dans l'arbre"
+    rejected:
+      en: "Rejected"
+      fr: "Refusé"
+    changes_requested:
+      en: "Changes requested"
+      fr: "Modifications demandées"
+    edited:
+      en: "Opened in Record Entry"
+      fr: "Ouvert dans la saisie d'acte"
+    withdrawn:
+      en: "Withdrawn"
+      fr: "Retiré"
+    replaced:
+      en: "Replaced by a correction"
+      fr: "Remplacé par une correction"
+    in_tree:
+      en: "In the tree: %{value}"
+      fr: "Dans l'arbre : %{value}"
+    open:
+      en: "Open in GEDRoots"
+      fr: "Ouvrir dans GEDRoots"
+    more:
+      en: "+ %{n} more"
+      fr: "+ %{n} autres"
+    image_alt:
+      en: "Image of the record: %{title}"
+      fr: "Image de l'acte : %{title}"
+    ancestors:
+      en: "Ancestors of %{name}"
+      fr: "Ascendance de %{name}"
+    descendants:
+      en: "Descendants of %{name}"
+      fr: "Descendance de %{name}"
+    generations:
+      en: "%{n} generations"
+      fr: "%{n} générations"
