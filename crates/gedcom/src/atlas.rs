@@ -34,6 +34,52 @@ pub struct Country {
     /// Kinds of records, best first.
     #[serde(default)]
     pub records: Vec<Record>,
+    /// Archives putting registers online, by region (French départements).
+    #[serde(default)]
+    pub archives: Vec<Archives>,
+}
+
+/// The archives of a region, where its registers are online.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Archives {
+    /// Names of the region found in places (“Haute-Loire”), compared without case or accents.
+    pub region: Vec<String>,
+    /// Page listing the registers of the region (often a search form).
+    pub url: String,
+    /// Address of the registers of one town, with variables: `{town}`, `{TOWN}` (capitals without
+    /// accents), `{town_inverted}` (the article after the name: “Celle-sous-Chantemerle (La)”),
+    /// `{from}` and `{to}` (years).
+    pub search: Option<String>,
+}
+
+impl Archives {
+    /// Address of the registers of `town` in `years`, or of the region's page without a search.
+    pub fn url_for(&self, town: &str, years: Option<(i32, i32)>) -> (String, bool) {
+        let Some(template) = self.search.as_deref().filter(|_| !town.is_empty()) else {
+            return (self.url.clone(), false);
+        };
+        let upper: String = sort_key(town).to_uppercase();
+        let inverted = invert_article(town);
+        let (from, to) = years.map(|(a, b)| (a.to_string(), b.to_string())).unwrap_or_default();
+        let mut out = template.to_string();
+        for (k, v) in
+            [("{town}", town), ("{TOWN}", &upper), ("{town_inverted}", &inverted), ("{from}", &from), ("{to}", &to)]
+        {
+            out = out.replace(k, &crate::websearch::encode(v));
+        }
+        (out, true)
+    }
+}
+
+/// “La Celle-sous-Chantemerle” → “Celle-sous-Chantemerle (La)”, as archives index towns.
+fn invert_article(town: &str) -> String {
+    for a in ["La ", "Le ", "Les ", "L'", "L’"] {
+        if let Some(rest) = town.strip_prefix(a) {
+            return format!("{rest} ({})", a.trim_end());
+        }
+    }
+    town.to_string()
 }
 
 /// Minimum age at marriage from `from` to `until` (years included).
@@ -156,6 +202,13 @@ pub fn by_code(code: &str) -> Option<&'static Country> {
     COUNTRIES.iter().find(|p| p.code.eq_ignore_ascii_case(code))
 }
 
+/// Archives of the region named in `place`, in `country`.
+pub fn archives_of(country: &'static Country, place: &str) -> Option<&'static Archives> {
+    let parts: Vec<String> =
+        place.split([',', '(', ')']).map(|s| sort_key(s.trim())).filter(|s| !s.is_empty()).collect();
+    country.archives.iter().find(|a| a.region.iter().any(|r| parts.contains(&sort_key(r))))
+}
+
 /// Country of the country named in a place (“Agneaux, Manche, France”, “Agneaux (Manche, France)”):
 /// the generic rules for a country without a file, `None` when no country is named.
 pub fn in_place(place: &str) -> Option<&'static Country> {
@@ -204,6 +257,24 @@ mod tests {
         assert_eq!(in_place("Gent, Oost-Vlaanderen, België").unwrap().code, "BE");
         assert!(in_place("Montréal, Québec, Canada").unwrap().is_generic());
         assert!(in_place("Agneaux").is_none());
+    }
+
+    #[test]
+    fn archives_of_a_town() {
+        let fr = by_code("FR").unwrap();
+        let rhone = archives_of(fr, "Lucenay, 69480, Rhône, Auvergne-Rhône-Alpes, France").unwrap();
+        let (url, town) = rhone.url_for("Saint-Germain-au-Mont-d'Or", Some((1792, 1868)));
+        assert!(town);
+        assert!(url.contains("GeographicName=SAINT-GERMAIN-AU-MONT-D%27OR&2-date_begin=1792&2-date_end=1868"), "{url}");
+        let marne = archives_of(fr, ", La Celle-sous-Chantemerle, 51260, Marne, Grand Est, France").unwrap();
+        assert!(
+            marne.url_for("La Celle-sous-Chantemerle", None).0.contains("Celle-sous-Chantemerle%20%28La%29%20(Marne")
+        );
+        // Bouches-du-Rhône is not Rhône, Haute-Loire is not Loire.
+        assert!(archives_of(fr, "Marseille, Bouches-du-Rhône, France").unwrap().url.contains("archives13"));
+        assert!(archives_of(fr, "Raucoules, Haute-Loire, France").unwrap().url.contains("archives43"));
+        let (url, town) = archives_of(fr, "Unias, Loire, France").unwrap().url_for("Unias", None);
+        assert!(!town && url.contains("archives.loire.fr"));
     }
 
     #[test]
