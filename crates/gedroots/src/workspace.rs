@@ -529,6 +529,9 @@ pub struct Workspace {
     saved_rename: Option<saved::SavedRename>,
     /// Guided record entry in progress (replaces the list, record and detail).
     act_editor: Option<(Entity<ActEditor>, Subscription)>,
+    /// Images pasted or dropped before a record was open: given to the next Record Entry (the
+    /// source may still have to be chosen).
+    pending_record_files: Vec<PathBuf>,
     /// Records of the displayed source (read again on each refresh of the page).
     source_acts: Vec<Act>,
     /// Palette de commandes ouverte.
@@ -698,6 +701,7 @@ impl Workspace {
             saved: Rc::new(Vec::new()),
             saved_rename: None,
             act_editor: None,
+            pending_record_files: Vec::new(),
             source_acts: Vec::new(),
             palette: None,
             menu_bar: (!cfg!(target_os = "macos")).then(|| AppMenuBar::new(cx)),
@@ -1499,6 +1503,35 @@ impl Workspace {
         }
     }
 
+    /// Single way into Record Entry with images from elsewhere (pasted, dropped on the window, or
+    /// later grabbed by an archives viewer): added as pages to the record being entered, otherwise
+    /// a new record opens as with Enter Record (selected source, research lead, or the source
+    /// picker) with them as its image.
+    pub(crate) fn enter_record_with(&mut self, files: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
+        if files.is_empty() || self.doc.is_none() {
+            return;
+        }
+        if let Some((editor, _)) = &self.act_editor {
+            editor.update(cx, |e, cx| e.add_files(&files, true, cx));
+            return;
+        }
+        self.pending_record_files = files;
+        self.enter_act(window, cx);
+    }
+
+    /// Edit › Paste outside a text field, or an image in the clipboard wherever the focus is: the
+    /// image goes to Record Entry. Text goes on to the focused field.
+    fn paste(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.doc.is_none() {
+            return cx.propagate();
+        }
+        match crate::pasted::read_clipboard(cx) {
+            Ok(files) if !files.is_empty() => self.enter_record_with(files, window, cx),
+            Ok(_) => cx.propagate(),
+            Err(e) => self.set_status(t!("paste.failed", error = e), true),
+        }
+    }
+
     /// Opens a new record of `source` with its event and principal people already chosen.
     pub(super) fn open_new_act(
         &mut self,
@@ -1596,6 +1629,10 @@ impl Workspace {
                 ws.update(cx, |ws, cx| ws.place_suggestions(input, cx)).ok().flatten()
             }))
         });
+        let pending = std::mem::take(&mut self.pending_record_files);
+        if !pending.is_empty() {
+            editor.update(cx, |e, cx| e.add_files(&pending, false, cx));
+        }
         self.act_editor = Some((editor, sub));
         cx.notify();
     }
@@ -1620,6 +1657,17 @@ impl Workspace {
                 let v = p.get(f).to_string();
                 if !v.is_empty() {
                     p.set(f, doc.ged.place_value(&v, &created));
+                }
+            }
+        }
+        // A pasted image waits in the cache: with no naming rule it would keep that path, so it
+        // moves beside the `.ged` first.
+        if let (gedcom::MediaChoice::NewFiles(files), Some(base)) = (&mut act.media, &base)
+            && doc.ged.media_naming().is_empty()
+        {
+            for f in files.iter_mut() {
+                if let Some(v) = crate::pasted::relocate(f, base) {
+                    *f = v;
                 }
             }
         }
@@ -4284,6 +4332,15 @@ impl Render for Workspace {
             .relative()
             .track_focus(&self.focus)
             .key_context("Workspace")
+            // Before the focused field: an image in the clipboard is for Record Entry.
+            .capture_action(cx.listener(|this, _: &gpui_kit::component::input::Paste, w, cx| this.paste(w, cx)))
+            // Images or PDFs dropped where nothing else takes them (the record's image, the Media
+            // window): a new record.
+            .on_drop(cx.listener(|this, paths: &ExternalPaths, w, cx| {
+                let files: Vec<PathBuf> =
+                    paths.paths().iter().filter(|p| crate::pasted::is_record_file(p)).cloned().collect();
+                this.enter_record_with(files, w, cx);
+            }))
             .map(|d| self.bind_actions(d, window, cx))
             .map(|d| self.bind_page_actions(d, cx))
             // Mouse “back / forward” buttons.

@@ -241,6 +241,7 @@ impl Workspace {
 
     fn close_picker(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.picker = None;
+        self.pending_record_files.clear();
         window.focus(&self.focus, cx);
         cx.notify();
     }
