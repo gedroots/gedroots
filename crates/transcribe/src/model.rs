@@ -32,22 +32,24 @@ pub struct Model {
     pub projector: ModelFile,
 }
 
-/// LightOnOCR-3 1B (Apache-2.0, LightOn), converted to GGUF with llama.cpp:
-/// weights in Q8_0, projector in Q8_0. Best of the 2026-12 benchmark on French
+/// LightOnOCR-3 1B (Apache-2.0, LightOn), converted to GGUF for llama.cpp by
+/// prithivMLmods on Hugging Face: weights and projector in Q8_0 (the projector
+/// in Q8_0 reads as well as in F16). Pinned to one commit of that repository and
+/// checked by SHA-256, so the files cannot change under the app. Best of the 2026-12 benchmark on French
 /// records (84 % of the key facts read right), multilingual.
 pub const LIGHTON_OCR: Model = Model {
-    id: "lightonocr-3-1b-q8_0",
+    id: "lightonocr-3-1b-q8_0-ff5c331",
     weights: ModelFile {
-        name: "LightOnOCR-3-1B-Q8_0.gguf",
-        url: "https://huggingface.co/gedroots/LightOnOCR-3-1B-GGUF/resolve/main/LightOnOCR-3-1B-Q8_0.gguf",
-        sha256: "8eb6fe8491e1c9cc754a823b1b63a616df99c396375ae791039f18f8b0eefd0b",
-        size: 639_443_616,
+        name: "LightOnOCR-3-1B.Q8_0.gguf",
+        url: "https://huggingface.co/prithivMLmods/LightOnOCR-3-1B-GGUF/resolve/ff5c331ec2cfee9de1c8054c21ccf88b8c5b0faa/LightOnOCR-3-1B.Q8_0.gguf",
+        sha256: "2cf9771aaf236a1c25f389a344510c9ad4daa863e5fdd82651cf7d7834fede1c",
+        size: 639_443_584,
     },
     projector: ModelFile {
-        name: "mmproj-LightOnOCR-3-1B-Q8_0.gguf",
-        url: "https://huggingface.co/gedroots/LightOnOCR-3-1B-GGUF/resolve/main/mmproj-LightOnOCR-3-1B-Q8_0.gguf",
-        sha256: "5d6aa83a6cd4c174b45e3e6ee66fd077f0ebac6ad5249acec043e17ff347c939",
-        size: 449_452_192,
+        name: "LightOnOCR-3-1B.mmproj-q8_0.gguf",
+        url: "https://huggingface.co/prithivMLmods/LightOnOCR-3-1B-GGUF/resolve/ff5c331ec2cfee9de1c8054c21ccf88b8c5b0faa/LightOnOCR-3-1B.mmproj-q8_0.gguf",
+        sha256: "7bbf40e6f3e91626843fdcbba67c7fe774821f3f0c537dcc8c769026a528839a",
+        size: 449_452_288,
     },
 };
 
