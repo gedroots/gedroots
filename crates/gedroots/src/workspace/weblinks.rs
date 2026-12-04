@@ -202,7 +202,7 @@ impl Workspace {
                                 })),
                         ),
                 )
-                .on_click(move |_, _, cx| cx.open_url(&href))
+                .on_click(move |_, _, cx| crate::archives::open_url(&href, cx))
         });
         Some(v_flex().p_4().gap_1().border_b_1().border_color(theme::border()).child(header).children(rows))
     }

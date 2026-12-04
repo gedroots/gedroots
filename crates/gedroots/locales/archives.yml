@@ -1,0 +1,43 @@
+_version: 2
+# Archives window: the archive viewers in GEDRoots' own browser (crates/gedroots/src/archives.rs).
+
+archives:
+  title:
+    en: Archives
+    fr: Archives
+  address:
+    en: Address
+    fr: Adresse
+  back:
+    en: Back
+    fr: Page précédente
+  forward:
+    en: Forward
+    fr: Page suivante
+  enter_record:
+    en: Enter Record…
+    fr: Saisir l’acte…
+  terms_accepted:
+    en: Conditions Accepted
+    fr: Conditions acceptées
+  terms_tooltip:
+    en: GEDRoots accepted this site’s reuse conditions for you. Show them
+    fr: GEDRoots a accepté pour vous les conditions de réutilisation de ce site. Les afficher
+  taken:
+    en: Image sent to Record Entry
+    fr: Image envoyée à la saisie d’acte
+  taken_screen:
+    en: Image sent to Record Entry, at screen size (the viewer gives no larger image)
+    fr: Image envoyée à la saisie d’acte, à la taille de l’écran (la visionneuse n’en donne pas de plus grande)
+  no_image:
+    en: No record image on this page
+    fr: Aucune image d’acte sur cette page
+  capture_failed:
+    en: "The image could not be read: %{error}"
+    fr: "L’image n’a pas pu être lue : %{error}"
+  no_tree:
+    en: Open a tree to enter the record
+    fr: Ouvrez un arbre pour saisir l’acte
+  unavailable:
+    en: Archive pages open in your browser
+    fr: Les pages des archives s’ouvrent dans votre navigateur

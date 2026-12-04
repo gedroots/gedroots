@@ -502,7 +502,7 @@ impl Workspace {
                                     .small()
                                     .icon(IconName::Globe)
                                     .label(t!("review.open_page").into_owned())
-                                    .on_click(move |_, _, cx| cx.open_url(&url)),
+                                    .on_click(move |_, _, cx| crate::archives::open_url(&url, cx)),
                             ),
                         )
                     }),

@@ -532,6 +532,9 @@ pub struct Workspace {
     /// Images pasted or dropped before a record was open: given to the next Record Entry (the
     /// source may still have to be chosen).
     pending_record_files: Vec<PathBuf>,
+    /// Page of the archives where the record being entered was taken (Archives window › Enter
+    /// Record…): it becomes a web link of the source when the record is saved.
+    record_link: Option<String>,
     /// Records of the displayed source (read again on each refresh of the page).
     source_acts: Vec<Act>,
     /// Palette de commandes ouverte.
@@ -702,6 +705,7 @@ impl Workspace {
             saved_rename: None,
             act_editor: None,
             pending_record_files: Vec::new(),
+            record_link: None,
             source_acts: Vec::new(),
             palette: None,
             menu_bar: (!cfg!(target_os = "macos")).then(|| AppMenuBar::new(cx)),
@@ -1171,6 +1175,7 @@ impl Workspace {
             self.leave_location();
             // A record in progress belongs to the source being left.
             self.act_editor = None;
+            self.record_link = None;
             self.media_page = 1;
         }
         self.media_marked.clear();
@@ -1519,6 +1524,19 @@ impl Workspace {
         self.enter_act(window, cx);
     }
 
+    /// Archives window › Enter Record…: the act's image, and the page it was taken from, which the
+    /// saved record keeps as a web link of its source.
+    pub(crate) fn enter_record_from_page(
+        &mut self,
+        files: Vec<PathBuf>,
+        url: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.record_link = gedcom::is_web_url(&url).then_some(url);
+        self.enter_record_with(files, window, cx);
+    }
+
     /// Edit › Paste outside a text field, or an image in the clipboard wherever the focus is: the
     /// image goes to Record Entry. Text goes on to the focused field.
     fn paste(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -1610,6 +1628,7 @@ impl Workspace {
         let sub = cx.subscribe_in(&editor, window, |this, editor, ev: &ActEditorEvent, window, cx| match ev {
             ActEditorEvent::Close => {
                 this.act_editor = None;
+                this.record_link = None;
                 window.focus(&this.focus, cx);
                 cx.notify();
             }
@@ -1682,6 +1701,21 @@ impl Workspace {
                     }
                     _ => String::new(),
                 };
+                // Taken in the Archives window: the archive's page, as a web link of the source.
+                if let Some(url) = self.record_link.take() {
+                    let source = match doc.ged.get(&act.source).and_then(|n| n.child("TITL")).map(|t| t.text()) {
+                        Some(t) if !t.trim().is_empty() => t,
+                        _ => act.auto_title(),
+                    };
+                    let title = [source, act.page.trim().to_string()]
+                        .into_iter()
+                        .filter(|s| !s.is_empty())
+                        .collect::<Vec<_>>()
+                        .join(", ");
+                    if let Err(e) = doc.ged.add_web_link(&act.source, &url, &title) {
+                        eprintln!("web link of the record not kept: {e}");
+                    }
+                }
                 // Places created in the record: their coordinates.
                 self.apply_pending_places();
                 let ged = self.doc.as_ref().map(|d| d.ged.clone()).unwrap_or_default();
@@ -3450,7 +3484,7 @@ impl Workspace {
                             .small()
                             .icon(IconName::ExternalLink)
                             .label(t!("ws.open_host", host = host(url)))
-                            .on_click(move |_, _, cx| cx.open_url(&href)),
+                            .on_click(move |_, _, cx| crate::archives::open_url(&href, cx)),
                     )
                     .into_any_element(),
             );

@@ -751,7 +751,7 @@ impl Workspace {
                                         .text_color(theme::accent())
                                         .cursor_pointer()
                                         .child(host(&url).to_string())
-                                        .on_click(move |_, _, cx| cx.open_url(&href)),
+                                        .on_click(move |_, _, cx| crate::archives::open_url(&href, cx)),
                                 )
                             }),
                     )
@@ -1032,7 +1032,7 @@ impl Workspace {
                                 .text_color(theme::accent())
                                 .cursor_pointer()
                                 .child(host(&url).to_string())
-                                .on_click(move |_, _, cx| cx.open_url(&href)),
+                                .on_click(move |_, _, cx| crate::archives::open_url(&href, cx)),
                         )
                     }),
             )
@@ -1148,5 +1148,5 @@ fn archive_button(i: usize, link: &ArchiveLink) -> Button {
         .icon(IconName::ExternalLink)
         .label(t!("ws.open_host", host = gedcom::weblink::host(&link.url)).into_owned())
         .tooltip(tip.into_owned())
-        .on_click(move |_, _, cx| cx.open_url(&url))
+        .on_click(move |_, _, cx| crate::archives::open_url(&url, cx))
 }

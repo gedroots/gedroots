@@ -510,7 +510,7 @@ impl Workspace {
     pub(super) fn search_web(&mut self, index: usize, xref: &str, cx: &mut Context<Self>) {
         let Some(g) = self.doc.as_ref().map(|d| &d.ged) else { return };
         if let Some(site) = g.search_sites().get(index) {
-            cx.open_url(&g.search_url(&site.url, xref));
+            crate::archives::open_url(&g.search_url(&site.url, xref), cx);
         }
     }
 

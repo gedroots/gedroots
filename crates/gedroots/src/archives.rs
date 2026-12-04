@@ -1,0 +1,580 @@
+//! Archives window: the archive viewers in a browser of GEDRoots' own, beside the tree.
+//!
+//! One window for the whole app (Window › Archives), where the tree's web links and the Research
+//! page's links open. The page is drawn by the system's web engine (WKWebView on macOS, WebView2
+//! on Windows, WebKitGTK on Linux with the `webkit` feature), as a child of the window, below a bar
+//! drawn by GPUI: nothing of GPUI may float over the page, since the page is drawn on top.
+//!
+//! What it does for genealogy:
+//! - the reuse conditions that archive viewers ask to accept are accepted for the user (Antonin,
+//!   2026-12-04), and the bar says so; captchas and sign-ins stay the user's;
+//! - **Enter Record…** takes the act's image from the viewer, at full size when the viewer serves
+//!   IIIF, and opens Record Entry in the tree's window with it; the page's address becomes the
+//!   act's web link when the record is saved.
+//!
+//! Without an embedded engine (Linux without the `webkit` feature, or a Wayland session, where a
+//! web view cannot sit inside a window that GTK did not create), the links open in the system's
+//! browser.
+
+use crate::t;
+use crate::theme;
+use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::{Disableable, Sizable, h_flex, v_flex};
+use gpui_kit::prelude::FluentBuilder;
+use gpui_kit::*;
+use serde::Deserialize;
+
+/// Does this build embed a web engine?
+pub const EMBEDDED: bool =
+    cfg!(any(target_os = "macos", target_os = "windows", all(target_os = "linux", feature = "webkit")));
+
+/// Height of the bar above the page.
+const BAR: f32 = 44.;
+
+/// Opens `url` in the Archives window, or in the system's browser when this build or session has
+/// no embedded engine. The links of the tree go through here.
+pub fn open_url(url: &str, cx: &mut App) {
+    open(Some(url.to_string()), cx);
+}
+
+/// Window › Archives: brings the window to the front (on its last page), or opens it on `url`.
+pub fn open(url: Option<String>, cx: &mut App) {
+    if let Some((handle, view)) = cx.try_global::<Open>().and_then(|o| o.0.clone()) {
+        let shown = cx.update_window(handle, |_, window, cx| {
+            if let Some(url) = &url {
+                let _ = view.update(cx, |a, cx| a.load(url, window, cx));
+            }
+            window.activate_window();
+        });
+        if shown.is_ok() && view.upgrade().is_some() {
+            return;
+        }
+    }
+    if !EMBEDDED {
+        return fallback(url, cx);
+    }
+    let mac = cfg!(target_os = "macos");
+    let bounds = Bounds::centered(None, size(px(1200.), px(860.)), cx);
+    let options = WindowOptions {
+        window_bounds: Some(WindowBounds::Windowed(bounds)),
+        window_min_size: Some(size(px(640.), px(420.))),
+        titlebar: Some(TitlebarOptions {
+            title: Some(t!("archives.title").into_owned().into()),
+            appears_transparent: mac,
+            traffic_light_position: mac.then(|| point(px(14.), px(15.))),
+        }),
+        ..Default::default()
+    };
+    let start = url.clone();
+    let opened = gpui_kit::open_window(options, cx, move |window, cx| cx.new(|cx| Archives::new(start, window, cx)));
+    let Ok((handle, view)) = opened else { return fallback(url, cx) };
+    // No web view could be made (a Wayland session…): the system's browser instead.
+    if view.read(cx).page.is_none() {
+        let _ = cx.update_window(handle, |_, window, _| window.remove_window());
+        return fallback(url, cx);
+    }
+    cx.set_global(Open(Some((handle, view.downgrade()))));
+}
+
+fn fallback(url: Option<String>, cx: &mut App) {
+    if let Some(url) = url {
+        cx.open_url(&url);
+    }
+}
+
+/// The open Archives window, if any.
+#[derive(Default)]
+struct Open(Option<(AnyWindowHandle, WeakEntity<Archives>)>);
+
+impl Global for Open {}
+
+/// What the page tells the app (only the embedded engine sends them).
+#[cfg_attr(
+    not(any(target_os = "macos", target_os = "windows", all(target_os = "linux", feature = "webkit"))),
+    allow(dead_code)
+)]
+enum PageEvent {
+    /// A page finished loading, at this address.
+    Loaded(String),
+    Title(String),
+    /// A page asked for a new window: it opens here instead.
+    NewWindow(String),
+    /// A message of the scripts below ([`Message`]).
+    Message(String),
+}
+
+/// Messages of the scripts injected in the pages.
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+enum Message {
+    /// Reuse conditions accepted on `host`; `text` is what they say.
+    Terms { host: String, text: String },
+    /// The act's image (base64), or why there is none.
+    Capture {
+        ok: bool,
+        #[serde(default)]
+        via: String,
+        #[serde(default)]
+        mime: String,
+        #[serde(default)]
+        data: String,
+        #[serde(default)]
+        error: String,
+    },
+}
+
+pub struct Archives {
+    page: Option<engine::Page>,
+    address: Entity<InputState>,
+    title: String,
+    url: String,
+    /// Hosts whose reuse conditions were accepted in this session, with their text.
+    accepted: Vec<(String, String)>,
+    /// The text of the current host's conditions shows under the bar.
+    show_terms: bool,
+    /// Enter Record… is getting the image.
+    capturing: bool,
+    message: Option<(SharedString, bool)>,
+    _subs: Vec<Subscription>,
+    _tasks: Vec<Task<()>>,
+}
+
+impl Archives {
+    fn new(url: Option<String>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let address = cx.new(|cx| InputState::new(window, cx).placeholder(t!("archives.address")));
+        let (tx, rx) = async_channel::unbounded::<PageEvent>();
+        let start = url.clone().unwrap_or_else(|| "about:blank".into());
+        let page = match engine::Page::new(&start, window, tx) {
+            Ok(p) => Some(p),
+            Err(e) => {
+                eprintln!("archives: no web view ({e})");
+                None
+            }
+        };
+        let mut tasks = Vec::new();
+        tasks.push(cx.spawn_in(window, async move |this, cx| {
+            while let Ok(ev) = rx.recv().await {
+                if this.update_in(cx, |a, window, cx| a.on_page(ev, window, cx)).is_err() {
+                    break;
+                }
+            }
+        }));
+        if let Some(t) = engine::pump(cx) {
+            tasks.push(t);
+        }
+        let subs = vec![
+            cx.subscribe_in(&address, window, |this, input, ev: &InputEvent, window, cx| {
+                if matches!(ev, InputEvent::PressEnter { .. }) {
+                    let typed = input.read(cx).value().to_string();
+                    if let Some(url) = typed_url(&typed) {
+                        this.load(&url, window, cx);
+                    }
+                }
+            }),
+            cx.observe_window_appearance(window, |_, window, cx| theme::sync(window, cx)),
+        ];
+        Self {
+            page,
+            address,
+            title: String::new(),
+            url: url.unwrap_or_default(),
+            accepted: Vec::new(),
+            show_terms: false,
+            capturing: false,
+            message: None,
+            _subs: subs,
+            _tasks: tasks,
+        }
+    }
+
+    fn load(&mut self, url: &str, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(p) = &self.page {
+            p.load(url);
+        }
+        self.url = url.to_string();
+        self.address.update(cx, |s, cx| s.set_value(url.to_string(), window, cx));
+        self.message = None;
+        cx.notify();
+    }
+
+    fn on_page(&mut self, ev: PageEvent, window: &mut Window, cx: &mut Context<Self>) {
+        match ev {
+            PageEvent::Loaded(url) => {
+                self.url = url.clone();
+                if !self.address.read(cx).focus_handle(cx).is_focused(window) {
+                    self.address.update(cx, |s, cx| s.set_value(url, window, cx));
+                }
+                self.show_terms = false;
+            }
+            PageEvent::Title(title) => self.title = title,
+            PageEvent::NewWindow(url) => self.load(&url, window, cx),
+            PageEvent::Message(json) => match serde_json::from_str::<Message>(&json) {
+                Ok(Message::Terms { host, text }) => {
+                    self.accepted.retain(|(h, _)| *h != host);
+                    self.accepted.push((host, text));
+                }
+                Ok(Message::Capture { ok, via, mime, data, error }) => {
+                    self.capturing = false;
+                    match ok.then(|| image_of(&mime, &data)).flatten() {
+                        Some((bytes, format)) => self.enter_record(&bytes, format, &via, cx),
+                        None if error.is_empty() => self.message = Some((t!("archives.no_image").into(), true)),
+                        None => self.message = Some((t!("archives.capture_failed", error = error).into(), true)),
+                    }
+                }
+                Err(_) => {}
+            },
+        }
+        cx.notify();
+    }
+
+    /// Hands the image to Record Entry in the window of the tree last in front.
+    fn enter_record(&mut self, bytes: &[u8], format: ImageFormat, via: &str, cx: &mut Context<Self>) {
+        let path = match crate::pasted::store(bytes, format) {
+            Ok(p) => p,
+            Err(e) => {
+                self.message = Some((t!("archives.capture_failed", error = e).into(), true));
+                return;
+            }
+        };
+        let Some((window, ws)) = crate::windows::front_workspace(cx) else {
+            self.message = Some((t!("archives.no_tree").into(), true));
+            return;
+        };
+        let url = self.url.clone();
+        let _ = cx.update_window(window, |_, window, cx| {
+            let _ = ws.update(cx, |ws, cx| ws.enter_record_from_page(vec![path], url, window, cx));
+        });
+        crate::windows::bring_to_front(window, cx);
+        self.message =
+            Some((if via == "screen" { t!("archives.taken_screen") } else { t!("archives.taken") }.into(), false));
+    }
+
+    fn capture(&mut self, cx: &mut Context<Self>) {
+        let Some(p) = &self.page else { return };
+        self.capturing = true;
+        self.message = None;
+        p.run(engine::CAPTURE_JS);
+        cx.notify();
+    }
+
+    fn host(&self) -> &str {
+        gedcom::host(&self.url)
+    }
+
+    fn terms(&self) -> Option<&str> {
+        let host = self.host();
+        self.accepted.iter().find(|(h, _)| h == host).map(|(_, t)| t.as_str())
+    }
+
+    fn render_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let mac = cfg!(target_os = "macos");
+        let can = self.page.is_some();
+        h_flex()
+            .h(px(BAR))
+            .flex_none()
+            .w_full()
+            // macOS: the traffic lights sit in the bar.
+            .pl(px(if mac { 84. } else { 10. }))
+            .pr(px(10.))
+            .gap_1()
+            .items_center()
+            .bg(theme::panel())
+            .border_b_1()
+            .border_color(theme::border())
+            .child(
+                Button::new("archives-back")
+                    .ghost()
+                    .small()
+                    .icon(IconName::ChevronLeft)
+                    .tooltip(t!("archives.back"))
+                    .disabled(!can)
+                    .on_click(cx.listener(|this, _, _, _| {
+                        if let Some(p) = &this.page {
+                            p.run("history.back()");
+                        }
+                    })),
+            )
+            .child(
+                Button::new("archives-forward")
+                    .ghost()
+                    .small()
+                    .icon(IconName::ChevronRight)
+                    .tooltip(t!("archives.forward"))
+                    .disabled(!can)
+                    .on_click(cx.listener(|this, _, _, _| {
+                        if let Some(p) = &this.page {
+                            p.run("history.forward()");
+                        }
+                    })),
+            )
+            .child(div().flex_1().min_w_0().px_2().child(Input::new(&self.address).small()))
+            .when_some(self.terms().map(|_| ()), |d, _| {
+                d.child(
+                    Button::new("archives-terms")
+                        .ghost()
+                        .small()
+                        .label(t!("archives.terms_accepted"))
+                        .tooltip(t!("archives.terms_tooltip"))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.show_terms = !this.show_terms;
+                            cx.notify();
+                        })),
+                )
+            })
+            .child(
+                Button::new("archives-enter")
+                    .small()
+                    .label(t!("archives.enter_record"))
+                    .loading(self.capturing)
+                    .disabled(!can || self.capturing)
+                    .on_click(cx.listener(|this, _, _, cx| this.capture(cx))),
+            )
+    }
+}
+
+impl Render for Archives {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let terms = if self.show_terms { self.terms().map(str::to_string) } else { None };
+        let message = self.message.clone();
+        // Below the bar (and the conditions, when shown), the page.
+        let top = BAR + if terms.is_some() { TERMS_HEIGHT } else { 0. } + if message.is_some() { 26. } else { 0. };
+        if let Some(p) = &self.page {
+            p.place(top, window.viewport_size());
+        }
+        v_flex()
+            .size_full()
+            .bg(theme::bg())
+            .text_color(theme::text())
+            .text_sm()
+            .child(self.render_bar(cx))
+            .when_some(terms, |d, text| {
+                d.child(
+                    theme::scroll_y("archives-terms-text")
+                        .h(px(TERMS_HEIGHT))
+                        .flex_none()
+                        .px_4()
+                        .py_2()
+                        .bg(theme::surface())
+                        .border_b_1()
+                        .border_color(theme::border())
+                        .text_xs()
+                        .text_color(theme::muted())
+                        .child(text),
+                )
+            })
+            .when_some(message, |d, (text, error)| {
+                d.child(
+                    div()
+                        .h(px(26.))
+                        .flex_none()
+                        .px_4()
+                        .flex()
+                        .items_center()
+                        .text_xs()
+                        .text_color(if error { theme::danger() } else { theme::muted() })
+                        .child(text),
+                )
+            })
+            .when(self.page.is_none(), |d| {
+                d.child(
+                    div()
+                        .flex_1()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .text_color(theme::muted())
+                        .child(t!("archives.unavailable")),
+                )
+            })
+    }
+}
+
+const TERMS_HEIGHT: f32 = 120.;
+
+/// What was typed in the address field, as an address: `archives.marne.fr` → `https://…`.
+fn typed_url(typed: &str) -> Option<String> {
+    let t = typed.trim();
+    if t.is_empty() {
+        return None;
+    }
+    if t.starts_with("http://") || t.starts_with("https://") {
+        return Some(t.to_string());
+    }
+    (t.contains('.') && !t.contains(' ')).then(|| format!("https://{t}"))
+}
+
+/// The image sent by the capture script.
+fn image_of(mime: &str, data: &str) -> Option<(Vec<u8>, ImageFormat)> {
+    use base64::Engine;
+    let format = match mime {
+        "image/jpeg" | "image/jpg" => ImageFormat::Jpeg,
+        "image/png" => ImageFormat::Png,
+        "image/webp" => ImageFormat::Webp,
+        "image/gif" => ImageFormat::Gif,
+        "image/bmp" => ImageFormat::Bmp,
+        "image/tiff" => ImageFormat::Tiff,
+        _ => return None,
+    };
+    let bytes = base64::engine::general_purpose::STANDARD.decode(data).ok()?;
+    (!bytes.is_empty()).then_some((bytes, format))
+}
+
+/// The web engine, where there is one.
+#[cfg(any(target_os = "macos", target_os = "windows", all(target_os = "linux", feature = "webkit")))]
+mod engine {
+    use super::PageEvent;
+    use gpui_kit::*;
+    use wry::dpi::{LogicalPosition, LogicalSize};
+    use wry::raw_window_handle::{HandleError, HasWindowHandle, WindowHandle};
+    use wry::{NewWindowResponse, PageLoadEvent, Rect, WebContext, WebView, WebViewBuilder};
+
+    pub const INIT_JS: &str = include_str!("archives/init.js");
+    pub const CAPTURE_JS: &str = include_str!("archives/capture.js");
+
+    pub struct Page {
+        view: WebView,
+        _context: WebContext,
+    }
+
+    /// The window as wry wants it. On X11, GPUI gives an XCB handle and wry reads only the window
+    /// number of an Xlib one: it is the same X window.
+    struct Parent<'a>(&'a Window);
+
+    impl HasWindowHandle for Parent<'_> {
+        fn window_handle(&self) -> Result<WindowHandle<'_>, HandleError> {
+            let raw = <Window as HasWindowHandle>::window_handle(self.0)?.as_raw();
+            #[cfg(target_os = "linux")]
+            if let wry::raw_window_handle::RawWindowHandle::Xcb(h) = raw {
+                let xlib = wry::raw_window_handle::XlibWindowHandle::new(h.window.get().into());
+                // SAFETY: the window outlives the web view, which the window's view owns.
+                return Ok(unsafe { WindowHandle::borrow_raw(wry::raw_window_handle::RawWindowHandle::Xlib(xlib)) });
+            }
+            // SAFETY: as above.
+            Ok(unsafe { WindowHandle::borrow_raw(raw) })
+        }
+    }
+
+    impl Page {
+        pub fn new(url: &str, window: &Window, tx: async_channel::Sender<PageEvent>) -> Result<Self, String> {
+            #[cfg(target_os = "linux")]
+            gtk::init().map_err(|e| e.to_string())?;
+            // The archives' sign-ins and accepted conditions stay from one session to the next.
+            let dir = dirs::data_dir().map(|d| d.join("GEDRoots").join("archives"));
+            let mut context = WebContext::new(dir);
+            let (t1, t2, t3, t4) = (tx.clone(), tx.clone(), tx.clone(), tx);
+            let view = WebViewBuilder::new_with_web_context(&mut context)
+                .with_url(url)
+                .with_bounds(Rect {
+                    position: LogicalPosition::new(0., super::BAR as f64).into(),
+                    size: LogicalSize::new(800., 600.).into(),
+                })
+                .with_initialization_script(INIT_JS)
+                .with_ipc_handler(move |req| {
+                    let _ = t1.try_send(PageEvent::Message(req.into_body()));
+                })
+                .with_on_page_load_handler(move |ev, url| {
+                    if matches!(ev, PageLoadEvent::Finished) {
+                        let _ = t2.try_send(PageEvent::Loaded(url));
+                    }
+                })
+                .with_document_title_changed_handler(move |title| {
+                    let _ = t3.try_send(PageEvent::Title(title));
+                })
+                .with_new_window_req_handler(move |url, _| {
+                    let _ = t4.try_send(PageEvent::NewWindow(url));
+                    NewWindowResponse::Deny
+                })
+                .build_as_child(&Parent(window))
+                .map_err(|e| e.to_string())?;
+            Ok(Self { view, _context: context })
+        }
+
+        pub fn load(&self, url: &str) {
+            let _ = self.view.load_url(url);
+        }
+
+        pub fn run(&self, js: &str) {
+            let _ = self.view.evaluate_script(js);
+        }
+
+        /// Fills the window below `top`.
+        pub fn place(&self, top: f32, size: Size<Pixels>) {
+            let (w, h) = (f32::from(size.width) as f64, (f32::from(size.height) - top).max(0.) as f64);
+            let _ = self.view.set_bounds(Rect {
+                position: LogicalPosition::new(0., top as f64).into(),
+                size: LogicalSize::new(w, h).into(),
+            });
+        }
+    }
+
+    /// Linux: WebKitGTK runs on GTK's loop, which GPUI does not turn: it is turned here while the
+    /// window is open.
+    pub fn pump(cx: &mut Context<super::Archives>) -> Option<Task<()>> {
+        #[cfg(target_os = "linux")]
+        return Some(cx.spawn(async move |_, cx| {
+            loop {
+                while gtk::events_pending() {
+                    gtk::main_iteration_do(false);
+                }
+                cx.background_executor().timer(std::time::Duration::from_millis(8)).await;
+            }
+        }));
+        #[cfg(not(target_os = "linux"))]
+        {
+            let _ = cx;
+            None
+        }
+    }
+}
+
+/// No web engine in this build: the pages open in the system's browser.
+#[cfg(not(any(target_os = "macos", target_os = "windows", all(target_os = "linux", feature = "webkit"))))]
+mod engine {
+    use super::PageEvent;
+    use gpui_kit::*;
+
+    pub const CAPTURE_JS: &str = "";
+
+    pub struct Page;
+
+    impl Page {
+        pub fn new(_: &str, _: &Window, _: async_channel::Sender<PageEvent>) -> Result<Self, String> {
+            Err("no web engine in this build".into())
+        }
+        pub fn load(&self, _: &str) {}
+        pub fn run(&self, _: &str) {}
+        pub fn place(&self, _: f32, _: Size<Pixels>) {}
+    }
+
+    pub fn pump(_: &mut Context<super::Archives>) -> Option<Task<()>> {
+        None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ImageFormat, Message, image_of, typed_url};
+
+    #[test]
+    fn typed_addresses() {
+        assert_eq!(typed_url("archives.marne.fr").as_deref(), Some("https://archives.marne.fr"));
+        assert_eq!(typed_url(" https://a.fr/x ").as_deref(), Some("https://a.fr/x"));
+        assert_eq!(typed_url("jean guyot"), None);
+        assert_eq!(typed_url(""), None);
+    }
+
+    #[test]
+    fn capture_messages() {
+        let m: Message =
+            serde_json::from_str(r#"{"kind":"capture","ok":true,"via":"iiif","mime":"image/jpeg","data":"/9j/"}"#)
+                .unwrap();
+        let Message::Capture { ok, via, mime, data, .. } = m else { panic!() };
+        assert!(ok && via == "iiif");
+        assert_eq!(image_of(&mime, &data).map(|(_, f)| f), Some(ImageFormat::Jpeg));
+        assert!(image_of("text/html", &data).is_none());
+        let m: Message = serde_json::from_str(r#"{"kind":"terms","host":"archives.marne.fr","text":"…"}"#).unwrap();
+        assert!(matches!(m, Message::Terms { host, .. } if host == "archives.marne.fr"));
+    }
+}
