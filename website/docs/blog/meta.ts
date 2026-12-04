@@ -1,8 +1,8 @@
 import { defineMeta } from "blume";
 
-// Newest post first, after the index.
+// List posts after the index, newest first.
 export default defineMeta({
   title: "Blog",
   icon: "newspaper",
-  pages: ["index", "local-transcription-benchmark"],
+  pages: ["index"],
 });
