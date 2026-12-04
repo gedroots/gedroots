@@ -660,6 +660,7 @@ impl Workspace {
         // Mobile devices: a file closed with its window is no longer served.
         let me = cx.entity_id();
         let release_sub = cx.on_release(move |this: &mut Self, cx| {
+            crate::badge::remove(me.as_u64());
             if let Some(doc) = &mut this.doc {
                 doc.flush();
             }
@@ -2395,11 +2396,8 @@ impl Workspace {
             // An empty page shows no counter, unless it is a search with no result.
             .filter(|&n| n > 0 || (v == self.view && filtered))
         };
-        // An agent at work: a dot on the Research page instead of its count.
-        let busy = self.agent_working();
         let zone = |v: View, n: Option<usize>, cx: &mut Context<Self>| {
             let active = v == self.view;
-            let live = busy && v == View::Research;
             h_flex()
                 .id(SharedString::from(format!("zone-{}", v.label())))
                 .px_2()
@@ -2416,10 +2414,7 @@ impl Workspace {
                     theme::muted()
                 }))
                 .child(div().flex_1().min_w_0().truncate().child(v.label()))
-                .when(live, |d| d.child(working("zone-working", 12.)))
-                .when(!live, |d| {
-                    d.children(n.map(|n| div().text_xs().text_color(theme::muted()).child(group_thousands(n))))
-                })
+                .children(n.map(|n| div().text_xs().text_color(theme::muted()).child(group_thousands(n))))
                 .on_click(cx.listener(move |this, _, w, cx| this.show_view(v, w, cx)))
         };
         let primary: Vec<_> = View::SIDEBAR.into_iter().map(|v| zone(v, count(v), cx)).collect();
@@ -2440,6 +2435,7 @@ impl Workspace {
             .children(primary)
             .when(doc.is_some(), |d| d.child(div().h(px(1.)).my_1().bg(theme::border())).children(secondary))
             .children(self.render_review_zone(cx))
+            .children(self.render_agent_presence(cx))
             .children(self.render_saved(cx))
             .children(self.tour_anchor(tour::Target::Sidebar, cx))
     }
@@ -4210,6 +4206,7 @@ impl Workspace {
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.check_tour(window, cx);
+        self.update_badge(cx.entity_id(), Some(window));
         // Search suggestions: visible while the field has the focus.
         let focused = self.filter.read(cx).focus_handle(cx).is_focused(window);
         if focused && !self.search_focused {
@@ -4434,6 +4431,22 @@ impl Render for Workspace {
 // ----------------------------------------------------------------------
 
 impl Workspace {
+    /// Proposals waiting here, on the app's icon (`badge`); the window's handle is needed on
+    /// Windows, and known only while rendering.
+    pub(crate) fn update_badge(&self, id: EntityId, window: Option<&Window>) {
+        #[cfg(target_os = "windows")]
+        let handle = window.and_then(|w| {
+            use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+            match HasWindowHandle::window_handle(w).ok()?.as_raw() {
+                RawWindowHandle::Win32(h) => Some(h.hwnd.get()),
+                _ => None,
+            }
+        });
+        #[cfg(not(target_os = "windows"))]
+        let handle = window.and(None);
+        crate::badge::set(id.as_u64(), self.review_count(), handle);
+    }
+
     /// Individual selected in the main window.
     pub(crate) fn selected_individual(&self) -> Option<String> {
         let doc = self.doc.as_ref()?;

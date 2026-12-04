@@ -98,6 +98,24 @@ impl Client {
         self == Client::ClaudeCode
     }
 
+    /// Link that opens the agent on a new conversation with `prompt` typed in, never sent: the user
+    /// reads it and presses Enter. `None` for agents with no such link (the request is copied).
+    ///
+    /// - Claude Code: `claude-cli://open?q=` opens a terminal (5,000 characters at most);
+    /// - Claude Desktop: `claude://claude.ai/new?q=` opens a new chat;
+    /// - Codex: `codex://new?prompt=` opens the Codex app;
+    /// - Cursor: `cursor://anysphere.cursor-deeplink/prompt?text=` asks before filling the chat.
+    pub fn ask_link(self, prompt: &str) -> Option<String> {
+        let q = percent(prompt);
+        Some(match self {
+            Client::ClaudeCode if prompt.chars().count() <= 5_000 => format!("claude-cli://open?q={q}"),
+            Client::ClaudeDesktop => format!("claude://claude.ai/new?q={q}"),
+            Client::Codex => format!("codex://new?prompt={q}"),
+            Client::Cursor => format!("cursor://anysphere.cursor-deeplink/prompt?text={q}"),
+            _ => return None,
+        })
+    }
+
     /// Agent from the name it gives when opening the MCP session (`clientInfo.name`).
     pub fn from_client_info(name: &str) -> Client {
         let n = name.to_lowercase();
@@ -282,6 +300,17 @@ mod tests {
         let Setup::Link { url, .. } = Client::VsCode.setup(URL, "tok") else { panic!() };
         assert!(url.starts_with("vscode:mcp/install?%7B"), "{url}");
         assert!(!url.contains(' ') && !url.contains('"'));
+    }
+
+    #[test]
+    fn ask_links_carry_the_prompt_unsent() {
+        let link = Client::ClaudeCode.ask_link("Find the birth of Jean & Marie?").unwrap();
+        assert_eq!(link, "claude-cli://open?q=Find%20the%20birth%20of%20Jean%20%26%20Marie%3F");
+        assert!(Client::ClaudeDesktop.ask_link("x").unwrap().starts_with("claude://claude.ai/new?q="));
+        assert!(Client::ClaudeCode.ask_link(&"a".repeat(5_001)).is_none());
+        for c in [Client::Gemini, Client::VsCode, Client::Other] {
+            assert!(c.ask_link("x").is_none(), "{c:?}");
+        }
     }
 
     #[test]

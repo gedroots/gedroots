@@ -230,6 +230,21 @@ pub(crate) fn note_client(name: &str) {
     }
 }
 
+/// The agent a request goes to: the one connected since launch, else the one chosen in the
+/// “AI Agents” window.
+pub fn current_client() -> Option<clients::Client> {
+    let connected = last_client().map(|(n, _)| clients::Client::from_client_info(&n));
+    connected.filter(|c| *c != clients::Client::Other).or_else(|| clients::Client::from_id(&load().client))
+}
+
+/// Name to show for an agent, from the name it gave when connecting (`claude-code` → Claude Code).
+pub fn display_name(client_info: &str) -> String {
+    clients::Client::from_client_info(client_info)
+        .product()
+        .map(str::to_string)
+        .unwrap_or_else(|| client_info.to_string())
+}
+
 pub fn status() -> Status {
     STATUS.lock().unwrap_or_else(|e| e.into_inner()).clone()
 }
@@ -256,15 +271,15 @@ pub fn install(cx: &mut App) {
                     let _ = reply.send(res);
                 }
                 Request::ProposeChange(req, reply) => {
-                    let res = cx.update(|cx| workspace(tree, cx)?.update(cx, |ws, cx| ws.add_change(*req, cx)));
+                    let res = cx.update(|cx| changed(workspace(tree, cx)?, cx, |ws, cx| ws.add_change(*req, cx)));
                     let _ = reply.send(res);
                 }
                 Request::Propose(pending, reply) => {
-                    let res = cx.update(|cx| workspace(tree, cx)?.update(cx, |ws, cx| ws.add_proposal(*pending, cx)));
+                    let res = cx.update(|cx| changed(workspace(tree, cx)?, cx, |ws, cx| ws.add_proposal(*pending, cx)));
                     let _ = reply.send(res);
                 }
                 Request::ProposeChapter(req, reply) => {
-                    let res = cx.update(|cx| workspace(tree, cx)?.update(cx, |ws, cx| ws.add_chapter(*req, cx)));
+                    let res = cx.update(|cx| changed(workspace(tree, cx)?, cx, |ws, cx| ws.add_chapter(*req, cx)));
                     let _ = reply.send(res);
                 }
                 Request::Edit(edit, reply) => {
@@ -272,7 +287,7 @@ pub fn install(cx: &mut App) {
                     let _ = reply.send(res);
                 }
                 Request::Withdraw(id, reply) => {
-                    let res = cx.update(|cx| workspace(tree, cx)?.update(cx, |ws, cx| ws.withdraw_proposal(&id, cx)));
+                    let res = cx.update(|cx| changed(workspace(tree, cx)?, cx, |ws, cx| ws.withdraw_proposal(&id, cx)));
                     let _ = reply.send(res);
                 }
                 Request::Card(id, reply) => {
@@ -308,6 +323,18 @@ pub fn install(cx: &mut App) {
     if settings.enabled {
         start(&settings.token);
     }
+}
+
+/// Applies an agent's change to a window's To Review, then shows the count on the app's icon at
+/// once: a window in the background may not draw again before the user comes back.
+fn changed<T>(
+    ws: Entity<crate::workspace::Workspace>,
+    cx: &mut App,
+    f: impl FnOnce(&mut crate::workspace::Workspace, &mut Context<crate::workspace::Workspace>) -> T,
+) -> T {
+    let res = ws.update(cx, f);
+    ws.read(cx).update_badge(ws.entity_id(), None);
+    res
 }
 
 /// The open trees, the one in front first, with their windows.

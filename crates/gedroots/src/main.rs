@@ -6,6 +6,7 @@
 mod about;
 mod act_editor;
 mod agent;
+mod badge;
 mod commands;
 mod completion;
 mod date_field;
@@ -23,6 +24,7 @@ mod sample;
 mod save_dialog;
 mod theme;
 mod updates;
+mod url_handler;
 mod viewer;
 mod windows;
 mod workspace;
