@@ -144,3 +144,9 @@ act.source_media:
 act.other_media:
   en: Other Media…
   fr: Autre média…
+paste.file_name:
+  en: Pasted Image
+  fr: Image collée
+paste.failed:
+  en: "The pasted image could not be read: %{error}"
+  fr: "Impossible de lire l'image collée : %{error}"
