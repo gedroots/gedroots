@@ -1,0 +1,120 @@
+---
+title: Deciphering old genealogy records with local inference
+type: blog
+date: 2026-12-06
+description: Which small models can transcribe parish registers, censuses and old newspapers on your own computer, why they get the names wrong, and how a family tree and openly published handwriting fixed part of it.
+authors: GEDRoots
+---
+
+*December 6, 2026*
+
+Most of genealogy is reading. You find the right page of a register, decipher a clerk's handwriting from 1870, and copy out the names, dates and places before you can enter anything in your tree. The facts are a few lines; the reading takes the time.
+
+We wanted GEDRoots to give you a first draft of that reading, on your own computer, without sending the image anywhere. This is the story of how we chose a model, why the first results were worse than the numbers suggested, and what made them better.
+
+## Nine images
+
+A benchmark is only as good as its images, so we picked the kind genealogists actually read:
+
+- four columns of French-language newspapers printed in Maine in 1897 and 1906: births with godparents, marriages, a parish register, an obituary, one of them worn and blurry;
+- a German column in Fraktur (*Indiana Tribüne*, 1902) and a Spanish list of deaths (*El Fronterizo*, Tucson, 1897);
+- three handwritten documents: a French birth record from 1870, a military register form from 1890, and a page of the 1872 French census.
+
+The newspapers are public domain, from the Library of Congress's [Chronicling America](https://chroniclingamerica.loc.gov). The handwritten pages come from a family tree and concern people who died long ago; in the examples below, their names are replaced by invented ones that fail the same way.
+
+![Birth notices with godparents from a French-language newspaper of Maine, 1897. The third notice prints "Jeseph".](./images/naissances-1897.jpg)
+
+The usual measure for this task, the character error rate, says little about what matters here. A transcription can get 94 % of the characters right and still misspell the father's surname, which was the only thing you needed. So for each image we listed its genealogical facts (names, dates, ages, places: 134 in all) and counted how many each model read exactly, accents included.
+
+Everything ran on an ordinary cloud machine with 4 processor cores and no graphics card, which is closer to a modest laptop than to a research lab.
+
+## The results, and what they hide
+
+| Model | Facts read exactly | Time per image |
+| --- | --- | --- |
+| LightOnOCR-3 1B | 113 / 134 | 22 s |
+| GLM-OCR 0.9B | 94 / 134 | 30 s |
+| Granite Docling V2 2B | 92 / 134 | 100 s |
+| Qwen3-VL 2B | 81 / 134 | 40 s |
+| PP-OCRv6 | 76 / 134 | 3 s |
+| Tesseract 5 | 57 / 134 | 0.4 s |
+
+We started this benchmark for IBM's [Granite Docling V2](https://huggingface.co/blog/ibm-granite/granite-docling-v2-compact-vision-language-models), released the week before. It reads clean print almost perfectly and was the best of all on Fraktur. But [LightOnOCR-3 1B](https://huggingface.co/lightonai), from the French company LightOn, read the handwriting best by a wide margin: 15 of the 19 facts of the 1870 birth record, and 22 of the 28 cells of the census, where most models gave up.
+
+On the two cleanest newspaper columns, every system was close to perfect, including Tesseract, the classic open-source OCR, which is fifty times faster. All the differences were in worn print, tables and handwriting.
+
+The table also hides how the models fail, and that matters more than the score:
+
+- **They write fluent text with the wrong names.** On handwriting, a model does not produce gibberish. It produces smooth, plausible French in which the proper nouns have quietly changed: *Lorne* for Lorme, *Sarlot* for Sarlat, *Jautier* for Gautier. One model turned a first name into *Jérusalem*. Someone skimming the result would not notice, and the names are exactly what a genealogist copies into a tree.
+- **They skip lines without saying so.** The smallest Granite model left out a whole line of a parish register and merged two deaths into one.
+- **They cannot read a whole page.** Each model shrinks the image to fit its input, so on a full newspaper page the small type becomes a blur and the model fills it with invented names. The same column, cropped, came out almost perfect.
+- **They get stuck.** On forms and tables, some models repeat the same token until they run out of room: "2, 2, 2, 2…".
+
+For comparison, we gave the same nine images to Claude, through Claude Code, without the reference transcriptions. It found 128 of the 134 facts, and 52 of the 56 on handwriting, against 40 for LightOnOCR. One caveat: we had made the references with Claude's help, zooming into each image, so a shared mistake is possible, but not on that scale. A large model on a server still reads old handwriting much better than a small one on your computer. The question became how to make the small one useful anyway.
+
+## Showing where it is unsure
+
+A model writes its text one piece at a time, and for each piece it computes how likely it is. We keep those probabilities and give each word the probability of its least certain piece. Under 60 %, the word is marked for you to check.
+
+On the 1870 birth record, the marked words were exactly the misread ones: *Lorne* (21 %), *Sarlot*, *Mearchand* for Marchand, and *précaution* where the clerk had written *présentation*. On the newspaper above, a single word was marked: *Jeseph*. Look at the third notice: the paper really did print *Jeseph*. The model read it right and was right to hesitate.
+
+So the draft can tell you which words to read again, and they are mostly names. That is where your tree comes in.
+
+## Using the family tree
+
+When you transcribe a record of your own family, your tree usually already knows most of the people in it. The mayor who signed the birth record of 1870 is in it, and so is the mother. The obvious idea is to replace each doubtful word by the closest name of the tree.
+
+We tried exactly that, with the 1,158 names, places and occupations of the tree the handwritten records come from. It helped on handwriting, and it also made confident mistakes. *Sarlat*, the town, was not in the tree; *Sarah*, a first name, was. The spelling was close, so the town became a woman. On the newspapers, which are about strangers, the score went down. Correcting by spelling alone is how a spell checker ruins a surname.
+
+What worked was to let the image decide. For each doubtful word, we take the names of the tree that are close in spelling, put each one back into the sentence, and ask the model how likely it finds that sentence, looking at the same image. This does not ask the model to write anything; it only makes it read a few candidates and compare them.
+
+On its own, that changed almost nothing, and for a good reason: the model sincerely prefers what it saw. On the 1870 record, it finds *Lorne* six times likelier than *Lorme*. But that is the probability given the image alone. A genealogist reading the record knows something the model does not: a mayor called Lorme is in the tree, and nobody called Lorne. So we give the names of the tree a head start, about a factor of seven. A name of the tree now wins when the image is ambiguous, and loses when the image clearly says something else.
+
+This took the facts read on the nine images from 111 to 115, and on handwriting from 40 to 44 of 56. It fixed *Lorne* into *Lorme*, *Jautier* into *Gautier*, *Fictor* into *Victor*, and replaced nothing that was right. *Français*, in the nationality column of the census, was marked and stayed *Français*, although *François* and *Françoise* are in the tree. Doubling the head start gave exactly the same result. The one debatable change was the newspaper's misprint *Jeseph*, which became *Joseph*: correct for the person, not for the page. That is why a replaced word always keeps what the model first read, so you can see it and put it back.
+
+## Teaching it to read better
+
+The tree cannot help when the model reads a name too far from its real spelling for any name of the tree to be close. Only a better reader fixes that, so we trained the model further on old handwriting.
+
+Nine images are enough to choose a model, not to measure a small gain, so we first built a larger test: 60 French parish records from 1548 to 1793 (Île de Ré, Tours, the Ardennes), from the test part of Teklia's [RecordGold](https://huggingface.co/datasets/Teklia/DAI-CReTDHI-RecordGold-ATR) dataset, where experts transcribed each record. On these, the model got 19.6 % of the characters wrong.
+
+### The data
+
+All of it comes from archives and research teams who published their transcriptions under open licences:
+
+- French parish records (RecordGold, Teklia), Paris censuses of 1926 to 1936 (POPP) and the council minutes of Belfort, 1790 to 1946;
+- Danish parish registers from the Danish National Archives (DiEm) and the minutes of the Aarhus City Archives;
+- Zurich government minutes in German Kurrent, from the University of Bern;
+- 17th-century marriage licences from Barcelona, in Catalan (Esposalles), Norwegian letters and diaries (NorHand), and 16th-century Latin poems (Gwalther).
+
+French parish records are what GEDRoots users read most, so they counted double. The others are there so the model learns old handwriting in general rather than the habits of one archive's clerks. Most sets give whole pages with the position of each line; we cut them into crops of one to eight lines, the size of a record you would select in the app.
+
+Reading the data before training mattered as much as the training. One collection of 16th-century letters looked ideal for Latin, until we saw that each line image also showed half of the neighbouring lines, and that the text had been modernised: the model would have learned to skip lines and correct spellings. We dropped it. RecordGold is transcribed entirely in lower case, which would have taught the model to drop the capital of every surname, so we restored the capitals the original model read on the same words.
+
+### The rule against getting worse
+
+Training on old handwriting could make the model worse at something it already did well. So the rule was set before training: the new model would replace the old one only if it did at least as well on every test set, each made of documents it had never seen.
+
+It did better on all of them. On French parish records, character errors fell from 23.8 % to 13.9 %; on the Paris census from 55.7 % to 17.5 %; on German Kurrent from 49.8 % to 10.7 %. Danish stayed hard, from 71 % to 46 %, for lack of data. The census also showed a change of behaviour: on one row in four, the original model stopped transcribing and described the image instead ("The image shows a handwritten table…"). After training, it never did.
+
+### In GEDRoots itself
+
+Those figures come from the training machine. What counts is the model as GEDRoots runs it: compressed to 8 bits, on an ordinary processor, without the tree's names.
+
+On the 60 parish records, character errors fell from 19.6 % to 12.4 %, and 56 of the 60 records came out better or the same. On the nine images, the facts read went from 109 to 116 of 134, and on handwriting from 38 to 44 of 56. (An earlier run of the original model had given 111; we compare the two runs made side by side.) Printed text did not get worse. Fraktur improved without a single Fraktur line in the training data. Speed and size stayed the same.
+
+Here is the start of a baptism from Île de Ré, in the 17th century:
+
+- The expert's transcription: *le dit jour et an cy dessus a este batixee janne turbe fille de jehan turbe et de marie audouard son espouse…*
+- Before training: *20000 outaud (7) 1. out prouez cy obffue adffe 2. hore janne prou fief…*
+- After: *Le dit jour et an cy dessus a este baptisee Jeanne jesus fille de Jehan turbe et de marie andrieu son espouze…*
+
+The mother's name is still wrong. That is the part where the marked words and the names of your tree take over.
+
+## In GEDRoots
+
+All of this now ships in GEDRoots. In the record editor, GEDRoots transcribes the record's image, or an area you draw on it, into the transcription field, as a draft you correct before saving. The words to check are underlined; click one to see the closest names of your tree, starting with the people already linked to the record. The model, about 1.1 GB, is downloaded the first time you use it, and from then on everything stays on your computer.
+
+The trained model is also published on Hugging Face as [gedroots/LightOnOCR-3-1B-gedroots-GGUF](https://huggingface.co/gedroots/LightOnOCR-3-1B-gedroots-GGUF), with the list of datasets and their authors.
+
+A large model on a server will still read hard handwriting better, and an [AI agent](/workflows/ai-agents) connected to GEDRoots remains the way to go for difficult records. What a small model on your computer offers is different: it is free, it works offline, nothing leaves your machine, and it tells you which words to check. For most records, that is a good start.
