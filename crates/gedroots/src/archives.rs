@@ -32,6 +32,8 @@ pub const EMBEDDED: bool =
 
 /// Height of the bar above the page.
 const BAR: f32 = 44.;
+/// Height of the address field and of Enter Record….
+const FIELD: f32 = 28.;
 
 /// Opens `url` in the Archives window, or in the system's browser when this build or session has
 /// no embedded engine. The links of the tree go through here.
@@ -338,14 +340,17 @@ impl Archives {
                         }
                     })),
             )
-            .child(div().flex_1().min_w_0().px_2().child(if self.editing || self.url.is_empty() {
-                Input::new(&self.address).small().into_any_element()
+            .child(div().flex_1().min_w_0().px_1().child(if self.editing || self.url.is_empty() {
+                Input::new(&self.address).small().h(px(FIELD)).px(px(10.)).rounded(theme::RADIUS_SM).into_any_element()
             } else {
                 self.render_place(cx).into_any_element()
             }))
             .child(
                 Button::new("archives-enter")
                     .small()
+                    .h(px(FIELD))
+                    .px_3()
+                    .rounded(theme::RADIUS_SM)
                     .label(t!("archives.enter_record"))
                     .loading(self.capturing)
                     .disabled(!can || self.capturing)
@@ -361,9 +366,9 @@ impl Archives {
         let place = Place::of(&self.url, &self.title);
         h_flex()
             .id("archives-place")
-            .h_6()
-            .px_2()
-            .gap_1p5()
+            .h(px(FIELD))
+            .px(px(10.))
+            .gap_2()
             .overflow_hidden()
             .whitespace_nowrap()
             .rounded(theme::RADIUS_SM)
