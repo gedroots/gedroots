@@ -212,11 +212,25 @@ impl Engine {
         let mut pieces: Vec<Piece> = Vec::new();
         let mut batch = LlamaBatch::new(1, 1);
         let mut truncated = false;
+        let mut forced = false;
         loop {
             if cancel.load(Ordering::Relaxed) {
                 return Err(Error::Cancelled);
             }
-            let (token, probability) = greedy(context.get_logits_ith(-1));
+            let logits = context.get_logits_ith(-1);
+            let (token, probability) = if tokens.is_empty() {
+                // The model was also trained on documents: on a lone line or a
+                // table row it may describe the image ("<figure>…"), lay it out
+                // as a table, or write nothing. The person selected text to read,
+                // so the first token must start that text.
+                let first = greedy_where(logits, |token| {
+                    !vocab.is_eog(token) && !opens_markup(&vocab.token_to_piece(token, false, None))
+                });
+                forced = first.0 != greedy(logits).0;
+                first
+            } else {
+                greedy(logits)
+            };
             if vocab.is_eog(token) {
                 break;
             }
@@ -248,9 +262,19 @@ impl Engine {
                 None => builder.push(&piece.bytes, piece.probability),
             }
         }
-        Ok(builder.finish(truncated))
+        let text = builder.finish(truncated);
+        // When the model did not want to write text, keep what it was made to
+        // write only if some of it is read with confidence: on a faint line it
+        // is otherwise noise, sometimes in another script.
+        if forced && text.words.iter().all(|word| word.confidence < FORCED_KEEP) {
+            return Ok(Transcription { truncated, ..Transcription::default() });
+        }
+        Ok(text)
     }
 }
+
+/// See the end of [`Engine::read`].
+const FORCED_KEEP: f32 = 0.5;
 
 /// A generated token's text, or a name that replaced several tokens.
 struct Piece {
@@ -366,13 +390,27 @@ fn score(context: &mut LlamaContext, position: i32, previous: LlamaToken, seq: &
 
 /// The most likely token and its probability (softmax of the logits).
 fn greedy(logits: &[f32]) -> (LlamaToken, f32) {
-    let (best, max) = logits
-        .iter()
-        .copied()
-        .enumerate()
-        .fold((0, f32::NEG_INFINITY), |acc, (i, l)| if l > acc.1 { (i, l) } else { acc });
+    greedy_where(logits, |_| true)
+}
+
+/// The most likely token among the `allowed` ones, and its probability among
+/// all tokens (so that a forced choice reads as doubtful).
+fn greedy_where(logits: &[f32], allowed: impl Fn(LlamaToken) -> bool) -> (LlamaToken, f32) {
+    let max = logits.iter().copied().fold(f32::NEG_INFINITY, f32::max);
     let sum: f32 = logits.iter().map(|l| (l - max).exp()).sum();
-    (LlamaToken(best as i32), 1.0 / sum)
+    // Most tokens are allowed: look at the best ones first.
+    let mut order: Vec<usize> = (0..logits.len()).collect();
+    order.sort_unstable_by(|&a, &b| logits[b].total_cmp(&logits[a]));
+    let best = order.into_iter().find(|&i| allowed(LlamaToken(i as i32))).unwrap_or(0);
+    (LlamaToken(best as i32), (logits[best] - max).exp() / sum)
+}
+
+/// Whether a token starts Markdown or HTML layout rather than text: "<figure",
+/// "<table", "|", "#", "```", "![".
+fn opens_markup(piece: &[u8]) -> bool {
+    let piece = String::from_utf8_lossy(piece);
+    let piece = piece.trim_start();
+    piece.starts_with(['<', '|', '#', '`']) || piece.starts_with("![")
 }
 
 #[cfg(test)]
@@ -385,5 +423,23 @@ mod tests {
         assert_eq!(token, LlamaToken(1));
         let expected = 2f32.exp() / (2.0 + 2f32.exp());
         assert!((p - expected).abs() < 1e-6);
+    }
+
+    #[test]
+    fn forced_choice_keeps_its_real_probability() {
+        let (token, p) = greedy_where(&[0.0, 2.0, 1.0], |t| t != LlamaToken(1));
+        assert_eq!(token, LlamaToken(2));
+        let expected = 1f32.exp() / (1.0 + 2f32.exp() + 1f32.exp());
+        assert!((p - expected).abs() < 1e-6);
+    }
+
+    #[test]
+    fn markup_openers() {
+        for piece in ["<", "<figure", " <table", "|", "##", "![", "\n#", "``"] {
+            assert!(opens_markup(piece.as_bytes()), "{piece}");
+        }
+        for piece in ["Le", " 22", "N°", "-", "("] {
+            assert!(!opens_markup(piece.as_bytes()), "{piece}");
+        }
     }
 }
