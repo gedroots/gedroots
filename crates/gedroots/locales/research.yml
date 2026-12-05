@@ -79,7 +79,7 @@ research.public_until:
   en: "Open to everyone until %{year}, later on request"
   fr: "Libre accès jusqu’en %{year}, sur demande ensuite"
 research.link.register:
-  en: A register of this town that the file already cites, at the act cited
+  en: A register of this town that the file already cites, at the record cited
   fr: Un registre de cette commune déjà cité dans le fichier, à l’acte cité
 research.link.town:
   en: The registers of this town for these years, on the archives’ site
@@ -151,11 +151,11 @@ research.request_opened:
   en: "Request typed in %{agent}: read it and press Enter (it is copied as well)"
   fr: "Demande saisie dans %{agent} : relis-la et appuie sur Entrée (elle est aussi copiée)"
 research.agent_request_person:
-  en: "Find the records missing on the sheet of %{name} in GEDRoots (person %{person}). Read where the research stands with resume_research, follow the research method, note every search with note_research and propose each record you find with propose_act."
-  fr: "Trouve les actes qui manquent sur la fiche de %{name} dans GEDRoots (personne %{person}). Lis où en est la recherche avec resume_research, suis la méthode research, note chaque recherche avec note_research et propose chaque acte trouvé avec propose_act."
+  en: "Find the records missing on the sheet of %{name} in GEDRoots (person %{person}). Read where the research stands with resume_research, follow the research method, note every search with note_research and propose each record you find with propose_record."
+  fr: "Trouve les actes qui manquent sur la fiche de %{name} dans GEDRoots (personne %{person}). Lis où en est la recherche avec resume_research, suis la méthode research, note chaque recherche avec note_research et propose chaque acte trouvé avec propose_record."
 research.agent_request:
-  en: "Find the record of this lead in GEDRoots: %{lead} (person %{person}, goal %{goal}). Read where it stands with resume_research, follow the research method, note every search with note_research and propose the record you find with propose_act."
-  fr: "Trouve l’acte de cette piste dans GEDRoots : %{lead} (personne %{person}, objectif %{goal}). Lis où elle en est avec resume_research, suis la méthode research, note chaque recherche avec note_research et propose l’acte trouvé avec propose_act."
+  en: "Find the record of this lead in GEDRoots: %{lead} (person %{person}, goal %{goal}). Read where it stands with resume_research, follow the research method, note every search with note_research and propose the record you find with propose_record."
+  fr: "Trouve l’acte de cette piste dans GEDRoots : %{lead} (personne %{person}, objectif %{goal}). Lis où elle en est avec resume_research, suis la méthode research, note chaque recherche avec note_research et propose l’acte trouvé avec propose_record."
 research.open_person:
   en: Open Person
   fr: Ouvrir l’individu

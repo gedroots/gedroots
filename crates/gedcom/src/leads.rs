@@ -186,7 +186,7 @@ impl RecordType {
 pub struct UsedRegister {
     /// Register or collection (`PUBL`), otherwise the source's title.
     pub register: String,
-    /// A source citing it, to reuse in `propose_act`.
+    /// A source citing it, to reuse in `propose_record`.
     pub source_id: String,
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
     pub repository_id: Option<String>,
@@ -198,7 +198,7 @@ pub struct UsedRegister {
     pub cited: usize,
     /// Years of those events.
     pub years: Option<Years>,
-    /// Web page of an act of this register (a citation's or the source's web link), to reopen
+    /// Web page of a record of this register (a citation's or the source's web link), to reopen
     /// the register online.
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "String::is_empty"))]
     pub link: String,
@@ -209,7 +209,7 @@ pub struct UsedRegister {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, schemars::JsonSchema))]
 #[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
 pub enum LinkKind {
-    /// A register of the place the file already cites, at one of its acts.
+    /// A register of the place the file already cites, at one of its records.
     Register,
     /// The archives' list of the registers of the town (and years).
     Town,
@@ -759,9 +759,9 @@ impl<'g> Context<'g> {
     }
 
     /// Registers of each town, among the sources cited by its events: those naming the town, and
-    /// the acts filed in a register of the town (same archive and call number cited twice, or a
+    /// the records filed in a register of the town (same archive and call number cited twice, or a
     /// call number of the same series as a register naming it), unless they name another town. A
-    /// national file, an act without call number or another town's register is not one.
+    /// national file, a record without call number or another town's register is not one.
     fn keep_registers(&mut self) {
         let towns = std::mem::take(&mut self.towns);
         let series = |call: &str| {

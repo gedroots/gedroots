@@ -406,7 +406,7 @@ impl QualityChange {
                 Err("latitude must be within ±90 and longitude within ±180 degrees".into())
             }
             Edit::CiteSource { source, .. } if g.get(source).is_none_or(|n| n.tag != "SOUR") => Err(format!(
-                "no source {source} in the tree: cite an existing one (`search_sources`), or propose the act with `propose_act`"
+                "no source {source} in the tree: cite an existing one (`search_sources`), or propose the record with `propose_record`"
             )),
             Edit::SetRepository { source, repository, new, .. } => {
                 if g.get(source).is_none_or(|n| n.tag != "SOUR") {

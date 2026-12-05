@@ -1,5 +1,5 @@
 //! GEDRoots' MCP tools and the HTTP server that serves them. They read the file; the writing tools,
-//! `propose_act`, `propose_change` and `propose_chapter`, only add a proposal to review in the app
+//! `propose_record`, `propose_change` and `propose_chapter`, only add a proposal to review in the app
 //! (kept in the file until decided), and `note_research` writes only the research log
 //! (`_GR_TASK`), with an undo point. What the file keeps is the agents' shared memory:
 //! `resume_research` gives any agent the state of the research where the last one left it.
@@ -48,9 +48,9 @@ pub struct SearchParams {
     /// by sound (Carl finds Karl), and the advanced search keywords (`born:<1850`, `died:1900-1910`,
     /// `place:manche`, `sosa:1-15`, `descendants:@I12@`…).
     pub query: Option<String>,
-    /// Instead of `query`, the people named in an act, before proposing it: for each one without
+    /// Instead of `query`, the people named in a record, before proposing it: for each one without
     /// `id`, the people of the tree who could be them, with the reason.
-    pub act: Option<propose::ActMatch>,
+    pub record: Option<propose::ActMatch>,
     /// Maximum number of results (default 50).
     pub limit: Option<usize>,
 }
@@ -119,7 +119,7 @@ pub struct NoteParams {
     /// 1853–1862, MARCHAND, MARCHANT”). clue: the record (“Burial of Jean MARCHAND, 4 May 1858,
     /// Carentan”). handoff: where the lead stands.
     pub text: String,
-    /// search: found, nothing or partial (a mention or an index entry without the act).
+    /// search: found, nothing or partial (a mention or an index entry without the record).
     pub result: Option<SearchResult>,
     /// First and last year searched.
     pub from_year: Option<i32>,
@@ -185,8 +185,8 @@ pub struct SourceRef {
     pub register: String,
     pub repository: Option<RepositoryRef>,
     pub call_number: String,
-    /// Acts recorded from this source: 1 for a source per act, more for a whole register.
-    pub acts: usize,
+    /// Records recorded from this source: 1 for a source per record, more for a whole register.
+    pub records: usize,
 }
 
 #[derive(Debug, Serialize, JsonSchema)]
@@ -201,14 +201,14 @@ pub struct LocateParams {
     /// Tree to work on, as `file_context` names it in `trees`, when several are open (default: the one in
     /// front in GEDRoots).
     pub tree: Option<String>,
-    /// The place as the act or the tree writes it, with what tells it apart: "Saint-Martin,
+    /// The place as the record or the tree writes it, with what tells it apart: "Saint-Martin,
     /// Manche", "Lebach, Saarland".
     pub place: String,
-    /// Ids of the act's people already in the tree: their events and their relatives' are the
+    /// Ids of the record's people already in the tree: their events and their relatives' are the
     /// context that picks the right homonym.
     #[serde(default)]
     pub people: Vec<String>,
-    /// Date of the act (GEDCOM), to put the events closest in time first.
+    /// Date of the record (GEDCOM), to put the events closest in time first.
     pub date: Option<String>,
     /// Maximum number of candidates (default 8, at most 15).
     pub limit: Option<usize>,
@@ -216,7 +216,7 @@ pub struct LocateParams {
 
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct TreePlace {
-    /// As the tree writes it: give it as is in `propose_act`.
+    /// As the tree writes it: give it as is in `propose_record`.
     pub place: String,
     pub located: bool,
     /// Events and records that name it.
@@ -241,7 +241,7 @@ pub struct NearbyPlace {
 
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct PlaceCandidate {
-    /// The place in the tree's place format: give it as the act's (or a fact's) `place`, and in
+    /// The place in the tree's place format: give it as the record's (or a fact's) `place`, and in
     /// `locations`.
     pub place: String,
     /// Name and broader jurisdictions, as the gazetteer gives them.
@@ -264,7 +264,7 @@ pub struct PlaceCandidate {
 
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct Located {
-    /// Places of the tree with this name: when one is the act's place, use it (it needs no
+    /// Places of the tree with this name: when one is the record's place, use it (it needs no
     /// location, or, if not located, propose_change set_coordinates).
     pub in_tree: Vec<TreePlace>,
     /// Located places of the people's events and their relatives', closest in time first.
@@ -293,7 +293,7 @@ pub struct Proposed {
     /// Proposals waiting for review in GEDRoots.
     pub waiting: usize,
     /// What saving it will write, one line per change the user reviews (deduced facts included):
-    /// check it against the act.
+    /// check it against the record.
     pub will_write: Vec<String>,
     /// The people it creates, with their temporary id.
     pub new_people: Vec<NewPerson>,
@@ -307,7 +307,7 @@ pub struct ProposalId {
     /// Tree to work on, as `file_context` names it in `trees`, when several are open (default: the one in
     /// front in GEDRoots).
     pub tree: Option<String>,
-    /// Id of a waiting proposal (`P3`), from `propose_act` or `resume_research`.
+    /// Id of a waiting proposal (`P3`), from `propose_record` or `resume_research`.
     pub id: String,
 }
 
@@ -330,10 +330,10 @@ pub struct WaitingProposal {
     pub agent: String,
     /// When it was sent (GEDCOM date, UTC time).
     pub date: String,
-    /// An act: its people, with the temporary id of those it creates (link it to name them).
+    /// A record: its people, with the temporary id of those it creates (link it to name them).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub people: Vec<ProposalPerson>,
-    /// An act: what saving it will write.
+    /// A record: what saving it will write.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub will_write: Vec<String>,
 }
@@ -366,7 +366,7 @@ pub struct Candidate {
     pub person: PersonRef,
     /// Why they could be this person (“father of Jean BLANC · born 4 APR 1770”).
     pub reason: String,
-    /// Strong enough that `propose_act` refuses to create the person without linking them or
+    /// Strong enough that `propose_record` refuses to create the person without linking them or
     /// listing them in `not`.
     pub likely: bool,
 }
@@ -413,7 +413,7 @@ pub struct Found {
     /// With `query`: the people found.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub people: Option<Vec<PersonRef>>,
-    /// With `act`: for each person of the act without id, the candidates of the tree.
+    /// With `record`: for each person of the record without id, the candidates of the tree.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub matches: Option<Vec<PersonMatches>>,
 }
@@ -506,7 +506,7 @@ fn person_opt(s: &Snapshot, id: Option<&str>) -> Result<Option<String>, String> 
     id.map(|x| person_id(s, x)).transpose()
 }
 
-/// The people of a waiting act, with the temporary id of those it creates.
+/// The people of a waiting record, with the temporary id of those it creates.
 fn proposal_people(w: &propose::Waiting) -> Vec<ProposalPerson> {
     let act = &w.proposal.act;
     act.participants
@@ -625,7 +625,7 @@ impl GedrootsMcp {
 
     #[tool(
         name = "file_context",
-        description = "Start every session with it. `trees`: the trees open in GEDRoots, one per window, the one in front first, with their size and root person; every tool works on the tree in front unless given `tree` (when the user names another one). Then how that file is written, to write new records the same way: the description the user wrote for the file (their conventions, word for word), its language and place format, the events, custom event types and occupations in use with their counts, where media are filed and named, and the latest sources, people, families, media and repositories changed, as raw GEDCOM. Follow what you see: source titles, registers, one source per act or per register, name forms, event types.",
+        description = "Start every session with it. `trees`: the trees open in GEDRoots, one per window, the one in front first, with their size and root person; every tool works on the tree in front unless given `tree` (when the user names another one). Then how that file is written, to write new records the same way: the description the user wrote for the file (their conventions, word for word), its language and place format, the events, custom event types and occupations in use with their counts, where media are filed and named, and the latest sources, people, families, media and repositories changed, as raw GEDCOM. Follow what you see: source titles, registers, one source per record or per register, name forms, event types.",
         annotations(read_only_hint = true, open_world_hint = false)
     )]
     async fn file_context(&self, Parameters(p): Parameters<ContextParams>) -> Res<Context> {
@@ -638,13 +638,13 @@ impl GedrootsMcp {
 
     #[tool(
         name = "search_people",
-        description = "Finds people in the tree. With `query`: by name, given name or place, with spelling variants found by sound and the advanced search keywords. With `act`, before proposing an act: give its event and date and everyone it names with their role, and the id of those already identified so that their relatives rank first; for each person without id, the candidates of the tree with the reason. Check `likely` candidates with person_sheet: `propose_act` refuses to create someone who resembles them unless they are linked or listed in `not`. An empty result is not proof that someone is absent: try other spellings.",
+        description = "Finds people in the tree. With `query`: by name, given name or place, with spelling variants found by sound and the advanced search keywords. With `record`, before proposing a record: give its event and date and everyone it names with their role, and the id of those already identified so that their relatives rank first; for each person without id, the candidates of the tree with the reason. Check `likely` candidates with person_sheet: `propose_record` refuses to create someone who resembles them unless they are linked or listed in `not`. An empty result is not proof that someone is absent: try other spellings.",
         annotations(read_only_hint = true, open_world_hint = false)
     )]
     async fn search(&self, Parameters(p): Parameters<SearchParams>) -> Res<Found> {
         let tree = p.tree.clone();
         let s = self.snapshot(tree.as_deref()).await?;
-        let Some(a) = &p.act else {
+        let Some(a) = &p.record else {
             let query = p.query.as_deref().unwrap_or_default();
             let people = s.ged.search_people(query, p.limit.unwrap_or(50).min(500));
             return self.answer(&s, Found { people: Some(people), matches: None });
@@ -795,7 +795,7 @@ impl GedrootsMcp {
 
     #[tool(
         name = "note_research",
-        description = "Writes in the research log of a lead, which GEDRoots keeps in the file for the user and every agent (shown in its Research page; written at once, with an undo point; the tree's data is not changed). `plan`: a lead you are about to search, with why in `text`. `search`: every register, index or database you looked at, whatever its result (`found`, `nothing`, `partial` for a mention or an index entry without the act), with the years, place and viewer page: the next search, yours or anyone's, starts from there and the estimated years narrow. `clue`: a record that may be the one but that you cannot tie to the person (an age that contradicts the tree, two people of the same name): give its viewer page and what speaks `for` and `against`; it waits here until another record settles it, and is never written to the tree. `handoff`: before you stop, where the lead stands and the `next` search to make, so that another agent carries on without asking. A record found is still proposed with `propose_act`. Write in the tree's language (`language` in resume_research), like the rest of the file, whatever language the archive or the conversation is in; names, places and quotes from a record keep their spelling. Returns the lead as it is now.",
+        description = "Writes in the research log of a lead, which GEDRoots keeps in the file for the user and every agent (shown in its Research page; written at once, with an undo point; the tree's data is not changed). `plan`: a lead you are about to search, with why in `text`. `search`: every register, index or database you looked at, whatever its result (`found`, `nothing`, `partial` for a mention or an index entry without the record), with the years, place and viewer page: the next search, yours or anyone's, starts from there and the estimated years narrow. `clue`: a record that may be the one but that you cannot tie to the person (an age that contradicts the tree, two people of the same name): give its viewer page and what speaks `for` and `against`; it waits here until another record settles it, and is never written to the tree. `handoff`: before you stop, where the lead stands and the `next` search to make, so that another agent carries on without asking. A record found is still proposed with `propose_record`. Write in the tree's language (`language` in resume_research), like the rest of the file, whatever language the archive or the conversation is in; names, places and quotes from a record keep their spelling. Returns the lead as it is now.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,
@@ -931,7 +931,7 @@ impl GedrootsMcp {
 
     #[tool(
         name = "search_sources",
-        description = "Searches the tree's sources (with their register, repository and number of acts) and repositories. Use it before proposing an act, to cite an existing source or repository; when the archive is not among the repositories, propose_act creates it with the new source (`source.repository`).",
+        description = "Searches the tree's sources (with their register, repository and number of records) and repositories. Use it before proposing a record, to cite an existing source or repository; when the archive is not among the repositories, propose_record creates it with the new source (`source.repository`).",
         annotations(read_only_hint = true, open_world_hint = false)
     )]
     async fn sources(&self, Parameters(p): Parameters<SourceSearch>) -> Res<Sources> {
@@ -967,7 +967,7 @@ impl GedrootsMcp {
                     title: src.title(),
                     register: src.publication().unwrap_or_default(),
                     call_number: src.call_number().unwrap_or_default().to_string(),
-                    acts: g.acts(src.xref()).len(),
+                    records: g.acts(src.xref()).len(),
                     repository,
                 })
             })
@@ -984,7 +984,7 @@ impl GedrootsMcp {
 
     #[tool(
         name = "locate_place",
-        description = "Finds where a place is, one place at a time, before proposing it or to locate and complete a place of the tree: the tree's places of that name, the located places of the people's events and of their relatives' (closest in time first), and the gazetteer's candidates (OpenStreetMap) in the tree's place format, the best fit first, each with its `fit` (likely, possible, unlikely) and `why`: distance to the family's events, the jurisdictions you name (\"Saint-Martin, Manche\"), its level (a département is not a municipality), its country. Homonyms are common (Saint-Martin, Neukirchen): weigh `why` against the act (the parish or département it names, where the people lived), not merely the first. For a new place, give the chosen candidate's `place` as is in `propose_act` (`place`, a fact's `place`, a residence) and, in `locations`, its coordinates, `osm` and the `reason` of your choice; never write a new place by hand in another format. For a place of the tree without coordinates or incomplete (`follows_format` false, `completed`), propose_change `set_coordinates` then `rename_place` to the completed name. When no candidate fits, propose the place without a location, written in the tree's `format`.",
+        description = "Finds where a place is, one place at a time, before proposing it or to locate and complete a place of the tree: the tree's places of that name, the located places of the people's events and of their relatives' (closest in time first), and the gazetteer's candidates (OpenStreetMap) in the tree's place format, the best fit first, each with its `fit` (likely, possible, unlikely) and `why`: distance to the family's events, the jurisdictions you name (\"Saint-Martin, Manche\"), its level (a département is not a municipality), its country. Homonyms are common (Saint-Martin, Neukirchen): weigh `why` against the record (the parish or département it names, where the people lived), not merely the first. For a new place, give the chosen candidate's `place` as is in `propose_record` (`place`, a fact's `place`, a residence) and, in `locations`, its coordinates, `osm` and the `reason` of your choice; never write a new place by hand in another format. For a place of the tree without coordinates or incomplete (`follows_format` false, `completed`), propose_change `set_coordinates` then `rename_place` to the completed name. When no candidate fits, propose the place without a location, written in the tree's `format`.",
         annotations(read_only_hint = true, open_world_hint = true)
     )]
     async fn locate_place(&self, Parameters(p): Parameters<LocateParams>) -> Res<Located> {
@@ -1061,8 +1061,8 @@ impl GedrootsMcp {
     }
 
     #[tool(
-        name = "propose_act",
-        description = "Proposes an act found in the archives (birth, marriage, death…), with its source, people and image. Nothing is written: the proposal waits in GEDRoots' review page, where the user compares it with the tree and saves it, rejects it or asks you for changes. Each person says who they are: identity link (in the tree, with id), create or mention; call search_people with the `act` first. Give every other fact the act states about a person in their `facts` (birth date in a baptism, marginal mention of a death, occupations, residences), each with its own date or none; the answer lists everything that will be written, the proposal's id (to correct it, propose it again with `replaces`) and the temporary id of each new person (link it to name the same person in another proposal: never create them twice). It is refused, with the reason, if it does not fit the tree (unknown source or person, a parent other than the tree's, a person to create who resembles someone of the tree, impossible date): fix it and propose again. Write facts in the tree's language and wording (an occupation the tree already has keeps the tree's text; only the transcription keeps the act's language and spelling); an occupation or residence at another date is another attestation, not a duplicate. Give the place as the tree names it (the municipality: a street, number or building goes in `address`, never in the place); a new place can carry its coordinates in `locations`, chosen with `locate_place`. A new source names its repository: an existing one (`repository_id`), or one to create (`repository`, when search_sources finds none). Give the date in GEDCOM format and the act's page in the archive's viewer (`url`, its permanent link such as an ark): it becomes the source's web link, never put it in `page` or `remarks`. Add the downloaded file (a PDF register needs pdf_page) when you have one: the image is kept too.",
+        name = "propose_record",
+        description = "Proposes a record found in the archives (birth, marriage, death…), with its source, people and image. Nothing is written: the proposal waits in GEDRoots' review page, where the user compares it with the tree and saves it, rejects it or asks you for changes. Each person says who they are: identity link (in the tree, with id), create or mention; call search_people with the `record` first. Give every other fact the record states about a person in their `facts` (birth date in a baptism, marginal mention of a death, occupations, residences), each with its own date or none; the answer lists everything that will be written, the proposal's id (to correct it, propose it again with `replaces`) and the temporary id of each new person (link it to name the same person in another proposal: never create them twice). It is refused, with the reason, if it does not fit the tree (unknown source or person, a parent other than the tree's, a person to create who resembles someone of the tree, impossible date): fix it and propose again. Write facts in the tree's language and wording (an occupation the tree already has keeps the tree's text; only the transcription keeps the record's language and spelling); an occupation or residence at another date is another attestation, not a duplicate. Give the place as the tree names it (the municipality: a street, number or building goes in `address`, never in the place); a new place can carry its coordinates in `locations`, chosen with `locate_place`. A new source names its repository: an existing one (`repository_id`), or one to create (`repository`, when search_sources finds none). Give the date in GEDCOM format and the record's page in the archive's viewer (`url`, its permanent link such as an ark): it becomes the source's web link, never put it in `page` or `remarks`. Add the downloaded file (a PDF register needs pdf_page) when you have one: the image is kept too.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,
@@ -1111,7 +1111,7 @@ impl GedrootsMcp {
 
     #[tool(
         name = "withdraw_proposal",
-        description = "Takes back a proposal still waiting in GEDRoots' review page (wrong act, wrong person…), or one the user asked you to change that you cannot correct (say why to the user). Nothing was written. To correct it instead, propose it again with `replaces`.",
+        description = "Takes back a proposal still waiting in GEDRoots' review page (wrong record, wrong person…), or one the user asked you to change that you cannot correct (say why to the user). Nothing was written. To correct it instead, propose it again with `replaces`.",
         annotations(read_only_hint = false, destructive_hint = false, idempotent_hint = true, open_world_hint = false)
     )]
     async fn withdraw(&self, Parameters(p): Parameters<ProposalId>) -> Res<Withdrawn> {
@@ -1125,7 +1125,7 @@ impl GedrootsMcp {
 
     #[tool(
         name = "propose_change",
-        description = "Proposes typed edits of the tree: a correction you read in a document (a name misread in an earlier proposal or wrong in the tree, a date, a place, a family link, a note, a media), a change for a Data Quality issue (`quality_issues`), or a merge. Nothing is written: it waits in GEDRoots' review page, where the user saves it, rejects it or asks you for changes. `edits` lists the changes, of any kind, on any record; their fields are in the schema. With `issue`, the answer says whether it `resolves` it; `apply_fix` applies the Quality page's own fix (`automatic_fix`), `hide_issue` keeps an issue that is right (a marriage really celebrated very young) with the reason, never only to clear the list. `merge_people` and `merge_places` make two records one (read both first; `choices` gives whose value is right for each fact or level that differs); the user reviews them in the merge window. A note comments on facts already in the tree; a research lead goes to `note_research`. To attach the image of a document, give the file you downloaded to `attach_media`: GEDRoots imports it like an act's image. Always give `reason` (what you read) and, without an issue, `evidence` (the source, the viewer page or a quote). GEDRoots applies it to a copy first: it is refused, with the reason, only when it cannot apply; the answer lists the issues it would create. To correct it while it waits, or when the user asks for changes, propose again with `replaces`.",
+        description = "Proposes typed edits of the tree: a correction you read in a document (a name misread in an earlier proposal or wrong in the tree, a date, a place, a family link, a note, a media), a change for a Data Quality issue (`quality_issues`), or a merge. Nothing is written: it waits in GEDRoots' review page, where the user saves it, rejects it or asks you for changes. `edits` lists the changes, of any kind, on any record; their fields are in the schema. With `issue`, the answer says whether it `resolves` it; `apply_fix` applies the Quality page's own fix (`automatic_fix`), `hide_issue` keeps an issue that is right (a marriage really celebrated very young) with the reason, never only to clear the list. `merge_people` and `merge_places` make two records one (read both first; `choices` gives whose value is right for each fact or level that differs); the user reviews them in the merge window. A note comments on facts already in the tree; a research lead goes to `note_research`. To attach the image of a document, give the file you downloaded to `attach_media`: GEDRoots imports it like a record's image. Always give `reason` (what you read) and, without an issue, `evidence` (the source, the viewer page or a quote). GEDRoots applies it to a copy first: it is refused, with the reason, only when it cannot apply; the answer lists the issues it would create. To correct it while it waits, or when the user asks for changes, propose again with `replaces`.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,
@@ -1285,7 +1285,7 @@ impl GedrootsMcp {
 const INSTRUCTIONS: &str = "GEDRoots is a genealogy app; these tools read the GEDCOM 7 family tree open in \
 it. Start with `file_context`: the open trees (each tool works on the one in front, or on `tree`) and how \
 the file is written; write like the rest of the file (its language, source titles, name forms, event \
-types). The tools never change the tree's data: what you find becomes a proposal (`propose_act`, \
+types). The tools never change the tree's data: what you find becomes a proposal (`propose_record`, \
 `propose_change`, `propose_chapter`) that the user reviews in GEDRoots before saving. Only the research \
 log (`note_research`) is written at once. \
 The file is the research's memory, shared by every agent and the user: you need no memory of your own. \
@@ -1295,7 +1295,7 @@ with the user's reason). When the user asks for changes on a proposal (`changes_
 `resume_research`), do what their `note` says before anything else and propose it again with `replaces`. Carry on from there, never search a register twice, note every search with \
 `note_research`, found or not, and before you stop, note a `handoff` on each lead you worked on, with \
 the `next` search. A record you cannot tie to the person is a `clue` (with what speaks for and \
-against), never a note in the tree. Propose each act as soon as you have read it, with your honest \
+against), never a note in the tree. Propose each record as soon as you have read it, with your honest \
 `quality` and your doubts in `remarks`: the user decides. \
 Ids (I12, F3…) are only for passing between tools: never show them to the user. A person a waiting \
 proposal creates has a temporary id (new-3): link it to name them again. Every answer carries `news` \
@@ -1554,7 +1554,10 @@ mod tests {
             .map(|t| t["name"].as_str().unwrap_or_default().to_string())
             .collect();
         writers.sort();
-        assert_eq!(writers, ["note_research", "propose_act", "propose_change", "propose_chapter", "withdraw_proposal"]);
+        assert_eq!(
+            writers,
+            ["note_research", "propose_change", "propose_chapter", "propose_record", "withdraw_proposal"]
+        );
         let (_, _, call) = post(
             port,
             "secret",
@@ -1721,7 +1724,7 @@ mod tests {
         let tools = list["result"]["tools"].as_array().expect("tools");
         assert_eq!(tools.len(), 14 + apps::APP_TOOLS.len());
         let tool = |name: &str| tools.iter().find(|t| t["name"] == name).cloned().unwrap_or_default();
-        assert_eq!(tool("propose_act")["_meta"]["ui"]["resourceUri"], apps::PROPOSAL_URI, "{list}");
+        assert_eq!(tool("propose_record")["_meta"]["ui"]["resourceUri"], apps::PROPOSAL_URI, "{list}");
         assert_eq!(tool("read_visualization")["_meta"]["ui"]["resourceUri"], apps::VIZ_URI);
         assert_eq!(tool("open_in_gedroots")["_meta"]["ui"]["visibility"][0], "app");
         let (_, _, read) = post(

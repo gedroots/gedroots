@@ -326,7 +326,7 @@ impl Workspace {
                 let data: serde_json::Value = serde_json::from_str(&p.data).unwrap_or_default();
                 let params = data["params"].clone();
                 let result = match data["tool"].as_str().unwrap_or("") {
-                    "propose_act" => {
+                    "propose_record" => {
                         let Ok(state) =
                             this.update(cx, |ws, _| ws.doc.as_ref().map(|d| (d.ged.clone(), ws.review_queue())))
                         else {
@@ -442,7 +442,7 @@ impl Workspace {
         let temps = pending.temps.clone();
         if !demo {
             let data = serde_json::json!({
-                "tool": "propose_act",
+                "tool": "propose_record",
                 "params": serde_json::from_str::<serde_json::Value>(&pending.request).unwrap_or_default(),
                 "temps": temps,
             });

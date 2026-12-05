@@ -43,7 +43,7 @@ const XREF_PREFIX: &str = "GR";
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize, schemars::JsonSchema))]
 #[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
 pub enum ProposalKind {
-    /// A record found in the archives (`propose_act`).
+    /// A record found in the archives (`propose_record`).
     #[default]
     Act,
     /// A correction or a Data Quality change (`propose_change`).
