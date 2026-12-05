@@ -63,6 +63,7 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = [
     "block2",
     "NSApplication",
     "NSControl",
+    "NSDockTile",
     "NSDocumentController",
     "NSMenu",
     "NSMenuItem",
@@ -76,12 +77,13 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = [
     "NSTextField",
     "NSView",
     "NSWindow",
+    "NSWorkspace",
 ] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSData", "NSGeometry", "NSObject", "NSString", "NSURL"] }
 
 # Save dialog with a format choice: the common dialog on Windows (same version as GPUI)…
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_Shell_Common"] }
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging"] }
 
 # …and the desktop portal on Linux (same version and runtime as GPUI).
 [target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies]
