@@ -318,7 +318,7 @@ fn edit(p: &EditParams, images: bool) -> Result<Edit, String> {
             event: p.event,
             media: id(&p.media),
             file: match p.file.as_deref().map(str::trim).filter(|f| !f.is_empty()) {
-                // A downloaded file goes through the same import as an act's image: copied to the
+                // A downloaded file goes through the same import as an record's image: copied to the
                 // app's cache (a PDF page extracted), shown in To Review, filed when saved.
                 Some(f) if Path::new(f).is_absolute() => {
                     let prepared =

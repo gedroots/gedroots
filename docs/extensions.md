@@ -563,7 +563,7 @@ to remember it.
 - **Where**: a record at level 0, with an identifier (`@GRP3@`). One per proposal.
 - **Value**: the proposal's id, as the agents know it (`P3`).
 - **Substructures**:
-  - `_GR_KIND <kind>`: `ACT`, `CHANGE` or `CHAPTER` (`_GR_KIND`, `_GR_RES` and `_GR_AGENT` are
+  - `_GR_KIND <kind>`: `VITAL_RECORD`, `CHANGE` or `CHAPTER` (`_GR_KIND`, `_GR_RES` and `_GR_AGENT` are
     the research log's tags, declared with its URI);
   - `DATE <date>` with `TIME <time>` (UTC): when it was sent;
   - `TEXT <text>`: what it is, in one line;

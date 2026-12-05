@@ -161,7 +161,7 @@ reason, which the agent reads to fix it:
 - a parent other than the one already in the tree is refused (link that person, or mention the
   other one);
 - a person to create must not resemble someone of the tree (same names, or a relative of a linked
-  person, with compatible dates; `Act::suggestions`, as in record entry): the refusal lists the
+  person, with compatible dates; `VitalRecord::suggestions`, as in record entry): the refusal lists the
   candidates, and the agent links one or lists in `not` those it checked and found to be someone
   else. The review page still shows “Resembles …” under such a person;
 - linked people must exist; dates must be valid, and are rewritten in

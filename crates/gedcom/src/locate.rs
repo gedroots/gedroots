@@ -36,7 +36,7 @@ pub fn distance_km(a: (f64, f64), b: (f64, f64)) -> f64 {
     2.0 * EARTH_KM * h.sqrt().min(1.0).asin()
 }
 
-/// How well a gazetteer result fits the act, for the agent to weigh (it decides, the user
+/// How well a gazetteer result fits the record, for the agent to weigh (it decides, the user
 /// reviews).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Fit {
@@ -82,7 +82,7 @@ fn country_key(name: &str) -> String {
     }
 }
 
-/// Each candidate scored against the act: its distance to the nearby events (the closest in
+/// Each candidate scored against the record: its distance to the nearby events (the closest in
 /// time count most, as they come first), the jurisdictions the query names (“Saint-Martin,
 /// Manche”), its level (a municipality, not a département, when the query names a town) and its
 /// country (the family's). The best first; on a tie, the gazetteer's order.
@@ -389,7 +389,7 @@ mod tests {
         assert_eq!(near[i].relation, "sibling");
         assert_eq!(ranked[1].fit, Fit::Possible);
 
-        // The jurisdiction the act names settles it.
+        // The jurisdiction the record names settles it.
         let ranked = rank(
             vec![cand("Saint-Martin", "Manche", 49.05, -1.2), cand("Saint-Martin", "Savoie", 45.5, 6.4)],
             &near,

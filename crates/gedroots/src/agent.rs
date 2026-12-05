@@ -100,7 +100,7 @@ pub enum Doing {
         text: String,
     },
     /// Proposes a record, a correction or a chapter.
-    ProposesAct,
+    ProposesVitalRecord,
     ProposesChange,
     ProposesChapter,
     /// Reads the Data Quality issues.

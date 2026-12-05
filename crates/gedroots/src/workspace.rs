@@ -1,13 +1,13 @@
 //! Main window: activity bar, list, central area (chart, record, raw GEDCOM), detail panel and
 //! status bar, after the mockup.
 
-use crate::act_editor::{ActEditor, ActEditorEvent};
 use crate::commands::*;
 use crate::editor::{FieldState, NamePart, NamesEditor, RecordEditor, Slot, Target, name_type_label};
 use crate::images::picture;
 use crate::map::{MapEvent, MapView};
 use crate::t;
 use crate::theme;
+use crate::vital_record_editor::{VitalRecordEditor, VitalRecordEditorEvent};
 use gedcom::analysis::timeline::{self, EntryKind};
 use gedcom::query::Scope;
 use gedcom::*;
@@ -528,7 +528,7 @@ pub struct Workspace {
     /// Saved search being renamed.
     saved_rename: Option<saved::SavedRename>,
     /// Guided record entry in progress (replaces the list, record and detail).
-    act_editor: Option<(Entity<ActEditor>, Subscription)>,
+    vital_record_editor: Option<(Entity<VitalRecordEditor>, Subscription)>,
     /// Images pasted or dropped before a record was open: given to the next Record Entry (the
     /// source may still have to be chosen).
     pending_record_files: Vec<PathBuf>,
@@ -536,7 +536,7 @@ pub struct Workspace {
     /// Record…): it becomes a web link of the source when the record is saved.
     record_link: Option<String>,
     /// Records of the displayed source (read again on each refresh of the page).
-    source_acts: Vec<Act>,
+    source_vital_records: Vec<VitalRecord>,
     /// Palette de commandes ouverte.
     palette: Option<commands::Palette>,
     /// Menu bar in the window (Linux, Windows); native on macOS.
@@ -704,10 +704,10 @@ impl Workspace {
             chip_menu: None,
             saved: Rc::new(Vec::new()),
             saved_rename: None,
-            act_editor: None,
+            vital_record_editor: None,
             pending_record_files: Vec::new(),
             record_link: None,
-            source_acts: Vec::new(),
+            source_vital_records: Vec::new(),
             palette: None,
             menu_bar: (!cfg!(target_os = "macos")).then(|| AppMenuBar::new(cx)),
             window_title: String::new(),
@@ -1084,7 +1084,7 @@ impl Workspace {
         self.status_undo = false;
     }
 
-    /// After a deletion done through `mutate` (an event, an act, a saved search…): its message
+    /// After a deletion done through `mutate` (an event, an record, a saved search…): its message
     /// is in the status bar, which now offers Undo.
     pub(super) fn offer_undo(&mut self) {
         self.status_undo = true;
@@ -1175,7 +1175,7 @@ impl Workspace {
         if self.selected.as_deref() != Some(key.as_str()) {
             self.leave_location();
             // A record in progress belongs to the source being left.
-            self.act_editor = None;
+            self.vital_record_editor = None;
             self.record_link = None;
             self.media_page = 1;
         }
@@ -1295,8 +1295,8 @@ impl Workspace {
             },
             None => Target::Place(key.clone()),
         };
-        self.source_acts = match &target {
-            Target::Record { xref, kind: RecordKind::Source } => doc.ged.acts(xref),
+        self.source_vital_records = match &target {
+            Target::Record { xref, kind: RecordKind::Source } => doc.ged.vital_records(xref),
             _ => Vec::new(),
         };
         let ed = RecordEditor::new(&doc.ged, target, window, cx);
@@ -1493,18 +1493,18 @@ impl Workspace {
 
     /// “Enter a Record…”: in the displayed source, otherwise after choosing (or creating) the
     /// source.
-    pub(super) fn enter_act(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn enter_vital_record(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(doc) = &self.doc else { return };
         let source = self
             .selected
             .clone()
             .filter(|x| self.view == View::Sources && doc.ged.get(x).is_some_and(|n| n.tag == "SOUR"));
         match source {
-            Some(s) => self.open_act(s, None, window, cx),
+            Some(s) => self.open_vital_record(s, None, window, cx),
             None => match self.selected_lead().cloned() {
                 // Research: the record of the chosen lead.
                 Some(lead) => self.enter_lead_record(lead, window, cx),
-                None => self.open_picker(relatives::PickPurpose::ActSource { prefill: None }, window, cx),
+                None => self.open_picker(relatives::PickPurpose::VitalRecordSource { prefill: None }, window, cx),
             },
         }
     }
@@ -1517,15 +1517,15 @@ impl Workspace {
         if files.is_empty() || self.doc.is_none() {
             return;
         }
-        if let Some((editor, _)) = &self.act_editor {
+        if let Some((editor, _)) = &self.vital_record_editor {
             editor.update(cx, |e, cx| e.add_files(&files, true, cx));
             return;
         }
         self.pending_record_files = files;
-        self.enter_act(window, cx);
+        self.enter_vital_record(window, cx);
     }
 
-    /// Archives window › Enter Record…: the act's image, and the page it was taken from, which the
+    /// Archives window › Enter Record…: the record's image, and the page it was taken from, which the
     /// saved record keeps as a web link of its source.
     pub(crate) fn enter_record_from_page(
         &mut self,
@@ -1552,7 +1552,7 @@ impl Workspace {
     }
 
     /// Opens a new record of `source` with its event and principal people already chosen.
-    pub(super) fn open_new_act(
+    pub(super) fn open_new_vital_record(
         &mut self,
         source: String,
         event: &str,
@@ -1566,14 +1566,18 @@ impl Workspace {
         self.tab = CenterTab::Form;
         let Some(doc) = &self.doc else { return };
         let g = &doc.ged;
-        let mut act = Act::new(&source, event);
+        let mut vital_record = VitalRecord::new(&source, event);
         // The empty principals the event offers (the deceased, the two spouses) are filled first.
-        let mut free =
-            act.participants.iter().enumerate().filter(|(_, p)| p.role == ActRole::Principal).map(|(i, _)| i);
+        let mut free = vital_record
+            .participants
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| p.role == VitalRecordRole::Principal)
+            .map(|(i, _)| i);
         let slots: Vec<usize> = people.iter().map_while(|_| free.next()).collect();
         for (n, x) in people.iter().enumerate() {
             let Some(ind) = g.individual(x) else { continue };
-            let mut p = Participant::new(ActRole::Principal);
+            let mut p = Participant::new(VitalRecordRole::Principal);
             p.set(PersonField::Surname, ind.surname());
             p.set(PersonField::Given, ind.given());
             if matches!(ind.sex(), "M" | "F") {
@@ -1581,19 +1585,19 @@ impl Workspace {
             }
             p.choice = PersonChoice::Link(x.clone());
             match slots.get(n) {
-                Some(&i) => act.participants[i] = p,
-                None => act.participants.push(p),
+                Some(&i) => vital_record.participants[i] = p,
+                None => vital_record.participants.push(p),
             }
         }
-        self.show_act_editor(act, window, cx);
+        self.show_vital_record_editor(vital_record, window, cx);
     }
 
     /// Opens a record of the source in its page (`key`: existing record; otherwise an empty
     /// record).
-    pub(super) fn open_act(
+    pub(super) fn open_vital_record(
         &mut self,
         source: String,
-        key: Option<ActKey>,
+        key: Option<VitalRecordKey>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -1603,7 +1607,7 @@ impl Workspace {
         self.tab = CenterTab::Form;
         let Some(doc) = &self.doc else { return };
         let g = &doc.ged;
-        let act = match key.and_then(|k| g.act(&source, &k)) {
+        let vital_record = match key.and_then(|k| g.vital_record(&source, &k)) {
             Some(a) => a,
             None => {
                 // New record: the event that the source contains, otherwise that of its last
@@ -1612,35 +1616,42 @@ impl Workspace {
                     .get(&source)
                     .map(SourceContent::read)
                     .and_then(|c| c.events.first().cloned())
-                    .or_else(|| self.source_acts.last().map(|a| a.event.clone()))
+                    .or_else(|| self.source_vital_records.last().map(|a| a.event.clone()))
                     .filter(|e| !e.is_empty())
                     .unwrap_or_else(|| "BIRT".into());
-                Act::new(&source, &event)
+                VitalRecord::new(&source, &event)
             }
         };
-        self.show_act_editor(act, window, cx);
+        self.show_vital_record_editor(vital_record, window, cx);
     }
 
-    /// Opens record entry on `act`, in the page of its displayed source.
-    pub(super) fn show_act_editor(&mut self, act: Act, window: &mut Window, cx: &mut Context<Self>) {
+    /// Opens record entry on `vital_record`, in the page of its displayed source.
+    pub(super) fn show_vital_record_editor(
+        &mut self,
+        vital_record: VitalRecord,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(doc) = &self.doc else { return };
         let (ged, path) = (doc.ged.clone(), doc.path.clone());
-        let editor = cx.new(|cx| ActEditor::new(ged, path, act, window, cx));
-        let sub = cx.subscribe_in(&editor, window, |this, editor, ev: &ActEditorEvent, window, cx| match ev {
-            ActEditorEvent::Close => {
-                this.act_editor = None;
+        let editor = cx.new(|cx| VitalRecordEditor::new(ged, path, vital_record, window, cx));
+        let sub = cx.subscribe_in(&editor, window, |this, editor, ev: &VitalRecordEditorEvent, window, cx| match ev {
+            VitalRecordEditorEvent::Close => {
+                this.vital_record_editor = None;
                 this.record_link = None;
                 window.focus(&this.focus, cx);
                 cx.notify();
             }
-            ActEditorEvent::Save { act, next } => this.save_act(editor.clone(), act, *next, window, cx),
-            ActEditorEvent::PlaceInput { input, changed } => this.place_input(input, *changed, cx),
-            ActEditorEvent::PickPerson { idx, suggestions } => this.open_picker(
-                relatives::PickPurpose::ActPerson { idx: *idx, suggestions: suggestions.clone() },
+            VitalRecordEditorEvent::Save { vital_record, next } => {
+                this.save_vital_record(editor.clone(), vital_record, *next, window, cx)
+            }
+            VitalRecordEditorEvent::PlaceInput { input, changed } => this.place_input(input, *changed, cx),
+            VitalRecordEditorEvent::PickPerson { idx, suggestions } => this.open_picker(
+                relatives::PickPurpose::VitalRecordPerson { idx: *idx, suggestions: suggestions.clone() },
                 window,
                 cx,
             ),
-            ActEditorEvent::PickMedia => this.open_picker(relatives::PickPurpose::ActMedia, window, cx),
+            VitalRecordEditorEvent::PickMedia => this.open_picker(relatives::PickPurpose::VitalRecordMedia, window, cx),
         });
         // Place fields of the record: the same menu as everywhere else.
         let ws = cx.entity().downgrade();
@@ -1653,14 +1664,14 @@ impl Workspace {
         if !pending.is_empty() {
             editor.update(cx, |e, cx| e.add_files(&pending, false, cx));
         }
-        self.act_editor = Some((editor, sub));
+        self.vital_record_editor = Some((editor, sub));
         cx.notify();
     }
 
-    fn save_act(
+    fn save_vital_record(
         &mut self,
-        editor: Entity<ActEditor>,
-        act: &Act,
+        editor: Entity<VitalRecordEditor>,
+        vital_record: &VitalRecord,
         next: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -1670,9 +1681,9 @@ impl Workspace {
         let base = doc.path.as_ref().and_then(|p| p.parent()).map(std::path::Path::to_path_buf);
         // Place fields: the displayed label becomes the full `PLAC` value again.
         let created: Vec<String> = self.pending_places.iter().map(|p| p.name.clone()).collect();
-        let mut act = act.clone();
-        act.place = doc.ged.place_value(&act.place, &created);
-        for p in &mut act.participants {
+        let mut vital_record = vital_record.clone();
+        vital_record.place = doc.ged.place_value(&vital_record.place, &created);
+        for p in &mut vital_record.participants {
             for f in [PersonField::Residence, PersonField::Birthplace] {
                 let v = p.get(f).to_string();
                 if !v.is_empty() {
@@ -1682,7 +1693,7 @@ impl Workspace {
         }
         // A pasted image waits in the cache: with no naming rule it would keep that path, so it
         // moves beside the `.ged` first.
-        if let (gedcom::MediaChoice::NewFiles(files), Some(base)) = (&mut act.media, &base)
+        if let (gedcom::MediaChoice::NewFiles(files), Some(base)) = (&mut vital_record.media, &base)
             && doc.ged.media_naming().is_empty()
         {
             for f in files.iter_mut() {
@@ -1691,29 +1702,30 @@ impl Workspace {
                 }
             }
         }
-        let act = &act;
-        match act.save(&mut doc.ged) {
+        let vital_record = &vital_record;
+        match vital_record.save(&mut doc.ged) {
             Ok(res) => {
                 // Images of the record: copied (or moved) and named according to File Settings ›
                 // Media.
-                let note = match (&act.media, &res.media) {
+                let note = match (&vital_record.media, &res.media) {
                     (gedcom::MediaChoice::NewFiles(_), Some(m)) => {
-                        media_files::store_act_media(&mut doc.ged, base.as_deref(), m)
+                        media_files::store_vital_record_media(&mut doc.ged, base.as_deref(), m)
                     }
                     _ => String::new(),
                 };
                 // Taken in the Archives window: the archive's page, as a web link of the source.
                 if let Some(url) = self.record_link.take() {
-                    let source = match doc.ged.get(&act.source).and_then(|n| n.child("TITL")).map(|t| t.text()) {
+                    let source = match doc.ged.get(&vital_record.source).and_then(|n| n.child("TITL")).map(|t| t.text())
+                    {
                         Some(t) if !t.trim().is_empty() => t,
-                        _ => act.auto_title(),
+                        _ => vital_record.auto_title(),
                     };
-                    let title = [source, act.page.trim().to_string()]
+                    let title = [source, vital_record.page.trim().to_string()]
                         .into_iter()
                         .filter(|s| !s.is_empty())
                         .collect::<Vec<_>>()
                         .join(", ");
-                    if let Err(e) = doc.ged.add_web_link(&act.source, &url, &title) {
+                    if let Err(e) = doc.ged.add_web_link(&vital_record.source, &url, &title) {
                         eprintln!("web link of the record not kept: {e}");
                     }
                 }
@@ -1721,13 +1733,13 @@ impl Workspace {
                 self.apply_pending_places();
                 let ged = self.doc.as_ref().map(|d| d.ged.clone()).unwrap_or_default();
                 self.set_status(res.summary() + &note, false);
-                self.tour_did(tour::Advance::SaveAct, cx);
+                self.tour_did(tour::Advance::SaveVitalRecord, cx);
                 self.rebuild_rows(cx);
                 self.refresh_editor(window, cx);
                 if next {
                     editor.update(cx, |e, cx| e.saved(ged, &res, window, cx));
                 } else {
-                    self.act_editor = None;
+                    self.vital_record_editor = None;
                     window.focus(&self.focus, cx);
                 }
             }
@@ -1740,18 +1752,24 @@ impl Workspace {
     }
 
     /// Deletes a record: its citations (events and people stay).
-    pub(super) fn delete_act(&mut self, source: String, key: ActKey, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn delete_vital_record(
+        &mut self,
+        source: String,
+        key: VitalRecordKey,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if self.mutate(window, cx, |g| {
-            let title = g.act(&source, &key).map(|a| a.title()).unwrap_or_default();
-            g.remove_act(&source, &key);
-            Ok((t!("ws.act_deleted", title = title).into_owned(), None))
+            let title = g.vital_record(&source, &key).map(|a| a.title()).unwrap_or_default();
+            g.remove_vital_record(&source, &key);
+            Ok((t!("ws.vital_record_deleted", title = title).into_owned(), None))
         }) {
             self.offer_undo();
         }
     }
 
     /// “Records” section of a source's page, with its “+”.
-    fn render_acts(&self, source: &str, cx: &mut Context<Self>) -> AnyElement {
+    fn render_vital_records(&self, source: &str, cx: &mut Context<Self>) -> AnyElement {
         let s = source.to_string();
         v_flex()
             .gap_1()
@@ -1759,26 +1777,28 @@ impl Workspace {
                 h_flex()
                     .gap_1()
                     .items_center()
-                    .child(label_caps(if self.source_acts.is_empty() {
-                        t!("editor.acts").into_owned()
+                    .child(label_caps(if self.source_vital_records.is_empty() {
+                        t!("editor.vital_records").into_owned()
                     } else {
-                        t!("ws.acts_count", n = self.source_acts.len()).into_owned()
+                        t!("ws.vital_records_count", n = self.source_vital_records.len()).into_owned()
                     }))
                     .child(div().flex_1())
                     .child(
-                        Button::new("add-act")
+                        Button::new("add-vital-record")
                             .ghost()
                             .xsmall()
                             .icon(IconName::Plus)
-                            .tooltip(t!("cmd.enter_act").trim_end_matches('…').to_string())
-                            .on_click(cx.listener(move |this, _, w, cx| this.open_act(s.clone(), None, w, cx))),
+                            .tooltip(t!("cmd.enter_vital_record").trim_end_matches('…').to_string())
+                            .on_click(
+                                cx.listener(move |this, _, w, cx| this.open_vital_record(s.clone(), None, w, cx)),
+                            ),
                     ),
             )
-            .children(self.source_acts.iter().enumerate().map(|(n, a)| {
+            .children(self.source_vital_records.iter().enumerate().map(|(n, a)| {
                 let key = a.original.clone().unwrap_or_default();
                 let (s1, k1) = (source.to_string(), key.clone());
                 h_flex()
-                    .id(SharedString::from(format!("act-{n}")))
+                    .id(SharedString::from(format!("vital-record-{n}")))
                     .gap_2()
                     .px_2()
                     .py_1()
@@ -1789,8 +1809,10 @@ impl Workspace {
                         div().flex_1().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().child(a.title()),
                     )
                     .child(mono(a.subtitle()))
-                    .on_click(cx.listener(move |this, _, w, cx| this.open_act(s1.clone(), Some(k1.clone()), w, cx)))
-                    .with_menu(self.act_menu(source, key, cx))
+                    .on_click(
+                        cx.listener(move |this, _, w, cx| this.open_vital_record(s1.clone(), Some(k1.clone()), w, cx)),
+                    )
+                    .with_menu(self.vital_record_menu(source, key, cx))
             }))
             .into_any_element()
     }
@@ -2478,7 +2500,7 @@ impl Workspace {
     fn has_inspector(&self) -> bool {
         self.doc.is_some()
             && self.selected.is_some()
-            && self.act_editor.is_none()
+            && self.vital_record_editor.is_none()
             && !self.review.open
             && matches!(self.view, View::Individuals | View::Places)
     }
@@ -2843,7 +2865,7 @@ impl Workspace {
                     Target::Record { xref, kind: RecordKind::Source } => Some(xref.clone()),
                     _ => None,
                 },
-                |d, s| d.child(self.render_acts(&s, cx)),
+                |d, s| d.child(self.render_vital_records(&s, cx)),
             )
             .when_some(preview, |d, p| d.child(p))
             .children(sections);
@@ -3497,9 +3519,9 @@ impl Workspace {
             Some(p) if p.exists() && image => Some(self.render_photo(xref, p, cx)),
             // File present but without a preview (PDF…): nothing to report.
             Some(p) if p.exists() => None,
-            Some(_) => {
-                Some(div().text_color(theme::warn()).child(t!("act.file_missing", path = file)).into_any_element())
-            }
+            Some(_) => Some(
+                div().text_color(theme::warn()).child(t!("vital_record.file_missing", path = file)).into_any_element(),
+            ),
             None => Some(div().text_color(theme::muted()).child(t!("ws.no_local_file")).into_any_element()),
         };
         if strip.is_none() && el.is_none() {
@@ -4320,7 +4342,7 @@ impl Render for Workspace {
         if window.focused(cx).is_none() {
             window.focus(&self.focus, cx);
         }
-        let body: AnyElement = if let (Some(_), Some((editor, _))) = (&self.doc, &self.act_editor) {
+        let body: AnyElement = if let (Some(_), Some((editor, _))) = (&self.doc, &self.vital_record_editor) {
             // Record opened in its source's page: it takes the place of the record page and the
             // panel.
             h_flex()

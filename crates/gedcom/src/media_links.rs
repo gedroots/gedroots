@@ -13,10 +13,10 @@
 
 use std::collections::HashSet;
 
-use crate::act::{ActKey, key_of};
 use crate::document::Gedcom;
 use crate::model::{Event, Media, event_label};
 use crate::node::Node;
+use crate::vital_record::{VitalRecordKey, key_of};
 
 /// Where a media is linked.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -26,7 +26,7 @@ pub enum MediaHost {
     /// `OBJE` under event `ix` of `owner`.
     Event { owner: String, ix: usize },
     /// `OBJE` under the citations of a record of the source.
-    Act { source: String, key: ActKey },
+    VitalRecord { source: String, key: VitalRecordKey },
 }
 
 /// What the gallery is opened for.
@@ -63,7 +63,7 @@ impl Gedcom {
 
     /// Citations of the source in individuals and families (level 1 or under an event), with their
     /// record.
-    fn source_citations(&self, source: &str) -> Vec<(&Node, ActKey)> {
+    fn source_citations(&self, source: &str) -> Vec<(&Node, VitalRecordKey)> {
         let p = format!("@{source}@");
         let mut out = Vec::new();
         for r in self.records.iter().filter(|r| r.tag == "INDI" || r.tag == "FAM") {
@@ -99,16 +99,16 @@ impl Gedcom {
 
     /// Where to attach the image of the record that `c` cites: its citations in a register,
     /// otherwise the source itself.
-    fn cited_act_host(&self, source: &str, c: &Node) -> MediaHost {
+    fn cited_vital_record_host(&self, source: &str, c: &Node) -> MediaHost {
         if self.is_register(source) {
-            MediaHost::Act { source: source.to_string(), key: key_of(c) }
+            MediaHost::VitalRecord { source: source.to_string(), key: key_of(c) }
         } else {
             MediaHost::Record(source.to_string())
         }
     }
 
     /// Media of a record: those of its citations.
-    fn act_media(&self, source: &str, key: &ActKey) -> Vec<String> {
+    fn vital_record_media(&self, source: &str, key: &VitalRecordKey) -> Vec<String> {
         let mut out: Vec<String> = Vec::new();
         for (c, k) in self.source_citations(source) {
             if &k == key {
@@ -145,14 +145,14 @@ impl Gedcom {
                 continue;
             }
             let key = key_of(c);
-            let act = MediaHost::Act { source: s.to_string(), key: key.clone() };
+            let vital_record = MediaHost::VitalRecord { source: s.to_string(), key: key.clone() };
             let mut items: Vec<(String, MediaHost)> = Vec::new();
-            for m in self.act_media(s, &key) {
+            for m in self.vital_record_media(s, &key) {
                 if seen.insert(m.clone()) {
-                    items.push((m, act.clone()));
+                    items.push((m, vital_record.clone()));
                 }
             }
-            let host = self.cited_act_host(s, c);
+            let host = self.cited_vital_record_host(s, c);
             let carried = if self.is_register(s) {
                 self.loose_source_media(s)
             } else {
@@ -230,7 +230,7 @@ impl Gedcom {
             for (c, k) in self.source_citations(source) {
                 for m in ptrs(c) {
                     if self.is_file_media(&m) && seen.insert(m.clone()) {
-                        items.push((m, MediaHost::Act { source: source.to_string(), key: k.clone() }));
+                        items.push((m, MediaHost::VitalRecord { source: source.to_string(), key: k.clone() }));
                     }
                 }
             }
@@ -247,14 +247,14 @@ impl Gedcom {
             host: Some(host.clone()),
             items: self.loose_source_media(source).into_iter().map(|m| (m, host.clone())).collect(),
         }];
-        for act in self.acts(source) {
-            let key = act.original.clone().unwrap_or_default();
-            let host = MediaHost::Act { source: source.to_string(), key: key.clone() };
+        for vital_record in self.vital_records(source) {
+            let key = vital_record.original.clone().unwrap_or_default();
+            let host = MediaHost::VitalRecord { source: source.to_string(), key: key.clone() };
             groups.push(GalleryGroup {
-                title: act.title(),
-                subtitle: act.subtitle(),
+                title: vital_record.title(),
+                subtitle: vital_record.subtitle(),
                 host: Some(host.clone()),
-                items: self.act_media(source, &key).into_iter().map(|m| (m, host.clone())).collect(),
+                items: self.vital_record_media(source, &key).into_iter().map(|m| (m, host.clone())).collect(),
             });
         }
         groups
@@ -342,9 +342,9 @@ impl Gedcom {
                     let Some(s) = c.pointer().filter(|s| self.get(s).is_some_and(|n| n.tag == "SOUR")) else {
                         continue;
                     };
-                    let host = self.cited_act_host(s, c);
+                    let host = self.cited_vital_record_host(s, c);
                     let label = match &host {
-                        MediaHost::Act { key, .. } if !key.page.is_empty() => {
+                        MediaHost::VitalRecord { key, .. } if !key.page.is_empty() => {
                             format!("{} · {}", self.record_label(s), key.page)
                         }
                         _ => self.record_label(s),
@@ -367,9 +367,9 @@ impl Gedcom {
                     "SOUR" if self.is_register(x) => {
                         let mut out =
                             vec![(t!("media_links.whole_register").into_owned(), MediaHost::Record(x.clone()))];
-                        for act in self.acts(x) {
-                            let key = act.original.clone().unwrap_or_default();
-                            out.push((act.title(), MediaHost::Act { source: x.clone(), key }));
+                        for vital_record in self.vital_records(x) {
+                            let key = vital_record.original.clone().unwrap_or_default();
+                            out.push((vital_record.title(), MediaHost::VitalRecord { source: x.clone(), key }));
                         }
                         out
                     }
@@ -390,10 +390,12 @@ impl Gedcom {
                             {
                                 let label = match &host {
                                     MediaHost::Event { .. } => self.event_heading(&owner, ix),
-                                    MediaHost::Act { source, key } if !key.page.is_empty() => {
+                                    MediaHost::VitalRecord { source, key } if !key.page.is_empty() => {
                                         format!("{} · {}", self.record_label(source), key.page)
                                     }
-                                    MediaHost::Act { source: x, .. } | MediaHost::Record(x) => self.record_label(x),
+                                    MediaHost::VitalRecord { source: x, .. } | MediaHost::Record(x) => {
+                                        self.record_label(x)
+                                    }
                                 };
                                 out.push((label, host));
                             }
@@ -415,7 +417,7 @@ impl Gedcom {
         match host {
             MediaHost::Record(x) => self.attach_media(x, media),
             MediaHost::Event { owner, ix } => self.attach_media_to_event(owner, *ix, media),
-            MediaHost::Act { source, key } => {
+            MediaHost::VitalRecord { source, key } => {
                 let p = format!("@{media}@");
                 let sp = format!("@{source}@");
                 let mut found = false;
@@ -443,7 +445,7 @@ impl Gedcom {
                     }
                 }
                 if !found {
-                    return Err(t!("error.act_not_found").into());
+                    return Err(t!("error.vital_record_not_found").into());
                 }
                 // As in record entry: the source holds the image too.
                 self.attach_media(source, media)
@@ -459,7 +461,7 @@ impl Gedcom {
                 Ok(())
             }
             MediaHost::Event { owner, ix } => self.detach_media_from_event(owner, *ix, media),
-            MediaHost::Act { source, key } => {
+            MediaHost::VitalRecord { source, key } => {
                 let p = format!("@{media}@");
                 let sp = format!("@{source}@");
                 let cites = |c: &Node| c.tag == "SOUR" && c.val() == sp && key_of(c) == *key;
@@ -514,16 +516,16 @@ mod tests {
         Gedcom::parse(G).unwrap()
     }
 
-    fn key(page: &str) -> ActKey {
-        ActKey { page: page.into(), date: String::new() }
+    fn key(page: &str) -> VitalRecordKey {
+        VitalRecordKey { page: page.into(), date: String::new() }
     }
 
     #[test]
-    fn register_media_go_to_the_act_citations() {
+    fn register_media_go_to_the_vital_record_citations() {
         let mut g = ged();
         assert!(g.is_register("S1"));
         assert!(!g.is_register("S2"));
-        let host = MediaHost::Act { source: "S1".into(), key: key("Acte n° 15") };
+        let host = MediaHost::VitalRecord { source: "S1".into(), key: key("Acte n° 15") };
         g.link_media(&host, "M5").unwrap();
         let groups = g.gallery(&GalleryTarget::Record("S1".into()));
         assert_eq!(groups[0].title, "Whole Register");
@@ -556,11 +558,11 @@ mod tests {
     }
 
     #[test]
-    fn person_hosts_offer_the_cited_acts() {
+    fn person_hosts_offer_the_cited_vital_records() {
         let g = ged();
         let hosts: Vec<(String, MediaHost)> = g.media_hosts(&GalleryTarget::Record("I1".into()));
         assert_eq!(hosts[0].1, MediaHost::Record("I1".into()));
-        assert_eq!(hosts[1].1, MediaHost::Act { source: "S1".into(), key: key("Acte n° 14") });
+        assert_eq!(hosts[1].1, MediaHost::VitalRecord { source: "S1".into(), key: key("Acte n° 14") });
         assert_eq!(hosts[1].0, "Registre des naissances, 1902 · Acte n° 14");
         // Sourced event without its own media: only the record's group.
         let ev = g.gallery(&GalleryTarget::Event { owner: "I1".into(), ix: 1 });

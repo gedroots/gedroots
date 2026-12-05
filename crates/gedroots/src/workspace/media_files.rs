@@ -132,7 +132,7 @@ pub(super) fn store_new_media(g: &mut Gedcom, base: Option<&Path>, media: &[Stri
 /// Files of the media created by a record: named according to the template, copied if they come
 /// from elsewhere, moved if they are in the .ged folder and no other media uses them. Returns the
 /// complement of the status message.
-pub(super) fn store_act_media(g: &mut Gedcom, base: Option<&Path>, media: &str) -> String {
+pub(super) fn store_vital_record_media(g: &mut Gedcom, base: Option<&Path>, media: &str) -> String {
     let Some(base) = base.filter(|_| !g.media_naming().is_empty()) else {
         return store_new_media(g, base, &[media.to_string()]);
     };
@@ -258,8 +258,11 @@ impl Workspace {
 
 #[cfg(test)]
 mod tests {
-    use super::store_act_media;
-    use gedcom::{Act, ActRole, Gedcom, MediaChoice, MediaFolder, MediaNaming, Participant, PersonField, RecordKind};
+    use super::store_vital_record_media;
+    use gedcom::{
+        Gedcom, MediaChoice, MediaFolder, MediaNaming, Participant, PersonField, RecordKind, VitalRecord,
+        VitalRecordRole,
+    };
 
     /// Test .ged file (`GEDROOTS_TEST_GED` variable: a copy of a real file).
     fn sample() -> (Gedcom, String) {
@@ -276,8 +279,8 @@ mod tests {
     }
 
     #[test]
-    fn act_files_are_copied_or_moved_under_the_template_name() {
-        let root = std::env::temp_dir().join(format!("gedroots-act-media-{}", std::process::id()));
+    fn vital_record_files_are_copied_or_moved_under_the_template_name() {
+        let root = std::env::temp_dir().join(format!("gedroots-vital-record-media-{}", std::process::id()));
         let (base, elsewhere) = (root.join("arbre"), root.join("Téléchargements"));
         std::fs::create_dir_all(&base).unwrap();
         std::fs::create_dir_all(&elsewhere).unwrap();
@@ -297,18 +300,18 @@ mod tests {
         });
         // A file of the folder already used by another media must not move.
         let other = g.media_for_file("partagé.jpg");
-        let mut act = Act::new(&source, "BIRT");
-        act.date = "3 FEB 1914".into();
-        act.participants = vec![
-            Participant::new(ActRole::Principal)
+        let mut vital_record = VitalRecord::new(&source, "BIRT");
+        vital_record.date = "3 FEB 1914".into();
+        vital_record.participants = vec![
+            Participant::new(VitalRecordRole::Principal)
                 .with(PersonField::Surname, "MARCHAND")
                 .with(PersonField::Given, "Louise")
                 .with(PersonField::Sex, "F"),
         ];
-        act.media =
+        vital_record.media =
             MediaChoice::NewFiles(vec![outside.to_string_lossy().to_string(), "scan.pdf".into(), "partagé.jpg".into()]);
-        let m = act.save(&mut g).unwrap().media.unwrap();
-        let note = store_act_media(&mut g, Some(&base), &m);
+        let m = vital_record.save(&mut g).unwrap().media.unwrap();
+        let note = store_vital_record_media(&mut g, Some(&base), &m);
         assert!(note.contains("2 files named"), "{note}");
 
         let files: Vec<String> = g.get(&m).unwrap().children_with("FILE").map(|f| f.val().to_string()).collect();

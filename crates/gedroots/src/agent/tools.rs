@@ -50,7 +50,7 @@ pub struct SearchParams {
     pub query: Option<String>,
     /// Instead of `query`, the people named in a record, before proposing it: for each one without
     /// `id`, the people of the tree who could be them, with the reason.
-    pub record: Option<propose::ActMatch>,
+    pub record: Option<propose::VitalRecordMatch>,
     /// Maximum number of results (default 50).
     pub limit: Option<usize>,
 }
@@ -508,8 +508,9 @@ fn person_opt(s: &Snapshot, id: Option<&str>) -> Result<Option<String>, String> 
 
 /// The people of a waiting record, with the temporary id of those it creates.
 fn proposal_people(w: &propose::Waiting) -> Vec<ProposalPerson> {
-    let act = &w.proposal.act;
-    act.participants
+    let vital_record = &w.proposal.vital_record;
+    vital_record
+        .participants
         .iter()
         .enumerate()
         .map(|(i, x)| {
@@ -519,7 +520,7 @@ fn proposal_people(w: &propose::Waiting) -> Vec<ProposalPerson> {
                 gedcom::PersonChoice::Mention => ("mention", None),
             };
             ProposalPerson {
-                role: act.role_label(i).into_owned(),
+                role: vital_record.role_label(i).into_owned(),
                 name: x.display_name(),
                 identity: identity.into(),
                 id,
@@ -650,17 +651,17 @@ impl GedrootsMcp {
             return self.answer(&s, Found { people: Some(people), matches: None });
         };
         self.report(tree.as_deref(), super::Doing::MatchesPeople);
-        let act = propose::match_act(a)?;
-        let matches = act
+        let vital_record = propose::match_vital_record(a)?;
+        let matches = vital_record
             .participants
             .iter()
             .enumerate()
             .filter(|(_, x)| !matches!(x.choice, gedcom::PersonChoice::Link(_)))
             .map(|(i, x)| PersonMatches {
                 index: i,
-                role: act.role_label(i).into_owned(),
+                role: vital_record.role_label(i).into_owned(),
                 name: x.display_name(),
-                candidates: act
+                candidates: vital_record
                     .suggestions(&s.ged, i)
                     .into_iter()
                     .map(|c| Candidate {
@@ -747,15 +748,15 @@ impl GedrootsMcp {
             .iter()
             .filter(|pr| pr.outcome == Outcome::Waiting)
             .map(|pr| {
-                let act = s.queue.waiting.iter().find(|w| w.id == pr.id);
+                let vital_record = s.queue.waiting.iter().find(|w| w.id == pr.id);
                 WaitingProposal {
                     id: pr.id.clone(),
                     kind: pr.kind,
                     title: pr.title.clone(),
                     agent: pr.agent.clone(),
                     date: format!("{} {}", pr.date, pr.time).trim().to_string(),
-                    people: act.map(proposal_people).unwrap_or_default(),
-                    will_write: act.map(|w| propose::effects(&w.proposal, g)).unwrap_or_default(),
+                    people: vital_record.map(proposal_people).unwrap_or_default(),
+                    will_write: vital_record.map(|w| propose::effects(&w.proposal, g)).unwrap_or_default(),
                 }
             })
             .collect();
@@ -967,7 +968,7 @@ impl GedrootsMcp {
                     title: src.title(),
                     register: src.publication().unwrap_or_default(),
                     call_number: src.call_number().unwrap_or_default().to_string(),
-                    records: g.acts(src.xref()).len(),
+                    records: g.vital_records(src.xref()).len(),
                     repository,
                 })
             })
@@ -1073,7 +1074,7 @@ impl GedrootsMcp {
     )]
     async fn propose(&self, Parameters(p): Parameters<ProposeParams>) -> Res<Proposed> {
         let tree = p.tree.clone();
-        self.report(tree.as_deref(), super::Doing::ProposesAct);
+        self.report(tree.as_deref(), super::Doing::ProposesVitalRecord);
         let s = self.snapshot(tree.as_deref()).await?;
         let agent = self.agent_name();
         let (ged, queue) = (s.ged.clone(), s.queue.clone());

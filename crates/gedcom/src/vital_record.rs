@@ -6,13 +6,13 @@
 //! the family links created follow from the role. Each person is **linked** to an existing
 //! individual, **created**, or just **mentioned** (in the citation's note).
 //!
-//! [`Act::save`] writes to the tree right away, in standard GEDCOM 7: event on the principal person
+//! [`VitalRecord::save`] writes to the tree right away, in standard GEDCOM 7: event on the principal person
 //! (or on the spouses' family), citation with `PAGE`, `DATA`, `EVEN` / `ROLE` on each person,
 //! `ASSO` for witnesses. No extension is written.
 //!
-//! The list of a source's records ([`Gedcom::acts`]) is rebuilt from the citations that point to
+//! The list of a source's records ([`Gedcom::records`]) is rebuilt from the citations that point to
 //! it, grouped by reference (`PAGE`) and record date (`DATA.DATE`). Reopening a record edits it:
-//! the old version is removed ([`Gedcom::remove_act`]), then the new one is written.
+//! the old version is removed ([`Gedcom::remove_vital_record`]), then the new one is written.
 
 use crate::document::{Gedcom, RecordKind};
 use crate::model::{Individual, sort_key};
@@ -25,7 +25,8 @@ use std::collections::BTreeMap;
 // ----------------------------------------------------------------------
 
 /// Family events (held by the spouses' `FAM` record).
-pub const FAMILY_ACT_EVENTS: &[&str] = &["MARR", "MARB", "MARC", "MARL", "MARS", "ENGA", "DIV", "DIVF", "ANUL"];
+pub const FAMILY_VITAL_RECORD_EVENTS: &[&str] =
+    &["MARR", "MARB", "MARC", "MARL", "MARS", "ENGA", "DIV", "DIVF", "ANUL"];
 
 fn is_birth_like(tag: &str) -> bool {
     matches!(tag, "BIRT" | "CHR" | "BAPM")
@@ -55,22 +56,22 @@ pub enum PersonField {
 impl PersonField {
     pub fn label(self) -> Cow<'static, str> {
         match self {
-            PersonField::Surname => t!("act.field.surname"),
-            PersonField::Given => t!("act.field.given"),
-            PersonField::Sex => t!("act.field.sex"),
-            PersonField::Age => t!("act.field.age"),
-            PersonField::Occupation => t!("act.field.occupation"),
-            PersonField::Residence => t!("act.field.residence"),
-            PersonField::Birthplace => t!("act.field.birthplace"),
-            PersonField::Kinship => t!("act.field.kinship"),
-            PersonField::Note => t!("act.field.note"),
+            PersonField::Surname => t!("vital_record.field.surname"),
+            PersonField::Given => t!("vital_record.field.given"),
+            PersonField::Sex => t!("vital_record.field.sex"),
+            PersonField::Age => t!("vital_record.field.age"),
+            PersonField::Occupation => t!("vital_record.field.occupation"),
+            PersonField::Residence => t!("vital_record.field.residence"),
+            PersonField::Birthplace => t!("vital_record.field.birthplace"),
+            PersonField::Kinship => t!("vital_record.field.kinship"),
+            PersonField::Note => t!("vital_record.field.note"),
         }
     }
 }
 
 /// Role of a person in the record. Each role maps to a GEDCOM 7 role.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum ActRole {
+pub enum VitalRecordRole {
     /// Holds the event: the child, the deceased, the spouses, each person in a census…
     Principal,
     Father,
@@ -89,32 +90,35 @@ pub enum ActRole {
 
 use PersonField::*;
 
-impl ActRole {
+impl VitalRecordRole {
     /// Roles offered, in display order.
-    pub const ALL: [ActRole; 13] = [
-        ActRole::Principal,
-        ActRole::Father,
-        ActRole::Mother,
-        ActRole::Spouse,
-        ActRole::Godfather,
-        ActRole::Godmother,
-        ActRole::Witness,
-        ActRole::Declarant,
-        ActRole::Officiator,
-        ActRole::Clergy,
-        ActRole::Neighbor,
-        ActRole::Friend,
-        ActRole::Other,
+    pub const ALL: [VitalRecordRole; 13] = [
+        VitalRecordRole::Principal,
+        VitalRecordRole::Father,
+        VitalRecordRole::Mother,
+        VitalRecordRole::Spouse,
+        VitalRecordRole::Godfather,
+        VitalRecordRole::Godmother,
+        VitalRecordRole::Witness,
+        VitalRecordRole::Declarant,
+        VitalRecordRole::Officiator,
+        VitalRecordRole::Clergy,
+        VitalRecordRole::Neighbor,
+        VitalRecordRole::Friend,
+        VitalRecordRole::Other,
     ];
 
     /// Linked to a principal person (father, mother or spouse of…).
     pub fn relative(self) -> bool {
-        matches!(self, ActRole::Father | ActRole::Mother | ActRole::Spouse)
+        matches!(self, VitalRecordRole::Father | VitalRecordRole::Mother | VitalRecordRole::Spouse)
     }
 
     /// Participant associated with the event (`ASSO`) rather than linked through the family.
     pub fn associate(self) -> bool {
-        !matches!(self, ActRole::Principal | ActRole::Father | ActRole::Mother | ActRole::Spouse)
+        !matches!(
+            self,
+            VitalRecordRole::Principal | VitalRecordRole::Father | VitalRecordRole::Mother | VitalRecordRole::Spouse
+        )
     }
 
     /// Label of the role. `nth`: rank among the principal people.
@@ -125,35 +129,35 @@ impl ActRole {
     /// Label of the role in the `lang` language.
     fn label_in(self, lang: &str, event: &str, family: bool, nth: usize) -> Cow<'static, str> {
         match self {
-            ActRole::Principal if family => {
+            VitalRecordRole::Principal if family => {
                 if nth == 0 {
-                    t!("act.role.husband", locale = lang)
+                    t!("vital_record.role.husband", locale = lang)
                 } else {
-                    t!("act.role.wife", locale = lang)
+                    t!("vital_record.role.wife", locale = lang)
                 }
             }
-            ActRole::Principal if is_birth_like(event) => t!("act.role.child", locale = lang),
-            ActRole::Principal if is_death_like(event) => t!("act.role.deceased", locale = lang),
-            ActRole::Principal if event == "CENS" => {
+            VitalRecordRole::Principal if is_birth_like(event) => t!("vital_record.role.child", locale = lang),
+            VitalRecordRole::Principal if is_death_like(event) => t!("vital_record.role.deceased", locale = lang),
+            VitalRecordRole::Principal if event == "CENS" => {
                 if nth == 0 {
-                    t!("act.role.head", locale = lang)
+                    t!("vital_record.role.head", locale = lang)
                 } else {
-                    t!("act.role.household", locale = lang)
+                    t!("vital_record.role.household", locale = lang)
                 }
             }
-            ActRole::Principal => t!("act.role.person", locale = lang),
-            ActRole::Father => t!("act.role.father", locale = lang),
-            ActRole::Mother => t!("act.role.mother", locale = lang),
-            ActRole::Spouse => t!("act.role.spouse", locale = lang),
-            ActRole::Witness => t!("act.role.witness", locale = lang),
-            ActRole::Godfather => t!("act.role.godfather", locale = lang),
-            ActRole::Godmother => t!("act.role.godmother", locale = lang),
-            ActRole::Declarant => t!("act.role.declarant", locale = lang),
-            ActRole::Officiator => t!("act.role.officiator", locale = lang),
-            ActRole::Clergy => t!("act.role.clergy", locale = lang),
-            ActRole::Neighbor => t!("act.role.neighbor", locale = lang),
-            ActRole::Friend => t!("act.role.friend", locale = lang),
-            ActRole::Other => t!("act.role.other", locale = lang),
+            VitalRecordRole::Principal => t!("vital_record.role.person", locale = lang),
+            VitalRecordRole::Father => t!("vital_record.role.father", locale = lang),
+            VitalRecordRole::Mother => t!("vital_record.role.mother", locale = lang),
+            VitalRecordRole::Spouse => t!("vital_record.role.spouse", locale = lang),
+            VitalRecordRole::Witness => t!("vital_record.role.witness", locale = lang),
+            VitalRecordRole::Godfather => t!("vital_record.role.godfather", locale = lang),
+            VitalRecordRole::Godmother => t!("vital_record.role.godmother", locale = lang),
+            VitalRecordRole::Declarant => t!("vital_record.role.declarant", locale = lang),
+            VitalRecordRole::Officiator => t!("vital_record.role.officiator", locale = lang),
+            VitalRecordRole::Clergy => t!("vital_record.role.clergy", locale = lang),
+            VitalRecordRole::Neighbor => t!("vital_record.role.neighbor", locale = lang),
+            VitalRecordRole::Friend => t!("vital_record.role.friend", locale = lang),
+            VitalRecordRole::Other => t!("vital_record.role.other", locale = lang),
         }
     }
 
@@ -165,32 +169,34 @@ impl ActRole {
     /// GEDCOM 7 role written in citations (`EVEN` / `ROLE`).
     fn gedcom(self, event: &str, family: bool, nth: usize) -> Option<&'static str> {
         Some(match self {
-            ActRole::Principal if family => {
+            VitalRecordRole::Principal if family => {
                 if nth == 0 {
                     "HUSB"
                 } else {
                     "WIFE"
                 }
             }
-            ActRole::Principal if is_birth_like(event) => "CHIL",
-            ActRole::Principal => return None,
-            ActRole::Father => "FATH",
-            ActRole::Mother => "MOTH",
-            ActRole::Spouse => "SPOU",
-            ActRole::Witness => "WITN",
-            ActRole::Godfather | ActRole::Godmother => "GODP",
-            ActRole::Declarant | ActRole::Other => "OTHER",
-            ActRole::Officiator => "OFFICIATOR",
-            ActRole::Clergy => "CLERGY",
-            ActRole::Neighbor => "NGHBR",
-            ActRole::Friend => "FRIEND",
+            VitalRecordRole::Principal if is_birth_like(event) => "CHIL",
+            VitalRecordRole::Principal => return None,
+            VitalRecordRole::Father => "FATH",
+            VitalRecordRole::Mother => "MOTH",
+            VitalRecordRole::Spouse => "SPOU",
+            VitalRecordRole::Witness => "WITN",
+            VitalRecordRole::Godfather | VitalRecordRole::Godmother => "GODP",
+            VitalRecordRole::Declarant | VitalRecordRole::Other => "OTHER",
+            VitalRecordRole::Officiator => "OFFICIATOR",
+            VitalRecordRole::Clergy => "CLERGY",
+            VitalRecordRole::Neighbor => "NGHBR",
+            VitalRecordRole::Friend => "FRIEND",
         })
     }
 
     /// Fixed detail of the role (`ROLE` / `PHRASE`), in the `lang` language.
     fn base_phrase(self, lang: &str) -> Option<Cow<'static, str>> {
         match self {
-            ActRole::Godfather | ActRole::Godmother | ActRole::Declarant => Some(self.label_in(lang, "", false, 0)),
+            VitalRecordRole::Godfather | VitalRecordRole::Godmother | VitalRecordRole::Declarant => {
+                Some(self.label_in(lang, "", false, 0))
+            }
             _ => None,
         }
     }
@@ -198,9 +204,9 @@ impl ActRole {
     /// Sex required by the role.
     pub fn sex(self, family: bool, nth: usize) -> Option<&'static str> {
         match self {
-            ActRole::Father | ActRole::Godfather => Some("M"),
-            ActRole::Mother | ActRole::Godmother => Some("F"),
-            ActRole::Principal if family => Some(if nth == 0 { "M" } else { "F" }),
+            VitalRecordRole::Father | VitalRecordRole::Godfather => Some("M"),
+            VitalRecordRole::Mother | VitalRecordRole::Godmother => Some("F"),
+            VitalRecordRole::Principal if family => Some(if nth == 0 { "M" } else { "F" }),
             _ => None,
         }
     }
@@ -208,45 +214,49 @@ impl ActRole {
     /// Fields entered for this role.
     pub fn fields(self, event: &str, family: bool, nth: usize) -> &'static [PersonField] {
         match self {
-            ActRole::Principal if family => &[Surname, Given, Age, Occupation, Residence, Birthplace],
-            ActRole::Principal if is_birth_like(event) => &[Surname, Given, Sex],
-            ActRole::Principal if nth == 0 => &[Surname, Given, Sex, Age, Occupation, Residence, Birthplace],
-            ActRole::Principal => &[Surname, Given, Sex, Age, Kinship, Occupation, Birthplace],
-            ActRole::Father | ActRole::Mother | ActRole::Spouse => &[Surname, Given, Age, Occupation, Residence],
-            ActRole::Officiator | ActRole::Clergy => &[Surname, Given, Occupation],
-            ActRole::Godfather | ActRole::Godmother => &[Surname, Given, Age, Occupation, Residence, Kinship],
+            VitalRecordRole::Principal if family => &[Surname, Given, Age, Occupation, Residence, Birthplace],
+            VitalRecordRole::Principal if is_birth_like(event) => &[Surname, Given, Sex],
+            VitalRecordRole::Principal if nth == 0 => &[Surname, Given, Sex, Age, Occupation, Residence, Birthplace],
+            VitalRecordRole::Principal => &[Surname, Given, Sex, Age, Kinship, Occupation, Birthplace],
+            VitalRecordRole::Father | VitalRecordRole::Mother | VitalRecordRole::Spouse => {
+                &[Surname, Given, Age, Occupation, Residence]
+            }
+            VitalRecordRole::Officiator | VitalRecordRole::Clergy => &[Surname, Given, Occupation],
+            VitalRecordRole::Godfather | VitalRecordRole::Godmother => {
+                &[Surname, Given, Age, Occupation, Residence, Kinship]
+            }
             _ => &[Surname, Given, Sex, Age, Occupation, Residence, Kinship],
         }
     }
 
     /// Role from the citation (`ROLE`, its `PHRASE`) and the person's sex.
-    fn from_gedcom(role: &str, phrase: &str, sex: &str) -> ActRole {
+    fn from_gedcom(role: &str, phrase: &str, sex: &str) -> VitalRecordRole {
         let p = sort_key(phrase);
         match role {
-            "FATH" => ActRole::Father,
-            "MOTH" => ActRole::Mother,
-            "SPOU" => ActRole::Spouse,
-            "WITN" => ActRole::Witness,
+            "FATH" => VitalRecordRole::Father,
+            "MOTH" => VitalRecordRole::Mother,
+            "SPOU" => VitalRecordRole::Spouse,
+            "WITN" => VitalRecordRole::Witness,
             "GODP"
-                if starts_with_label(&p, ActRole::Godmother)
-                    || (!starts_with_label(&p, ActRole::Godfather) && sex == "F") =>
+                if starts_with_label(&p, VitalRecordRole::Godmother)
+                    || (!starts_with_label(&p, VitalRecordRole::Godfather) && sex == "F") =>
             {
-                ActRole::Godmother
+                VitalRecordRole::Godmother
             }
-            "GODP" => ActRole::Godfather,
-            "OFFICIATOR" => ActRole::Officiator,
-            "CLERGY" => ActRole::Clergy,
-            "NGHBR" => ActRole::Neighbor,
-            "FRIEND" => ActRole::Friend,
-            "OTHER" if starts_with_label(&p, ActRole::Declarant) => ActRole::Declarant,
-            _ => ActRole::Other,
+            "GODP" => VitalRecordRole::Godfather,
+            "OFFICIATOR" => VitalRecordRole::Officiator,
+            "CLERGY" => VitalRecordRole::Clergy,
+            "NGHBR" => VitalRecordRole::Neighbor,
+            "FRIEND" => VitalRecordRole::Friend,
+            "OTHER" if starts_with_label(&p, VitalRecordRole::Declarant) => VitalRecordRole::Declarant,
+            _ => VitalRecordRole::Other,
         }
     }
 }
 
 /// Does the normalized detail `p` start with the role's fixed detail, in one of the app's languages
 /// (“marraine”, “godmother”)?
-fn starts_with_label(p: &str, role: ActRole) -> bool {
+fn starts_with_label(p: &str, role: VitalRecordRole) -> bool {
     crate::i18n::LANGUAGES.iter().filter_map(|l| role.base_phrase(l)).any(|b| p.starts_with(&sort_key(&b)))
 }
 
@@ -254,13 +264,13 @@ fn starts_with_label(p: &str, role: ActRole) -> bool {
 /// (“Witness”, “Godmother”, or the phrase itself for `OTHER`: “neighbour”) and the rest of the
 /// phrase (“aunt”). The parts of the phrase that only repeat the role are dropped.
 pub fn association_role(role: &str, phrase: &str, sex: &str) -> (String, Option<String>) {
-    let r = ActRole::from_gedcom(role, phrase, sex);
+    let r = VitalRecordRole::from_gedcom(role, phrase, sex);
     let same = |part: &str| {
         let k = sort_key(part);
         crate::i18n::LANGUAGES.iter().any(|l| sort_key(&r.label_in(l, "", false, 0)) == k)
     };
     let mut extra: Vec<&str> = phrase.split(',').map(str::trim).filter(|p| !p.is_empty() && !same(p)).collect();
-    let label = if r == ActRole::Other && !extra.is_empty() {
+    let label = if r == VitalRecordRole::Other && !extra.is_empty() {
         // `OTHER` with a phrase: the phrase says it better than “Other”.
         extra.remove(0).to_string()
     } else {
@@ -367,7 +377,7 @@ impl Fact {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Participant {
-    pub role: ActRole,
+    pub role: VitalRecordRole,
     /// For a father, mother or spouse: rank of the principal person they relate to.
     pub of: usize,
     pub values: Vec<(PersonField, String)>,
@@ -377,7 +387,7 @@ pub struct Participant {
 }
 
 impl Participant {
-    pub fn new(role: ActRole) -> Self {
+    pub fn new(role: VitalRecordRole) -> Self {
         Self { role, of: 0, values: Vec::new(), choice: PersonChoice::Create, facts: Vec::new() }
     }
 
@@ -422,7 +432,7 @@ pub(crate) fn is_unique_event(tag: &str) -> bool {
 /// Identifies a record among a source's citations: reference (`PAGE`) and record date
 /// (`DATA.DATE`).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
-pub struct ActKey {
+pub struct VitalRecordKey {
     pub page: String,
     pub date: String,
 }
@@ -455,7 +465,7 @@ impl Conflicts {
 
 /// A record of a source.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Act {
+pub struct VitalRecord {
     pub source: String,
     /// Event tag (`BIRT`, `MARR`, `CENS`, `EVEN`…).
     pub event: String,
@@ -485,12 +495,12 @@ pub struct Act {
     /// Citation note, without the mentioned people (kept as is).
     pub note: String,
     /// Record read from the file: it is replaced on save.
-    pub original: Option<ActKey>,
+    pub original: Option<VitalRecordKey>,
 }
 
 /// What saving a record produced.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct ActResult {
+pub struct VitalRecordResult {
     pub source: String,
     pub media: Option<String>,
     /// Identifier of each participant (`None` for a mere mention), in entry order.
@@ -501,17 +511,17 @@ pub struct ActResult {
     pub touched: Vec<String>,
 }
 
-impl ActResult {
+impl VitalRecordResult {
     pub fn summary(&self) -> String {
         let linked = self.persons.iter().flatten().count();
-        let mut s = tn!("act.summary.linked", linked).into_owned();
+        let mut s = tn!("vital_record.summary.linked", linked).into_owned();
         let new = self.persons.iter().flatten().filter(|x| self.created.contains(x)).count();
         if new > 0 {
-            s += &tn!("act.summary.created", new);
+            s += &tn!("vital_record.summary.created", new);
         }
         let fams = self.families_created.len();
         if fams > 0 {
-            s += &tn!("act.summary.families", fams);
+            s += &tn!("vital_record.summary.families", fams);
         }
         s
     }
@@ -539,7 +549,7 @@ fn is_new_source_title(title: &str) -> bool {
     crate::i18n::LANGUAGES.iter().any(|l| t!("record.new_source", locale = l) == title)
 }
 
-impl Act {
+impl VitalRecord {
     /// New empty record, with the people expected for this event.
     pub fn new(source: &str, event: &str) -> Self {
         let mut a = Self {
@@ -568,7 +578,7 @@ impl Act {
 
     /// People offered in an empty record for this event.
     pub fn default_participants(&self) -> Vec<Participant> {
-        use ActRole::*;
+        use VitalRecordRole::*;
         let p = Participant::new;
         if self.is_family() {
             vec![p(Principal), p(Principal), p(Father), p(Mother), p(Father).of(1), p(Mother).of(1)]
@@ -585,7 +595,7 @@ impl Act {
 
     /// Is the event a family event (held by the spouses' `FAM` record)?
     pub fn is_family(&self) -> bool {
-        FAMILY_ACT_EVENTS.contains(&self.event.as_str()) || (self.event == "EVEN" && self.family_even)
+        FAMILY_VITAL_RECORD_EVENTS.contains(&self.event.as_str()) || (self.event == "EVEN" && self.family_even)
     }
 
     /// Label of the event.
@@ -598,12 +608,15 @@ impl Act {
 
     /// Rank of person `idx` among the principal people.
     pub fn nth_principal(&self, idx: usize) -> usize {
-        self.participants[..idx.min(self.participants.len())].iter().filter(|p| p.role == ActRole::Principal).count()
+        self.participants[..idx.min(self.participants.len())]
+            .iter()
+            .filter(|p| p.role == VitalRecordRole::Principal)
+            .count()
     }
 
     /// Nombre de personnes principales.
     pub fn principal_count(&self) -> usize {
-        self.participants.iter().filter(|p| p.role == ActRole::Principal).count()
+        self.participants.iter().filter(|p| p.role == VitalRecordRole::Principal).count()
     }
 
     /// Label of the role of person `idx`.
@@ -630,15 +643,15 @@ impl Act {
     /// Short label of a principal person (“the groom”, “Paul MARCHAND”).
     pub fn principal_name(&self, nth: usize) -> String {
         if self.is_family() {
-            return if nth == 0 { t!("act.the_husband").into() } else { t!("act.the_wife").into() };
+            return if nth == 0 { t!("vital_record.the_husband").into() } else { t!("vital_record.the_wife").into() };
         }
         self.participants
             .iter()
-            .filter(|p| p.role == ActRole::Principal)
+            .filter(|p| p.role == VitalRecordRole::Principal)
             .nth(nth)
             .map(|p| p.display_name())
             .filter(|n| !n.is_empty())
-            .unwrap_or_else(|| t!("act.person_n", n = nth + 1).into_owned())
+            .unwrap_or_else(|| t!("vital_record.person_n", n = nth + 1).into_owned())
     }
 
     /// Year of the event, if the date has one.
@@ -649,7 +662,7 @@ impl Act {
     /// Prepares the next record of the same register: same event, place and image; the first number
     /// of the reference is incremented (“Record no. 27” → “Record no. 28”).
     pub fn next(&self) -> Self {
-        let mut e = Act::new(&self.source, &self.event);
+        let mut e = VitalRecord::new(&self.source, &self.event);
         e.event_type = self.event_type.clone();
         e.family_even = self.family_even;
         e.participants = e.default_participants();
@@ -666,17 +679,17 @@ impl Act {
         let names: Vec<String> = self
             .participants
             .iter()
-            .filter(|p| p.role == ActRole::Principal && !p.is_blank())
+            .filter(|p| p.role == VitalRecordRole::Principal && !p.is_blank())
             .map(|p| p.display_name())
             .collect();
         let what = self.event_label().to_lowercase();
         // “Burial record”, “Birth record”.
         let elided = what.starts_with(|c: char| "aeéèêiouyh".contains(c));
         let title = match (names.is_empty(), elided) {
-            (true, true) => t!("act.auto_title.elided", what = what),
-            (true, false) => t!("act.auto_title.plain", what = what),
-            (false, true) => t!("act.auto_title.elided_of", what = what, names = join_and(&names)),
-            (false, false) => t!("act.auto_title.plain_of", what = what, names = join_and(&names)),
+            (true, true) => t!("vital_record.auto_title.elided", what = what),
+            (true, false) => t!("vital_record.auto_title.plain", what = what),
+            (false, true) => t!("vital_record.auto_title.elided_of", what = what, names = join_and(&names)),
+            (false, false) => t!("vital_record.auto_title.plain_of", what = what, names = join_and(&names)),
         };
         capitalize(&title)
     }
@@ -686,10 +699,10 @@ impl Act {
         let names: Vec<String> = self
             .participants
             .iter()
-            .filter(|p| p.role == ActRole::Principal && !p.is_blank())
+            .filter(|p| p.role == VitalRecordRole::Principal && !p.is_blank())
             .map(|p| p.display_name())
             .collect();
-        let what = if self.event.is_empty() { t!("act.record").into_owned() } else { self.event_label() };
+        let what = if self.event.is_empty() { t!("vital_record.record").into_owned() } else { self.event_label() };
         if names.is_empty() { what } else { format!("{what} · {}", join_and(&names)) }
     }
 
@@ -708,12 +721,12 @@ impl Act {
             if self.date.is_empty() {
                 String::new()
             } else {
-                t!("act.text.on_date", date = crate::Date::parse(&self.date).display()).into_owned()
+                t!("vital_record.text.on_date", date = crate::Date::parse(&self.date).display()).into_owned()
             },
             if self.place.is_empty() {
                 String::new()
             } else {
-                t!("act.text.in_place", place = crate::short_place(&self.place)).into_owned()
+                t!("vital_record.text.in_place", place = crate::short_place(&self.place)).into_owned()
             }
         )];
         for (i, p) in self.participants.iter().enumerate() {
@@ -726,8 +739,8 @@ impl Act {
                 if !v.is_empty() {
                     s += &match f {
                         Age => format!(", {}", age_text(v)),
-                        Residence => t!("act.text.residing", place = crate::short_place(v)).into_owned(),
-                        Birthplace => t!("act.text.born_in", place = crate::short_place(v)).into_owned(),
+                        Residence => t!("vital_record.text.residing", place = crate::short_place(v)).into_owned(),
+                        Birthplace => t!("vital_record.text.born_in", place = crate::short_place(v)).into_owned(),
                         _ => format!(", {v}"),
                     };
                 }
@@ -762,7 +775,7 @@ impl Act {
             }
             let has_birth = p.facts.iter().any(|f| is_birth_like(&f.tag))
                 || matches!(&p.choice, PersonChoice::Link(x) if ged.get(x).is_some_and(|n| n.children.iter().any(|c| is_birth_like(&c.tag))));
-            if !(is_birth_like(&event) && p.role == ActRole::Principal) && !has_birth {
+            if !(is_birth_like(&event) && p.role == VitalRecordRole::Principal) && !has_birth {
                 let est = match (estimate, year, parse_age_years(p.get(Age))) {
                     (true, Some(y), Some(a)) => format!("EST {}", y - a),
                     _ => String::new(),
@@ -778,7 +791,7 @@ impl Act {
         self.estimate_births = false;
     }
 
-    /// The reverse of [`Act::make_facts_explicit`], for record entry: the occupation and residence
+    /// The reverse of [`VitalRecord::make_facts_explicit`], for record entry: the occupation and residence
     /// at the record's date go back to their fields, the birth estimated from the age goes back to
     /// the “estimate” option.
     pub fn fold_deduced_facts(&mut self) {
@@ -788,7 +801,7 @@ impl Act {
         let mut estimated = false;
         for p in &mut self.participants {
             // The principal person of a baptism has no birthplace field: their birth stays a fact.
-            let deduced_birth = !(birth_record && p.role == ActRole::Principal);
+            let deduced_birth = !(birth_record && p.role == VitalRecordRole::Principal);
             let mut kept = Vec::new();
             for f in std::mem::take(&mut p.facts) {
                 let at_date = f.date.trim() == date && f.event_type.is_empty();
@@ -831,36 +844,36 @@ impl Act {
     /// Checks the record before writing it.
     pub fn validate(&self, ged: &Gedcom) -> Result<(), String> {
         if ged.get(&self.source).is_none_or(|n| n.tag != "SOUR") {
-            return Err(t!("act.error.no_source").into());
+            return Err(t!("vital_record.error.no_source").into());
         }
         if self.event.trim().is_empty() {
-            return Err(t!("act.error.no_event").into());
+            return Err(t!("vital_record.error.no_event").into());
         }
         if self.event == "EVEN" && self.event_type.trim().is_empty() {
-            return Err(t!("act.error.no_event_type").into());
+            return Err(t!("vital_record.error.no_event_type").into());
         }
-        // A web page (`FILE https://…`) is a link of the source, not the act's image.
+        // A web page (`FILE https://…`) is a link of the source, not the record's image.
         if let MediaChoice::Existing(x) = &self.media
             && ged.get(x).is_none_or(|n| n.tag != "OBJE" || crate::model::Media::new(n).is_web())
         {
-            return Err(t!("act.error.no_media").into());
+            return Err(t!("vital_record.error.no_media").into());
         }
         for (record, d) in [(false, &self.date), (true, &self.record_date)] {
             if !d.trim().is_empty() {
                 let parsed = crate::Date::parse(d);
                 if parsed.year().is_none() {
                     return Err(if record {
-                        t!("act.error.record_date_unknown", text = d.trim())
+                        t!("vital_record.error.record_date_unknown", text = d.trim())
                     } else {
-                        t!("act.error.date_unknown", text = d.trim())
+                        t!("vital_record.error.date_unknown", text = d.trim())
                     }
                     .into());
                 }
                 parsed.validate().map_err(|e| {
                     if record {
-                        t!("act.error.record_date_impossible", error = e)
+                        t!("vital_record.error.record_date_impossible", error = e)
                     } else {
-                        t!("act.error.date_impossible", error = e)
+                        t!("vital_record.error.date_impossible", error = e)
                     }
                     .into_owned()
                 })?;
@@ -870,16 +883,20 @@ impl Act {
             for f in p.facts.iter().filter(|f| !f.is_blank()) {
                 let label = self.role_label(i);
                 if f.tag.trim().is_empty() || (f.tag == "EVEN" && f.event_type.trim().is_empty()) {
-                    return Err(t!("act.error.fact_type", role = label).into());
+                    return Err(t!("vital_record.error.fact_type", role = label).into());
                 }
                 if !f.date.trim().is_empty() {
                     let parsed = crate::Date::parse(&f.date);
                     if parsed.year().is_none() {
-                        return Err(
-                            t!("act.error.fact_date", role = label, fact = f.label(), text = f.date.trim()).into()
-                        );
+                        return Err(t!(
+                            "vital_record.error.fact_date",
+                            role = label,
+                            fact = f.label(),
+                            text = f.date.trim()
+                        )
+                        .into());
                     }
-                    parsed.validate().map_err(|e| t!("act.error.date_impossible", error = e).into_owned())?;
+                    parsed.validate().map_err(|e| t!("vital_record.error.date_impossible", error = e).into_owned())?;
                 }
             }
         }
@@ -888,12 +905,12 @@ impl Act {
         for (i, p) in self.participants.iter().enumerate() {
             let label = self.role_label(i);
             if p.role.relative() && p.of >= principals.max(1) {
-                return Err(t!("act.error.principal_missing", role = label).into());
+                return Err(t!("vital_record.error.principal_missing", role = label).into());
             }
             let counts = match &p.choice {
                 PersonChoice::Link(x) => {
                     if ged.individual(x).is_none() {
-                        return Err(t!("act.error.person_missing", role = label).into());
+                        return Err(t!("vital_record.error.person_missing", role = label).into());
                     }
                     true
                 }
@@ -901,24 +918,24 @@ impl Act {
                 PersonChoice::Create if p.is_blank() => false,
                 PersonChoice::Create => {
                     if p.get(Surname).is_empty() && p.get(Given).is_empty() {
-                        return Err(t!("act.error.no_name", role = label).into());
+                        return Err(t!("vital_record.error.no_name", role = label).into());
                     }
                     true
                 }
-                PersonChoice::Mention if p.role == ActRole::Principal => {
-                    return Err(t!("act.error.principal_mention", role = label).into());
+                PersonChoice::Mention if p.role == VitalRecordRole::Principal => {
+                    return Err(t!("vital_record.error.principal_mention", role = label).into());
                 }
                 PersonChoice::Mention => false,
             };
-            if counts && p.role == ActRole::Principal {
+            if counts && p.role == VitalRecordRole::Principal {
                 kept += 1;
             }
         }
         if kept == 0 {
-            return Err(t!("act.error.no_principal").into());
+            return Err(t!("vital_record.error.no_principal").into());
         }
         if self.is_family() && kept < 2 {
-            return Err(t!("act.error.both_spouses").into());
+            return Err(t!("vital_record.error.both_spouses").into());
         }
         Ok(())
     }
@@ -940,13 +957,13 @@ impl Act {
                 continue;
             }
             let inherited = match ps[i].role {
-                ActRole::Father => {
+                VitalRecordRole::Father => {
                     let of = ps[i].of;
-                    surname_of(&ps, &|j, p| p.role == ActRole::Principal && nth[j] == of)
+                    surname_of(&ps, &|j, p| p.role == VitalRecordRole::Principal && nth[j] == of)
                 }
-                ActRole::Principal if !self.is_family() => {
+                VitalRecordRole::Principal if !self.is_family() => {
                     let me = nth[i];
-                    surname_of(&ps, &|_, p| p.role == ActRole::Father && p.of == me)
+                    surname_of(&ps, &|_, p| p.role == VitalRecordRole::Father && p.of == me)
                 }
                 _ => String::new(),
             };
@@ -976,17 +993,17 @@ impl Act {
 
     /// Writes the record into the document. A reopened record replaces its old version. Nothing is
     /// changed on error.
-    pub fn save(&self, ged: &mut Gedcom) -> Result<ActResult, String> {
+    pub fn save(&self, ged: &mut Gedcom) -> Result<VitalRecordResult, String> {
         self.save_with(ged, &Conflicts::default())
     }
 
-    /// Like [`Act::save`], with a choice for each value that contradicts the tree.
-    pub fn save_with(&self, ged: &mut Gedcom, conflicts: &Conflicts) -> Result<ActResult, String> {
+    /// Like [`VitalRecord::save`], with a choice for each value that contradicts the tree.
+    pub fn save_with(&self, ged: &mut Gedcom, conflicts: &Conflicts) -> Result<VitalRecordResult, String> {
         self.validate(ged)?;
         let mut copy = ged.clone();
         let mut removed = Vec::new();
         if let Some(k) = &self.original {
-            removed = copy.unlink_act(&self.source, k, true);
+            removed = copy.unlink_vital_record(&self.source, k, true);
         }
         let mut res = self.apply(&mut copy, conflicts)?;
         copy.drop_empty_events(&removed);
@@ -999,9 +1016,9 @@ impl Act {
         Ok(res)
     }
 
-    fn apply(&self, ged: &mut Gedcom, conflicts: &Conflicts) -> Result<ActResult, String> {
+    fn apply(&self, ged: &mut Gedcom, conflicts: &Conflicts) -> Result<VitalRecordResult, String> {
         self.validate(ged)?;
-        let mut w = Writer { ged, res: ActResult::default() };
+        let mut w = Writer { ged, res: VitalRecordResult::default() };
         let source = self.source.clone();
         let family = self.is_family();
         w.res.source = source.clone();
@@ -1018,7 +1035,7 @@ impl Act {
             w.touch(&source);
         }
 
-        // 2. The act's image.
+        // 2. The record's image.
         let media = match &self.media {
             MediaChoice::None => None,
             MediaChoice::Existing(x) => Some(x.clone()),
@@ -1100,7 +1117,7 @@ impl Act {
                 .iter()
                 .zip(&ids)
                 .enumerate()
-                .find(|(i, (p, id))| p.role == ActRole::Principal && nth[*i] == k && id.is_some())
+                .find(|(i, (p, id))| p.role == VitalRecordRole::Principal && nth[*i] == k && id.is_some())
                 .and_then(|(_, (_, id))| id.clone())
         };
 
@@ -1109,7 +1126,7 @@ impl Act {
         for (p, id) in people.iter().zip(&ids) {
             let Some(id) = id else { continue };
             match p.role {
-                ActRole::Father | ActRole::Mother => {
+                VitalRecordRole::Father | VitalRecordRole::Mother => {
                     let Some(child) = principal_id(p.of) else { continue };
                     let slot = match parents.iter_mut().position(|(c, _, _)| *c == child) {
                         Some(i) => &mut parents[i],
@@ -1118,13 +1135,13 @@ impl Act {
                             parents.last_mut().unwrap()
                         }
                     };
-                    if p.role == ActRole::Father {
+                    if p.role == VitalRecordRole::Father {
                         slot.1 = Some(id.clone());
                     } else {
                         slot.2 = Some(id.clone());
                     }
                 }
-                ActRole::Spouse => {
+                VitalRecordRole::Spouse => {
                     if let Some(other) = principal_id(p.of) {
                         w.ensure_couple(&other, id);
                     }
@@ -1145,7 +1162,7 @@ impl Act {
             let spouses: Vec<String> = people
                 .iter()
                 .zip(&ids)
-                .filter(|(p, id)| p.role == ActRole::Principal && id.is_some())
+                .filter(|(p, id)| p.role == VitalRecordRole::Principal && id.is_some())
                 .filter_map(|(_, id)| id.clone())
                 .collect();
             Some(w.ensure_couple(&spouses[0], &spouses[1]))
@@ -1165,7 +1182,7 @@ impl Act {
             }
             ev.children.push(cite);
             for (i, (p, id)) in people.iter().zip(&ids).enumerate() {
-                if id.is_none() || p.role != ActRole::Principal {
+                if id.is_none() || p.role != VitalRecordRole::Principal {
                     continue;
                 }
                 if let Some(age) = gedcom_age(p.get(Age)) {
@@ -1183,7 +1200,7 @@ impl Act {
             let Some(x) = id else { continue };
             let age = p.get(Age);
             let role = self.citation_role(p, nth[i], &people, &nth);
-            if p.role == ActRole::Principal && fam.is_none() {
+            if p.role == VitalRecordRole::Principal && fam.is_none() {
                 let mut ev = self.event_node(gedcom_age(age));
                 let mut cite = self.citation(media.as_deref(), role.clone(), first_principal);
                 if first_principal && !note.is_empty() {
@@ -1231,7 +1248,7 @@ impl Act {
                 n.children.push(self.citation(media.as_deref(), role.clone(), false));
                 w.add_fact(x, n);
             }
-            let is_birth_event = is_birth_like(&self.event) && p.role == ActRole::Principal;
+            let is_birth_event = is_birth_like(&self.event) && p.role == VitalRecordRole::Principal;
             if !is_birth_event {
                 let birthplace = p.get(Birthplace);
                 let est = match (self.estimate_births, year, parse_age_years(age)) {
@@ -1309,10 +1326,16 @@ impl Act {
         if let Some(b) = p.role.base_phrase(&crate::i18n::language()) {
             phrase.push(b.into_owned());
         }
-        if p.role.relative() && people.iter().zip(nths).filter(|(q, _)| q.role == ActRole::Principal).count() > 1 {
+        if p.role.relative()
+            && people.iter().zip(nths).filter(|(q, _)| q.role == VitalRecordRole::Principal).count() > 1
+        {
             phrase.push(
-                t!("act.role_of", role = p.role.label(&self.event, family, 0), name = self.principal_name(p.of))
-                    .into_owned(),
+                t!(
+                    "vital_record.role_of",
+                    role = p.role.label(&self.event, family, 0),
+                    name = self.principal_name(p.of)
+                )
+                .into_owned(),
             );
         }
         let kin = p.get(Kinship);
@@ -1429,7 +1452,7 @@ impl Act {
             .iter()
             .zip(ids)
             .enumerate()
-            .filter(|(_, (p, id))| p.role == ActRole::Principal && id.is_some())
+            .filter(|(_, (p, id))| p.role == VitalRecordRole::Principal && id.is_some())
             .map(|(i, (p, id))| (p, id.clone().unwrap(), nth[i]))
             .collect();
         let Some((_, head, 0)) = principals.first().cloned() else { return };
@@ -1524,10 +1547,10 @@ fn age_from_gedcom(s: &str) -> String {
         }
         let n: usize = digits.parse().unwrap_or(0);
         out.push(match unit {
-            "y" => tn!("act.age.years", n).into_owned(),
-            "m" => tn!("act.age.months", n).into_owned(),
-            "w" => tn!("act.age.weeks", n).into_owned(),
-            "d" => tn!("act.age.days", n).into_owned(),
+            "y" => tn!("vital_record.age.years", n).into_owned(),
+            "m" => tn!("vital_record.age.months", n).into_owned(),
+            "w" => tn!("vital_record.age.weeks", n).into_owned(),
+            "d" => tn!("vital_record.age.days", n).into_owned(),
             _ => part.to_string(),
         });
     }
@@ -1537,14 +1560,14 @@ fn age_from_gedcom(s: &str) -> String {
 fn age_text(s: &str) -> String {
     let s = s.trim();
     match s.parse::<usize>() {
-        Ok(n) if s.chars().all(|c| c.is_ascii_digit()) => tn!("act.age.years", n).into_owned(),
+        Ok(n) if s.chars().all(|c| c.is_ascii_digit()) => tn!("vital_record.age.years", n).into_owned(),
         _ => s.to_string(),
     }
 }
 
 /// “Témoin : Paul MARCHAND” (“Witness: Paul MARCHAND”).
 pub(crate) fn labelled(label: &str, value: &str) -> String {
-    t!("act.labelled", label = label, value = value).into_owned()
+    t!("vital_record.labelled", label = label, value = value).into_owned()
 }
 
 /// Splits “Témoin : Paul MARCHAND” or “Witness: Paul MARCHAND”.
@@ -1554,7 +1577,7 @@ fn split_labelled(s: &str) -> Option<(&str, &str)> {
 
 /// “Paul et Marie” (“Paul and Marie”).
 fn join_and(names: &[String]) -> String {
-    names.join(&t!("act.and"))
+    names.join(&t!("vital_record.and"))
 }
 
 fn capitalize(s: &str) -> String {
@@ -1568,7 +1591,7 @@ fn capitalize(s: &str) -> String {
 
 struct Writer<'a> {
     ged: &'a mut Gedcom,
-    res: ActResult,
+    res: VitalRecordResult,
 }
 
 impl Writer<'_> {
@@ -1877,17 +1900,17 @@ impl Writer<'_> {
 /// Name of a `QUAY` level (0 to 3), empty for none.
 pub fn quality_name(q: u8) -> String {
     match q {
-        0 => t!("act.quality_0"),
-        1 => t!("act.quality_1"),
-        2 => t!("act.quality_2"),
-        _ => t!("act.quality_3"),
+        0 => t!("vital_record.quality_0"),
+        1 => t!("vital_record.quality_1"),
+        2 => t!("vital_record.quality_2"),
+        _ => t!("vital_record.quality_3"),
     }
     .into_owned()
 }
 
 /// “Quality: Secondary”, empty for none.
 pub fn quality_label(q: Option<u8>) -> String {
-    q.map(|q| t!("act.quality_of", level = quality_name(q)).into_owned()).unwrap_or_default()
+    q.map(|q| t!("vital_record.quality_of", level = quality_name(q)).into_owned()).unwrap_or_default()
 }
 
 /// Sets (or removes) the `QUAY` of a citation.
@@ -1955,8 +1978,8 @@ fn cites(n: &Node, ptr: &str) -> bool {
 }
 
 /// Key of the record a citation belongs to.
-pub(crate) fn key_of(cite: &Node) -> ActKey {
-    ActKey {
+pub(crate) fn key_of(cite: &Node) -> VitalRecordKey {
+    VitalRecordKey {
         page: cite.child_val("PAGE").unwrap_or("").trim().to_string(),
         date: cite.path_val(&["DATA", "DATE"]).unwrap_or("").trim().to_string(),
     }
@@ -1996,14 +2019,15 @@ fn cite_role(cite: &Node) -> (&str, &str) {
 
 /// Removes from the detail the part inferred from the role (“Godfather”, “Father of the groom”), to
 /// keep only the declared relationship.
-fn kinship_from_phrase(role: ActRole, phrase: &str) -> String {
+fn kinship_from_phrase(role: VitalRecordRole, phrase: &str) -> String {
     phrase
         .split(", ")
         .filter(|part| {
             let k = sort_key(part);
             let base = crate::i18n::LANGUAGES.iter().filter_map(|l| role.base_phrase(l)).any(|b| sort_key(&b) == k);
             let of_principal = crate::i18n::LANGUAGES.iter().any(|l| {
-                let of = sort_key(&t!("act.role_of", role = role.label_in(l, "", false, 0), name = "", locale = l));
+                let of =
+                    sort_key(&t!("vital_record.role_of", role = role.label_in(l, "", false, 0), name = "", locale = l));
                 k.starts_with(of.trim_end())
             });
             !(base || (role.relative() && of_principal))
@@ -2022,39 +2046,39 @@ fn split_name(name: &str) -> (String, String) {
 
 impl Gedcom {
     /// Records of a source, rebuilt from the citations that point to it, in chronological order.
-    pub fn acts(&self, source: &str) -> Vec<Act> {
+    pub fn vital_records(&self, source: &str) -> Vec<VitalRecord> {
         let all = hits(self, source);
-        let mut keys: Vec<ActKey> = Vec::new();
+        let mut keys: Vec<VitalRecordKey> = Vec::new();
         for h in &all {
             let k = key_of(h.cite);
             if !keys.contains(&k) {
                 keys.push(k);
             }
         }
-        let mut acts: Vec<Act> = keys
+        let mut vital_records: Vec<VitalRecord> = keys
             .into_iter()
             .map(|k| {
                 let group: Vec<&Hit> = all.iter().filter(|h| key_of(h.cite) == k).collect();
-                self.read_act(source, k, &group)
+                self.read_vital_record(source, k, &group)
             })
             .collect();
-        acts.sort_by_cached_key(|a| {
+        vital_records.sort_by_cached_key(|a| {
             let d = if a.date.is_empty() { &a.record_date } else { &a.date };
             let numbers: Vec<u64> =
                 a.page.split(|c: char| !c.is_ascii_digit()).filter_map(|n| n.parse().ok()).collect();
             (d.trim().is_empty(), crate::Date::parse(d).sort_key(), numbers, a.page.clone())
         });
-        acts
+        vital_records
     }
 
     /// Record of the source identified by its key.
-    pub fn act(&self, source: &str, key: &ActKey) -> Option<Act> {
+    pub fn vital_record(&self, source: &str, key: &VitalRecordKey) -> Option<VitalRecord> {
         let all = hits(self, source);
         let group: Vec<&Hit> = all.iter().filter(|h| key_of(h.cite) == *key).collect();
-        (!group.is_empty()).then(|| self.read_act(source, key.clone(), &group))
+        (!group.is_empty()).then(|| self.read_vital_record(source, key.clone(), &group))
     }
 
-    fn read_act(&self, source: &str, key: ActKey, group: &[&Hit]) -> Act {
+    fn read_vital_record(&self, source: &str, key: VitalRecordKey, group: &[&Hit]) -> VitalRecord {
         // Event: the one the citations point to, otherwise the one that contains them.
         let event = group
             .iter()
@@ -2066,40 +2090,41 @@ impl Gedcom {
             })
             .unwrap_or("")
             .to_string();
-        let mut act = Act::new(source, &event);
-        act.participants.clear();
-        act.estimate_births = true;
-        act.page = key.page.clone();
-        act.original = Some(key.clone());
+        let mut vital_record = VitalRecord::new(source, &event);
+        vital_record.participants.clear();
+        vital_record.estimate_births = true;
+        vital_record.page = key.page.clone();
+        vital_record.original = Some(key.clone());
 
         let is_main = |h: &Hit| h.event.is_some_and(|e| e.tag == event && !event.is_empty());
         let main: Vec<&&Hit> = group.iter().filter(|h| is_main(h)).collect();
-        act.family_even = main.first().is_some_and(|h| h.record.tag == "FAM");
+        vital_record.family_even = main.first().is_some_and(|h| h.record.tag == "FAM");
         if let Some(e) = main.first().and_then(|h| h.event) {
-            act.event_type = e.child_val("TYPE").unwrap_or("").to_string();
+            vital_record.event_type = e.child_val("TYPE").unwrap_or("").to_string();
             if let Some(d) = e.child("DATE") {
-                act.date = d.val().to_string();
-                act.date_phrase = d.child_val("PHRASE").unwrap_or("").to_string();
+                vital_record.date = d.val().to_string();
+                vital_record.date_phrase = d.child_val("PHRASE").unwrap_or("").to_string();
             }
-            act.place = e.child_val("PLAC").unwrap_or("").to_string();
-            act.address = crate::address::address_of(e).unwrap_or_default();
+            vital_record.place = e.child_val("PLAC").unwrap_or("").to_string();
+            vital_record.address = crate::address::address_of(e).unwrap_or_default();
         }
         // Citation data: the main citation first.
         let ordered: Vec<&&Hit> = main.iter().copied().chain(group.iter().filter(|h| !is_main(h))).collect();
         if let Some(d) = ordered.iter().find_map(|h| h.cite.child("DATA").and_then(|d| d.child("DATE"))) {
             let (v, p) = (d.val().to_string(), d.child_val("PHRASE").unwrap_or("").to_string());
-            if v != act.date || p != act.date_phrase {
-                act.record_date = v;
-                act.record_date_phrase = p;
+            if v != vital_record.date || p != vital_record.date_phrase {
+                vital_record.record_date = v;
+                vital_record.record_date_phrase = p;
             }
         }
-        act.transcription = ordered
+        vital_record.transcription = ordered
             .iter()
             .find_map(|h| h.cite.child("DATA").and_then(|d| d.child("TEXT")))
             .map(|t| t.text())
             .unwrap_or_default();
-        act.quality = ordered.iter().find_map(|h| h.cite.child_val("QUAY")).and_then(|q| q.trim().parse().ok());
-        act.media = ordered
+        vital_record.quality =
+            ordered.iter().find_map(|h| h.cite.child_val("QUAY")).and_then(|q| q.trim().parse().ok());
+        vital_record.media = ordered
             .iter()
             .find_map(|h| h.cite.child("OBJE").and_then(|o| o.pointer()))
             .map(|m| MediaChoice::Existing(m.to_string()))
@@ -2107,7 +2132,7 @@ impl Gedcom {
 
         // Personnes.
         let mut people: Vec<(String, Participant)> = Vec::new();
-        let person = |x: &str, role: ActRole| -> Participant {
+        let person = |x: &str, role: VitalRecordRole| -> Participant {
             let mut p = Participant::new(role);
             p.choice = PersonChoice::Link(x.to_string());
             if let Some(i) = self.individual(x) {
@@ -2128,7 +2153,7 @@ impl Gedcom {
                     if people.iter().any(|(y, _)| y == x) {
                         continue;
                     }
-                    let mut p = person(x, ActRole::Principal);
+                    let mut p = person(x, VitalRecordRole::Principal);
                     if let Some(a) = e.child(tag).and_then(|n| n.child_val("AGE")) {
                         p.set(Age, age_from_gedcom(a));
                     }
@@ -2137,7 +2162,7 @@ impl Gedcom {
             } else if let Some(x) = h.record.xref.as_deref()
                 && !people.iter().any(|(y, _)| y == x)
             {
-                let mut p = person(x, ActRole::Principal);
+                let mut p = person(x, VitalRecordRole::Principal);
                 if let Some(a) = e.child_val("AGE") {
                     p.set(Age, age_from_gedcom(a));
                 }
@@ -2156,7 +2181,7 @@ impl Gedcom {
                 None => {
                     let (role, phrase) = cite_role(h.cite);
                     let sex = self.individual(x).map(|i| i.sex().to_string()).unwrap_or_default();
-                    let r = ActRole::from_gedcom(role, phrase, &sex);
+                    let r = VitalRecordRole::from_gedcom(role, phrase, &sex);
                     let mut p = person(x, r);
                     let kin = kinship_from_phrase(r, phrase);
                     if !kin.is_empty() {
@@ -2169,15 +2194,15 @@ impl Gedcom {
             let p = &mut people[at].1;
             // Occupation and residence at the record's date fill the person's fields; at another
             // date, or a second one, they are other facts.
-            let at_act_date = |e: &Node| e.child_val("DATE").unwrap_or("") == act.date.trim();
+            let at_vital_record_date = |e: &Node| e.child_val("DATE").unwrap_or("") == vital_record.date.trim();
             match h.event {
-                Some(e) if e.tag == "OCCU" && at_act_date(e) && p.get(Occupation).is_empty() => {
+                Some(e) if e.tag == "OCCU" && at_vital_record_date(e) && p.get(Occupation).is_empty() => {
                     p.set(Occupation, e.val())
                 }
                 // A residence with a street address stays a fact, which keeps it.
                 Some(e)
                     if e.tag == "RESI"
-                        && at_act_date(e)
+                        && at_vital_record_date(e)
                         && p.get(Residence).is_empty()
                         && e.child("ADDR").is_none() =>
                 {
@@ -2194,9 +2219,9 @@ impl Gedcom {
                     // Estimated birth from the declared age.
                     if p.get(Age).is_empty()
                         && let Some(est) = e.child_val("DATE").and_then(|d| d.strip_prefix("EST "))
-                        && let (Ok(b), Some(y)) = (est.trim().parse::<i32>(), act.year())
+                        && let (Ok(b), Some(y)) = (est.trim().parse::<i32>(), vital_record.year())
                     {
-                        p.set(Age, tn!("act.age.years", (y - b).max(0) as usize).into_owned());
+                        p.set(Age, tn!("vital_record.age.years", (y - b).max(0) as usize).into_owned());
                     }
                 }
                 Some(e) if !matches!(e.tag.as_str(), "NAME" | "SEX") && crate::model::event_label(&e.tag).is_some() => {
@@ -2211,7 +2236,7 @@ impl Gedcom {
                             .cite
                             .child_val("QUAY")
                             .and_then(|q| q.trim().parse().ok())
-                            .filter(|q| Some(*q) != act.quality),
+                            .filter(|q| Some(*q) != vital_record.quality),
                     };
                     if !p.facts.contains(&fact) {
                         p.facts.push(fact);
@@ -2222,9 +2247,9 @@ impl Gedcom {
         }
         // Father, mother, spouse of which principal person?
         let principals: Vec<String> =
-            people.iter().filter(|(_, p)| p.role == ActRole::Principal).map(|(x, _)| x.clone()).collect();
+            people.iter().filter(|(_, p)| p.role == VitalRecordRole::Principal).map(|(x, _)| x.clone()).collect();
         if principals.len() > 1 {
-            let family = act.is_family();
+            let family = vital_record.is_family();
             for (x, p) in people.iter_mut().filter(|(_, p)| p.role.relative()) {
                 let phrase = group
                     .iter()
@@ -2234,9 +2259,9 @@ impl Gedcom {
                 let names = |key: fn(&str) -> Cow<'static, str>| {
                     crate::i18n::LANGUAGES.iter().any(|l| phrase.contains(&sort_key(&key(l))))
                 };
-                let by_phrase = if family && names(|l| t!("act.the_wife", locale = l)) {
+                let by_phrase = if family && names(|l| t!("vital_record.the_wife", locale = l)) {
                     Some(1)
-                } else if family && names(|l| t!("act.the_husband", locale = l)) {
+                } else if family && names(|l| t!("vital_record.the_husband", locale = l)) {
                     Some(0)
                 } else {
                     None
@@ -2244,7 +2269,7 @@ impl Gedcom {
                 let by_links = principals.iter().position(|pr| {
                     let (f, m) = self.parents(pr);
                     match p.role {
-                        ActRole::Spouse => {
+                        VitalRecordRole::Spouse => {
                             self.spouses_and_children(pr).iter().any(|(s, _)| s.as_ref().is_some_and(|s| s.xref() == x))
                         }
                         _ => [f, m].into_iter().flatten().any(|i| i.xref() == x),
@@ -2256,13 +2281,13 @@ impl Gedcom {
         // Mentioned people: in the note of the main citation.
         let note_cite = main.first().map(|h| h.cite).or_else(|| group.first().map(|h| h.cite));
         let mut kept_notes: Vec<String> = Vec::new();
-        let family = act.is_family();
+        let family = vital_record.is_family();
         for n in note_cite.into_iter().flat_map(|c| c.children_with("NOTE")) {
             for part in n.text().split("; ") {
                 let parsed = split_labelled(part).and_then(|(label, rest)| {
-                    let role = ActRole::ALL
+                    let role = VitalRecordRole::ALL
                         .into_iter()
-                        .find(|r| *r != ActRole::Principal && r.has_label(&event, family, label.trim()))?;
+                        .find(|r| *r != VitalRecordRole::Principal && r.has_label(&event, family, label.trim()))?;
                     let mut fields = rest.split(", ");
                     let (given, surname) = split_name(fields.next().unwrap_or(""));
                     let mut p = Participant::new(role).with(Given, &given).with(Surname, &surname);
@@ -2280,29 +2305,29 @@ impl Gedcom {
                 }
             }
         }
-        act.note = kept_notes.join("; ");
+        vital_record.note = kept_notes.join("; ");
 
         // Order: principal people, then by role.
         let mut list: Vec<Participant> = people.into_iter().map(|(_, p)| p).collect();
-        list.sort_by_key(|p| (ActRole::ALL.iter().position(|r| *r == p.role).unwrap_or(99), p.of));
-        act.participants = list;
-        act
+        list.sort_by_key(|p| (VitalRecordRole::ALL.iter().position(|r| *r == p.role).unwrap_or(99), p.of));
+        vital_record.participants = list;
+        vital_record
     }
 
     /// Deletes a record: its citations and the witnesses it associated with events. Events, facts,
     /// individuals and family links stay. Returns the modified records.
-    pub fn remove_act(&mut self, source: &str, key: &ActKey) -> Vec<String> {
-        self.unlink_act(source, key, false)
+    pub fn remove_vital_record(&mut self, source: &str, key: &VitalRecordKey) -> Vec<String> {
+        self.unlink_vital_record(source, key, false)
     }
 
     /// Removes the record's citations. `strip` (editing the record): what only this record
     /// established is emptied too (date, place and age of its event; occupation, residence,
     /// estimated birth), so that the new version writes it again at the same place.
-    fn unlink_act(&mut self, source: &str, key: &ActKey, strip: bool) -> Vec<String> {
+    fn unlink_vital_record(&mut self, source: &str, key: &VitalRecordKey, strip: bool) -> Vec<String> {
         let ptr = format!("@{source}@");
-        let act = self.act(source, key);
-        let event = act.as_ref().map(|a| a.event.clone()).unwrap_or_default();
-        let people: Vec<String> = act
+        let vital_record = self.vital_record(source, key);
+        let event = vital_record.as_ref().map(|a| a.event.clone()).unwrap_or_default();
+        let people: Vec<String> = vital_record
             .map(|a| {
                 a.participants
                     .iter()
@@ -2319,7 +2344,7 @@ impl Gedcom {
                 && r.children.iter().any(|c| matches(c) || c.children.iter().any(&matches))
         };
         // Witness associated by the record: `ASSO` to a person of the record, with only its role.
-        let act_asso = |n: &Node| {
+        let vital_record_asso = |n: &Node| {
             n.tag == "ASSO" && people.iter().any(|p| p == n.val()) && n.children.iter().all(|c| c.tag == "ROLE")
         };
         let mut touched = Vec::new();
@@ -2332,7 +2357,7 @@ impl Gedcom {
                 if c.children.len() == before {
                     continue;
                 }
-                c.children.retain(|n| !act_asso(n));
+                c.children.retain(|n| !vital_record_asso(n));
                 if !strip || c.children.iter().any(|n| n.tag == "SOUR") {
                     continue;
                 }
@@ -2418,7 +2443,7 @@ pub fn names_swapped(p: &Participant, ind: &Individual) -> bool {
 // Matches with existing individuals
 // ----------------------------------------------------------------------
 
-impl Act {
+impl VitalRecord {
     /// Existing individuals who could be the person named at index `idx`, most likely first.
     pub fn suggestions(&self, ged: &Gedcom, idx: usize) -> Vec<Suggestion> {
         let Some(p) = self.effective().get(idx).cloned() else { return vec![] };
@@ -2433,7 +2458,7 @@ impl Act {
         let year = self.year();
         let expected_birth = match (year, parse_age_years(p.get(Age))) {
             (Some(y), Some(a)) => Some(y - a),
-            (Some(y), None) if p.role == ActRole::Principal && is_birth_like(&self.event) => Some(y),
+            (Some(y), None) if p.role == VitalRecordRole::Principal && is_birth_like(&self.event) => Some(y),
             _ => None,
         };
         let sex = p.role.sex(self.is_family(), nth).map(str::to_string).unwrap_or_else(|| p.get(Sex).to_uppercase());
@@ -2455,11 +2480,11 @@ impl Act {
                     Some(n) => n,
                     None => match name_score(&given, &surname, &s, &g) {
                         Some(n) => {
-                            reasons.push(t!("act.reason.swapped").into_owned());
+                            reasons.push(t!("vital_record.reason.swapped").into_owned());
                             n
                         }
                         None if in_context => {
-                            reasons.push(t!("act.reason.other_name").into_owned());
+                            reasons.push(t!("vital_record.reason.other_name").into_owned());
                             0.0
                         }
                         None => return None,
@@ -2481,7 +2506,7 @@ impl Act {
                 // Died before the record (except for the death or burial record itself).
                 if let (Some(y), Some(d)) = (year, i.death().and_then(|e| e.date()).and_then(|d| d.year()))
                     && d < y
-                    && !(p.role == ActRole::Principal && is_death_like(&self.event))
+                    && !(p.role == VitalRecordRole::Principal && is_death_like(&self.event))
                 {
                     score -= 4.0;
                 }
@@ -2490,9 +2515,9 @@ impl Act {
                 {
                     // Born after the record, or too young to be a parent / spouse.
                     let min_age = match p.role {
-                        ActRole::Father | ActRole::Mother => 14,
-                        ActRole::Spouse => 12,
-                        ActRole::Principal if self.is_family() => 12,
+                        VitalRecordRole::Father | VitalRecordRole::Mother => 14,
+                        VitalRecordRole::Spouse => 12,
+                        VitalRecordRole::Principal if self.is_family() => 12,
                         _ => 0,
                     };
                     if b > y - min_age {
@@ -2504,7 +2529,7 @@ impl Act {
                     reasons.push(why.clone());
                 }
                 if let Some(b) = i.birth().and_then(|e| e.date()) {
-                    reasons.push(t!("act.suggestion.born", date = b.display()).into_owned());
+                    reasons.push(t!("vital_record.suggestion.born", date = b.display()).into_owned());
                 }
                 (score >= 3.0).then(|| Suggestion {
                     xref: i.xref().to_string(),
@@ -2546,43 +2571,48 @@ impl Act {
         let spouses_of = |x: &str, out: &mut Vec<Suggestion>| {
             let who = ged.record_label(x);
             for (s, _) in ged.spouses_and_children(x) {
-                out.extend(s.and_then(|s| mk(s.xref(), t!("act.reason.spouse_of", name = who).into_owned())));
+                out.extend(s.and_then(|s| mk(s.xref(), t!("vital_record.reason.spouse_of", name = who).into_owned())));
             }
         };
         match me.role {
-            ActRole::Father | ActRole::Mother => {
+            VitalRecordRole::Father | VitalRecordRole::Mother => {
                 let of = me.of;
-                for c in linked_where(&|i, p| p.role == ActRole::Principal && nths[i] == of) {
+                for c in linked_where(&|i, p| p.role == VitalRecordRole::Principal && nths[i] == of) {
                     let (f, m) = ged.parents(&c);
-                    let p = if me.role == ActRole::Father { f } else { m };
+                    let p = if me.role == VitalRecordRole::Father { f } else { m };
                     let child = ged.record_label(&c);
-                    out.extend(p.and_then(|p| mk(p.xref(), t!("act.reason.parent_of", name = child).into_owned())));
+                    out.extend(
+                        p.and_then(|p| mk(p.xref(), t!("vital_record.reason.parent_of", name = child).into_owned())),
+                    );
                 }
                 // The other parent is linked: suggest their spouse.
-                let other = if me.role == ActRole::Father { ActRole::Mother } else { ActRole::Father };
+                let other =
+                    if me.role == VitalRecordRole::Father { VitalRecordRole::Mother } else { VitalRecordRole::Father };
                 for o in linked_where(&|_, p| p.role == other && p.of == of) {
                     spouses_of(&o, &mut out);
                 }
             }
-            ActRole::Spouse => {
+            VitalRecordRole::Spouse => {
                 let of = me.of;
-                for c in linked_where(&|i, p| p.role == ActRole::Principal && nths[i] == of) {
+                for c in linked_where(&|i, p| p.role == VitalRecordRole::Principal && nths[i] == of) {
                     spouses_of(&c, &mut out);
                 }
             }
-            ActRole::Principal => {
+            VitalRecordRole::Principal => {
                 let mine = nths[idx];
                 // Child of a father or mother already linked; spouse of the other spouse.
-                for par in linked_where(&|_, p| matches!(p.role, ActRole::Father | ActRole::Mother) && p.of == mine) {
+                for par in linked_where(&|_, p| {
+                    matches!(p.role, VitalRecordRole::Father | VitalRecordRole::Mother) && p.of == mine
+                }) {
                     let who = ged.record_label(&par);
                     for (_, kids) in ged.spouses_and_children(&par) {
                         for kid in kids {
-                            out.extend(mk(kid.xref(), t!("act.reason.child_of", name = who).into_owned()));
+                            out.extend(mk(kid.xref(), t!("vital_record.reason.child_of", name = who).into_owned()));
                         }
                     }
                 }
                 if self.is_family() {
-                    for other in linked_where(&|_, p| p.role == ActRole::Principal) {
+                    for other in linked_where(&|_, p| p.role == VitalRecordRole::Principal) {
                         spouses_of(&other, &mut out);
                     }
                 }

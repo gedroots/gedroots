@@ -2,7 +2,7 @@
 //! support it (Claude, Cursor, VS Code…) draw a small page of GEDRoots under `propose_record` and
 //! `read_visualization`; the others keep the text answer, which stays complete.
 //!
-//! - **Proposal card**: the act's image, what saving it will write (contradictions first) and
+//! - **Proposal card**: the record's image, what saving it will write (contradictions first) and
 //!   where it stands; it follows the decision taken in GEDRoots (saved, rejected…). Its only
 //!   action opens the proposal in To Review: reviewing stays in the app, in one place.
 //! - **Visualization card**: the drawing itself, in the host's light or dark theme.

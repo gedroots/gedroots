@@ -270,7 +270,7 @@ research.activity.clue:
 research.activity.handoff:
   en: "Handed over: %{text}"
   fr: "A passé la main : %{text}"
-research.activity.act:
+research.activity.vital_record:
   en: Proposes a record
   fr: Propose un acte
 research.activity.change:

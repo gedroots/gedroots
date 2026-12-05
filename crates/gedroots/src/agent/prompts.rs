@@ -135,7 +135,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_research_prompt_carries_the_act_reading_method() {
+    fn the_research_prompt_carries_the_vital_record_reading_method() {
         for template in [RESEARCH, READ_RECORD] {
             let message = text(template, "Person: Jean MARCHAND".into());
             let body = serde_json::to_string(&message).unwrap();

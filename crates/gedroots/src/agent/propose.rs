@@ -7,7 +7,7 @@
 //!   in the app's cache until it is saved.
 
 use gedcom::proposal::{Location, NewRepository, NewSource, Proposal, SourceChoice};
-use gedcom::{Act, ActRole, Gedcom, MediaChoice, Participant, PersonChoice, PersonField, RecordKind};
+use gedcom::{Gedcom, MediaChoice, Participant, PersonChoice, PersonField, RecordKind, VitalRecord, VitalRecordRole};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -308,7 +308,7 @@ impl Hypothesis {
             origin: HashMap::new(),
         };
         for w in &queue.waiting {
-            for (part, t) in w.proposal.act.participants.iter().zip(&w.temps) {
+            for (part, t) in w.proposal.vital_record.participants.iter().zip(&w.temps) {
                 if let Some(t) = t {
                     h.origin.entry(t.clone()).or_insert_with(|| part.clone());
                 }
@@ -345,7 +345,7 @@ impl Hypothesis {
     /// person.
     pub fn resolve(&self, p: &mut Proposal, real: &Gedcom) -> Result<Vec<Option<String>>, String> {
         let mut temps = Vec::new();
-        for (i, part) in p.act.participants.iter_mut().enumerate() {
+        for (i, part) in p.vital_record.participants.iter_mut().enumerate() {
             let PersonChoice::Link(id) = &part.choice else {
                 temps.push(None);
                 continue;
@@ -380,7 +380,7 @@ impl Hypothesis {
     /// The proposal checked here, as it waits for review: the people other proposals create are
     /// created by it too, under the same temporary id (whichever is saved first creates them).
     pub fn unresolve(&self, p: &mut Proposal, temps: &[Option<String>]) {
-        for (part, t) in p.act.participants.iter_mut().zip(temps) {
+        for (part, t) in p.vital_record.participants.iter_mut().zip(temps) {
             if t.is_some() && matches!(&part.choice, PersonChoice::Link(x) if self.temp_of(x).is_some()) {
                 part.choice = PersonChoice::Create;
             }
@@ -390,7 +390,7 @@ impl Hypothesis {
 
 /// Links the people saved meanwhile under their temporary id.
 pub fn link_known(p: &mut Proposal, temps: &[Option<String>], xrefs: &HashMap<String, String>) {
-    for (part, t) in p.act.participants.iter_mut().zip(temps) {
+    for (part, t) in p.vital_record.participants.iter_mut().zip(temps) {
         if let Some(x) = t.as_ref().and_then(|t| xrefs.get(t)) {
             part.choice = PersonChoice::Link(x.clone());
         }
@@ -413,21 +413,21 @@ pub struct Prepared {
     pub preview: PathBuf,
 }
 
-fn role(s: &str) -> Result<ActRole, String> {
+fn role(s: &str) -> Result<VitalRecordRole, String> {
     Ok(match s.trim().to_lowercase().as_str() {
-        "principal" | "child" | "deceased" | "husband" | "wife" | "groom" | "bride" => ActRole::Principal,
-        "father" => ActRole::Father,
-        "mother" => ActRole::Mother,
-        "spouse" => ActRole::Spouse,
-        "witness" => ActRole::Witness,
-        "godfather" => ActRole::Godfather,
-        "godmother" => ActRole::Godmother,
-        "declarant" | "informant" => ActRole::Declarant,
-        "officiator" | "officer" => ActRole::Officiator,
-        "clergy" | "priest" => ActRole::Clergy,
-        "neighbor" | "neighbour" => ActRole::Neighbor,
-        "friend" => ActRole::Friend,
-        "other" => ActRole::Other,
+        "principal" | "child" | "deceased" | "husband" | "wife" | "groom" | "bride" => VitalRecordRole::Principal,
+        "father" => VitalRecordRole::Father,
+        "mother" => VitalRecordRole::Mother,
+        "spouse" => VitalRecordRole::Spouse,
+        "witness" => VitalRecordRole::Witness,
+        "godfather" => VitalRecordRole::Godfather,
+        "godmother" => VitalRecordRole::Godmother,
+        "declarant" | "informant" => VitalRecordRole::Declarant,
+        "officiator" | "officer" => VitalRecordRole::Officiator,
+        "clergy" | "priest" => VitalRecordRole::Clergy,
+        "neighbor" | "neighbour" => VitalRecordRole::Neighbor,
+        "friend" => VitalRecordRole::Friend,
+        "other" => VitalRecordRole::Other,
         r => return Err(format!("unknown role \"{r}\"")),
     })
 }
@@ -462,7 +462,7 @@ pub fn check_identities(proposal: &Proposal, ruled_out: &[Vec<String>], h: &Hypo
         if left.is_empty() {
             continue;
         }
-        let who = proposal.act.participants[i].display_name();
+        let who = proposal.vital_record.participants[i].display_name();
         let list = left
             .iter()
             .map(|s| {
@@ -493,16 +493,16 @@ fn opt(s: &Option<String>) -> &str {
 }
 
 /// Empty record of this event, at this date, without anyone.
-fn base_act(event: &str, family_event: bool, date: &Option<String>) -> Result<Act, String> {
+fn base_vital_record(event: &str, family_event: bool, date: &Option<String>) -> Result<VitalRecord, String> {
     let event = event.trim().to_uppercase();
     if event.is_empty() {
         return Err("give the event tag (BIRT, MARR, DEAT…)".into());
     }
-    let mut act = Act::new("", &event);
-    act.family_even = event == "EVEN" && family_event;
-    act.date = opt(date).to_string();
-    act.participants = Vec::new();
-    Ok(act)
+    let mut vital_record = VitalRecord::new("", &event);
+    vital_record.family_even = event == "EVEN" && family_event;
+    vital_record.date = opt(date).to_string();
+    vital_record.participants = Vec::new();
+    Ok(vital_record)
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
@@ -525,7 +525,7 @@ pub struct MatchPersonParams {
 
 /// A record whose people `search_people` looks for in the tree.
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
-pub struct ActMatch {
+pub struct VitalRecordMatch {
     /// GEDCOM event tag of the record (BIRT, BAPM, MARR, DEAT…, EVEN).
     pub event: String,
     /// With EVEN: the event belongs to the couple.
@@ -538,8 +538,8 @@ pub struct ActMatch {
 }
 
 /// The record described for `search_people`.
-pub fn match_act(p: &ActMatch) -> Result<Act, String> {
-    let mut act = base_act(&p.event, p.family_event, &p.date)?;
+pub fn match_vital_record(p: &VitalRecordMatch) -> Result<VitalRecord, String> {
+    let mut vital_record = base_vital_record(&p.event, p.family_event, &p.date)?;
     for person in &p.people {
         let mut part = Participant::new(role(&person.role)?).of(person.of.unwrap_or(0));
         for (f, v) in [
@@ -555,24 +555,24 @@ pub fn match_act(p: &ActMatch) -> Result<Act, String> {
         if let Some(x) = person.id.as_deref().map(clean_id).filter(|x| !x.is_empty()) {
             part.choice = PersonChoice::Link(x);
         }
-        act.participants.push(part);
+        vital_record.participants.push(part);
     }
-    Ok(act)
+    Ok(vital_record)
 }
 
 /// Record and source described by the agent (without the file).
 pub fn to_proposal(p: &ProposeParams) -> Result<Proposal, String> {
-    let mut act = base_act(&p.event, p.family_event, &p.date)?;
-    act.event_type = opt(&p.event_type).to_string();
-    act.record_date = opt(&p.record_date).to_string();
-    act.place = opt(&p.place).to_string();
-    act.address = opt(&p.address).to_string();
-    act.page = opt(&p.page).to_string();
-    act.transcription = opt(&p.transcription).to_string();
-    act.quality = quality(p.quality, "quality")?;
-    // Kept with the act: the note of its citation.
-    act.note = opt(&p.remarks).replace("\r\n", "\n");
-    act.participants = Vec::new();
+    let mut vital_record = base_vital_record(&p.event, p.family_event, &p.date)?;
+    vital_record.event_type = opt(&p.event_type).to_string();
+    vital_record.record_date = opt(&p.record_date).to_string();
+    vital_record.place = opt(&p.place).to_string();
+    vital_record.address = opt(&p.address).to_string();
+    vital_record.page = opt(&p.page).to_string();
+    vital_record.transcription = opt(&p.transcription).to_string();
+    vital_record.quality = quality(p.quality, "quality")?;
+    // Kept with the record: the note of its citation.
+    vital_record.note = opt(&p.remarks).replace("\r\n", "\n");
+    vital_record.participants = Vec::new();
     for person in &p.people {
         let mut part = Participant::new(role(&person.role)?).of(person.of.unwrap_or(0));
         for (f, v) in [
@@ -601,7 +601,7 @@ pub fn to_proposal(p: &ProposeParams) -> Result<Proposal, String> {
             });
         }
         let id = person.id.as_deref().map(clean_id).filter(|x| !x.is_empty());
-        let who = || format!("people[{}] ({})", act.participants.len(), person.role.trim());
+        let who = || format!("people[{}] ({})", vital_record.participants.len(), person.role.trim());
         part.choice = match (person.identity, id) {
             (Identity::Link, Some(x)) => PersonChoice::Link(x),
             (Identity::Link, None) => return Err(format!("{}: identity link needs the person's id", who())),
@@ -614,7 +614,7 @@ pub fn to_proposal(p: &ProposeParams) -> Result<Proposal, String> {
         if part.choice == PersonChoice::Mention && !part.facts.is_empty() {
             return Err(format!("{}: a mentioned person has no facts; link or create them", who()));
         }
-        act.participants.push(part);
+        vital_record.participants.push(part);
     }
     let s = &p.source;
     let source = match &s.id {
@@ -652,7 +652,7 @@ pub fn to_proposal(p: &ProposeParams) -> Result<Proposal, String> {
             reason: opt(&l.reason).to_string(),
         });
     }
-    Ok(Proposal { source, act, url: opt(&p.url).to_string(), conflicts: Default::default(), locations })
+    Ok(Proposal { source, vital_record, url: opt(&p.url).to_string(), conflicts: Default::default(), locations })
 }
 
 /// `relation/415228` (a candidate's `osm`) as an `EXID` value and `TYPE`.
@@ -724,8 +724,10 @@ pub fn build(p: &ProposeParams, ged: &Gedcom, queue: &Queue, agent: &str) -> Res
         None => (None, None),
     };
     attach(&mut proposal, image.as_deref());
-    let people = (0..proposal.act.participants.len())
-        .map(|i| (proposal.act.role_label(i).into_owned(), proposal.act.participants[i].display_name()))
+    let people = (0..proposal.vital_record.participants.len())
+        .map(|i| {
+            (proposal.vital_record.role_label(i).into_owned(), proposal.vital_record.participants[i].display_name())
+        })
         .collect();
     // Kept as sent, without what only concerns this call.
     let mut request = stored_request(p);
@@ -771,7 +773,7 @@ pub fn effects(proposal: &Proposal, ged: &Gedcom) -> Vec<String> {
         Change::Link => "link",
         Change::Mention => "mention",
     };
-    let event = proposal.act.event.as_str();
+    let event = proposal.vital_record.event.as_str();
     proposal
         .compare(ged)
         .into_iter()
@@ -782,7 +784,7 @@ pub fn effects(proposal: &Proposal, ged: &Gedcom) -> Vec<String> {
                 Field::Address => format!("{event} address"),
                 Field::Person { role, .. } => role.clone(),
                 Field::Fact { person, fact, name, .. } => {
-                    let tag = &proposal.act.participants[*person].facts[*fact].tag;
+                    let tag = &proposal.vital_record.participants[*person].facts[*fact].tag;
                     format!("{tag} of {name}")
                 }
             };
@@ -793,13 +795,13 @@ pub fn effects(proposal: &Proposal, ged: &Gedcom) -> Vec<String> {
                 format!(" (tree: {})", r.current)
             };
             let renamed = match &r.field {
-                Field::Person { index, .. } => other_name(&proposal.act.participants[*index], ged),
+                Field::Person { index, .. } => other_name(&proposal.vital_record.participants[*index], ged),
                 _ => None,
             };
             let renamed = renamed
-                .map(|(act, x)| {
+                .map(|(vital_record, x)| {
                     format!(
-                        "; the record names them {act}: their name in the tree stays as it is, correct it with propose_change (no issue, set_name or add_name on {x})"
+                        "; the record names them {vital_record}: their name in the tree stays as it is, correct it with propose_change (no issue, set_name or add_name on {x})"
                     )
                 })
                 .unwrap_or_default();
@@ -931,7 +933,7 @@ fn render_page(pdf: &hayro::hayro_syntax::Pdf, index: usize) -> Result<Vec<u8>, 
 
 /// Attaches the prepared file to the proposed record.
 pub fn attach(p: &mut Proposal, image: Option<&Path>) {
-    p.act.media = match image {
+    p.vital_record.media = match image {
         Some(i) => MediaChoice::NewFiles(vec![i.to_string_lossy().into_owned()]),
         None => MediaChoice::None,
     };
@@ -948,7 +950,7 @@ mod tests {
     use gedcom::proposal::SourceChoice;
 
     #[test]
-    fn params_become_an_act() {
+    fn params_become_an_vital_record() {
         let p: ProposeParams = serde_json::from_value(serde_json::json!({
             "event": "birt", "date": "4 APR 1802", "page": "vue 45",
             "source": {"register": "Rennes, naissances an X", "repository_id": "@R1@"},
@@ -958,10 +960,10 @@ mod tests {
         }))
         .unwrap();
         let prop = to_proposal(&p).unwrap();
-        assert_eq!(prop.act.event, "BIRT");
-        assert_eq!(prop.act.participants.len(), 3);
-        assert_eq!(prop.act.participants[0].choice, gedcom::PersonChoice::Link("I2".into()));
-        assert_eq!(prop.act.participants[2].choice, gedcom::PersonChoice::Mention);
+        assert_eq!(prop.vital_record.event, "BIRT");
+        assert_eq!(prop.vital_record.participants.len(), 3);
+        assert_eq!(prop.vital_record.participants[0].choice, gedcom::PersonChoice::Link("I2".into()));
+        assert_eq!(prop.vital_record.participants[2].choice, gedcom::PersonChoice::Mention);
         assert!(matches!(&prop.source, SourceChoice::New(s) if s.repository.as_deref() == Some("R1")));
         let bad: ProposeParams = serde_json::from_value(
             serde_json::json!({"event": "BIRT", "source": {}, "people": [{"role": "uncle", "identity": "create"}]}),
@@ -985,13 +987,16 @@ mod tests {
         }))
         .unwrap();
         let prop = to_proposal(&milt).unwrap();
-        assert_eq!((prop.act.event.as_str(), prop.act.event_type.as_str()), ("EVEN", "Military service"));
-        assert_eq!(prop.act.record_date, "12 MAR 1872");
-        assert!(!prop.act.family_even);
+        assert_eq!(
+            (prop.vital_record.event.as_str(), prop.vital_record.event_type.as_str()),
+            ("EVEN", "Military service")
+        );
+        assert_eq!(prop.vital_record.record_date, "12 MAR 1872");
+        assert!(!prop.vital_record.family_even);
     }
 
     #[test]
-    fn an_act_with_only_its_web_page_keeps_the_link() {
+    fn an_vital_record_with_only_its_web_page_keeps_the_link() {
         let ged = gedcom::Gedcom::parse(
             "0 HEAD\n1 GEDC\n2 VERS 7.0\n0 @I1@ INDI\n1 NAME Jean /BLANC/\n1 SEX M\n1 DEAT\n2 DATE 1870\n\
              0 @R1@ REPO\n1 NAME Archives\n0 TRLR\n",
@@ -1100,18 +1105,20 @@ mod tests {
         let mut second = to_proposal(&p).unwrap();
         let temps = h.resolve(&mut second, &ged).unwrap();
         assert_eq!(temps, [None, Some("new-1".to_string())]);
-        assert!(matches!(&second.act.participants[1].choice, PersonChoice::Link(x) if h.ged.individual(x).is_some()));
+        assert!(
+            matches!(&second.vital_record.participants[1].choice, PersonChoice::Link(x) if h.ged.individual(x).is_some())
+        );
         second.complete(&h.ged);
         second.check(&h.ged).unwrap();
         check_identities(&second, &ruled_out(&p), &h).unwrap();
         h.unresolve(&mut second, &temps);
-        assert_eq!(second.act.participants[1].choice, PersonChoice::Create);
-        assert_eq!(second.act.participants[1].display_name(), "Pierre BLANC");
+        assert_eq!(second.vital_record.participants[1].choice, PersonChoice::Create);
+        assert_eq!(second.vital_record.participants[1].display_name(), "Pierre BLANC");
         // The first proposal replaced: its new person is created by the correction.
         let h = Hypothesis::new(&ged, &queue, Some("P1"));
         let mut fixed = to_proposal(&params("BAPM", "3 MAR 1800", linked.clone())).unwrap();
         assert_eq!(h.resolve(&mut fixed, &ged).unwrap(), [None, Some("new-1".to_string())]);
-        assert_eq!(fixed.act.participants[1].choice, PersonChoice::Create);
+        assert_eq!(fixed.vital_record.participants[1].choice, PersonChoice::Create);
         // Saved meanwhile: linked for good.
         let mut saved = ged.clone();
         let res = queue.waiting[0].proposal.apply(&mut saved).unwrap();
@@ -1120,7 +1127,7 @@ mod tests {
         let h = Hypothesis::new(&saved, &queue, None);
         let mut later = to_proposal(&params("CONF", "1812", linked)).unwrap();
         assert_eq!(h.resolve(&mut later, &saved).unwrap(), [None, None]);
-        assert_eq!(later.act.participants[1].choice, PersonChoice::Link(x));
+        assert_eq!(later.vital_record.participants[1].choice, PersonChoice::Link(x));
         // An unknown temporary id is refused.
         let unknown = serde_json::json!({"role": "father", "identity": "link", "id": "new-9"});
         let mut bad = to_proposal(&params("CONF", "1812", unknown)).unwrap();
@@ -1155,7 +1162,7 @@ mod tests {
     }
 
     #[test]
-    fn other_facts_of_the_act_are_proposed_and_listed() {
+    fn other_facts_of_the_vital_record_are_proposed_and_listed() {
         let ged = gedcom::Gedcom::parse(
             "0 HEAD\n1 GEDC\n2 VERS 7.0\n0 @I1@ INDI\n1 NAME Jean /BLANC/\n1 SEX M\n1 BIRT\n2 DATE ABT 1800\n\
              1 DEAT\n2 DATE 1870\n0 TRLR\n",
@@ -1169,7 +1176,7 @@ mod tests {
         .unwrap();
         let mut prop = to_proposal(&p).unwrap();
         prop.complete(&ged);
-        let facts = &prop.act.participants[0].facts;
+        let facts = &prop.vital_record.participants[0].facts;
         assert_eq!(facts.len(), 2);
         assert_eq!((facts[0].tag.as_str(), facts[1].value.as_str(), facts[1].date.as_str()), ("BIRT", "weaver", ""));
         let lines = super::effects(&prop, &ged);
@@ -1188,7 +1195,7 @@ mod tests {
             "0 HEAD\n1 GEDC\n2 VERS 7.0\n0 @I1@ INDI\n1 NAME Lorenz /Hörmann/\n1 SEX M\n0 TRLR\n",
         )
         .unwrap();
-        let act = |given: &str| {
+        let vital_record = |given: &str| {
             let p: ProposeParams = serde_json::from_value(serde_json::json!({"event": "MARR", "source": {},
                 "people": [{"role": "principal", "identity": "link", "id": "I1", "given": given, "surname": "HÖRMANN"}]}))
             .unwrap();
@@ -1196,10 +1203,10 @@ mod tests {
             prop.complete(&ged);
             super::effects(&prop, &ged)
         };
-        let lines = act("Johann");
+        let lines = vital_record("Johann");
         assert!(lines.iter().any(|l| l.contains("names them Johann") && l.contains("set_name")), "{lines:?}");
         // Same name, other case: nothing to say.
-        assert!(act("lorenz").iter().all(|l| !l.contains("set_name")));
+        assert!(vital_record("lorenz").iter().all(|l| !l.contains("set_name")));
     }
 
     #[test]
@@ -1255,7 +1262,7 @@ mod tests {
     }
 
     #[test]
-    fn extracts_the_act_page_of_a_pdf_as_jpeg() {
+    fn extracts_the_vital_record_page_of_a_pdf_as_jpeg() {
         let dir = std::env::temp_dir().join(format!("gedroots-pdf-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let register = dir.join("registre.pdf");

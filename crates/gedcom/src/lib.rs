@@ -28,7 +28,7 @@
 //! - [`multipage`]: multi-page media (several `FILE`s), merging and splitting;
 //! - [`pedigree`]: descendants for the chart views;
 //! - [`date`]: GEDCOM dates (French Republican calendar included), displayed in words;
-//! - [`act`]: records of a source (entry, reading from citations, editing);
+//! - [`vital_record`]: records of a source (entry, reading from citations, editing);
 //! - [`associations`]: witnesses, godparents… of events (`ASSO`) and the events a person attended.
 
 rust_i18n::i18n!("locales", fallback = "en");
@@ -44,7 +44,6 @@ macro_rules! extension_uri {
 #[macro_use]
 pub mod i18n;
 
-pub mod act;
 pub mod address;
 pub mod agent_proposals;
 pub mod analysis;
@@ -90,13 +89,10 @@ pub mod search;
 pub mod settings;
 pub mod starter;
 pub mod versions;
+pub mod vital_record;
 pub mod weblink;
 pub mod websearch;
 
-pub use act::{
-    Act, ActKey, ActResult, ActRole, Conflict, Conflicts, Fact, MediaChoice, Participant, PersonChoice, PersonField,
-    Suggestion,
-};
 pub use address::{address_of, set_address};
 pub use associations::{Associate, AttendedEvent};
 pub use crop::{Crop, MediaLink, Rect};
@@ -118,6 +114,10 @@ pub use query::{Group, MediaIndex, RecordQuery, Scope, chip_label, chips, criter
 pub use relations::{FAMILY_EVENTS, INDIVIDUAL_EVENTS, NewEvent, Relation, is_media_file, mime_for, title_from_file};
 pub use search::{IndividualQuery, Kin, has_token, toggle_token};
 pub use settings::{FileInfo, FileSettings, IgnoredIssue};
+pub use vital_record::{
+    Conflict, Conflicts, Fact, MediaChoice, Participant, PersonChoice, PersonField, Suggestion, VitalRecord,
+    VitalRecordKey, VitalRecordResult, VitalRecordRole,
+};
 pub use weblink::{WebLink, WebLinkKind, host, is_web_url, normalize_url};
 pub use websearch::{SearchSite, WEB_TOKENS};
 

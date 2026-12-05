@@ -10,7 +10,7 @@
 //! organizes the file according to File Settings › Media; “Reject…” removes it without writing
 //! anything, with the user's reason, or asks the agent for changes: it proposes it again
 //! (`replaces`), and the correction shows what the user asked. Changes for a Data Quality issue are
-//! listed after the acts (`review_change.rs`).
+//! listed after the records (`review_change.rs`).
 
 use super::*;
 use crate::agent::propose::{self, Outcome, Pending, Queued};
@@ -48,7 +48,7 @@ impl Item {
     /// Temporary ids of the people kept by [`Item::proposal`], in its order.
     fn kept_temps(&self) -> Vec<Option<String>> {
         let temps = &self.pending.temps;
-        (0..self.pending.proposal.act.participants.len())
+        (0..self.pending.proposal.vital_record.participants.len())
             .filter(|i| !self.excluded.contains(&Keep::Person(*i)))
             .map(|i| temps.get(i).cloned().flatten())
             .collect()
@@ -60,7 +60,7 @@ impl Item {
         p.conflicts.event = self.conflict(None);
         // Facts are numbered again once the unchecked people and facts are left out.
         let mut person = 0;
-        for (i, x) in p.act.participants.iter_mut().enumerate() {
+        for (i, x) in p.vital_record.participants.iter_mut().enumerate() {
             if self.excluded.contains(&Keep::Person(i)) {
                 continue;
             }
@@ -77,7 +77,7 @@ impl Item {
             }
             person += 1;
         }
-        for (i, person) in p.act.participants.iter_mut().enumerate() {
+        for (i, person) in p.vital_record.participants.iter_mut().enumerate() {
             let mut k = 0;
             person.facts.retain(|_| {
                 let keep = !self.excluded.contains(&Keep::Fact(i, k));
@@ -86,7 +86,7 @@ impl Item {
             });
         }
         let mut i = 0;
-        p.act.participants.retain(|_| {
+        p.vital_record.participants.retain(|_| {
             let keep = !self.excluded.contains(&Keep::Person(i));
             i += 1;
             keep
@@ -115,7 +115,7 @@ impl Item {
 #[derive(Default)]
 pub(super) struct Review {
     pub(super) items: Vec<Item>,
-    /// Changes for Data Quality issues, listed after the acts.
+    /// Changes for Data Quality issues, listed after the records.
     pub(super) changes: Vec<super::review_change::ChangeGroup>,
     /// Chapters of books written by an agent, listed last.
     pub(super) chapters: Vec<super::review_book::ChapterItem>,
@@ -124,7 +124,7 @@ pub(super) struct Review {
     pub(super) sel: usize,
     /// GEDCOM section expanded.
     pub(super) gedcom: bool,
-    /// Zoom of the act's image.
+    /// Zoom of the record's image.
     pub(super) zoom: crate::viewer::Zoom,
     /// Last proposal id and temporary person id given.
     last_id: usize,
@@ -144,7 +144,7 @@ impl Review {
         self.total() == 0
     }
 
-    /// Rows of the list: acts, changes, chapters.
+    /// Rows of the list: records, changes, chapters.
     pub(super) fn total(&self) -> usize {
         self.items.len() + self.changes.len() + self.chapters.len()
     }
@@ -152,17 +152,17 @@ impl Review {
 
 /// “Birth · Jean BLANC”: linked people are named as in the tree.
 fn title(ged: &Gedcom, p: &Proposal) -> String {
-    let act = &p.act;
-    let names: Vec<String> = act
+    let vital_record = &p.vital_record;
+    let names: Vec<String> = vital_record
         .participants
         .iter()
-        .filter(|x| x.role == gedcom::ActRole::Principal)
+        .filter(|x| x.role == gedcom::VitalRecordRole::Principal)
         .filter_map(|x| match &x.choice {
             gedcom::PersonChoice::Link(id) => ged.individual(id).map(|i| i.display_name()),
             _ => Some(x.display_name()).filter(|n| !n.is_empty()),
         })
         .collect();
-    let what = act.event_label();
+    let what = vital_record.event_label();
     if names.is_empty() { what } else { format!("{what} · {}", names.join(" & ")) }
 }
 
@@ -187,9 +187,9 @@ pub(super) fn outcome_text(o: Outcome) -> &'static str {
     }
 }
 
-/// The people of the tree an act names (linked, not temporary).
+/// The people of the tree an record names (linked, not temporary).
 fn linked(p: &Proposal) -> Vec<String> {
-    p.act
+    p.vital_record
         .participants
         .iter()
         .filter_map(|x| match &x.choice {
@@ -418,9 +418,9 @@ impl Workspace {
         pending.proposal.complete(g);
         pending.proposal.check(g)?;
         // Every new person gets a temporary id, for the agent to name them in its next proposals.
-        let n = pending.proposal.act.participants.len();
+        let n = pending.proposal.vital_record.participants.len();
         pending.temps.resize(n, None);
-        for (part, t) in pending.proposal.act.participants.iter().zip(pending.temps.iter_mut()) {
+        for (part, t) in pending.proposal.vital_record.participants.iter().zip(pending.temps.iter_mut()) {
             match part.choice {
                 gedcom::PersonChoice::Create if t.is_none() => {
                     self.review.last_temp += 1;
@@ -448,7 +448,7 @@ impl Workspace {
             });
             let stored = StoredProposal {
                 id: id.clone(),
-                kind: ProposalKind::Act,
+                kind: ProposalKind::VitalRecord,
                 title: self.doc.as_ref().map(|d| title(&d.ged, &pending.proposal)).unwrap_or_default(),
                 about: linked(&pending.proposal),
                 agent: pending.agent.clone(),
@@ -537,7 +537,7 @@ impl Workspace {
         if self.review.is_empty() {
             self.set_status(t!("review.none"), false);
         } else {
-            self.act_editor = None;
+            self.vital_record_editor = None;
             self.review.open = true;
             self.tour_did(super::tour::Advance::OpenReview, cx);
         }
@@ -747,9 +747,9 @@ impl Workspace {
         let doc = self.doc.as_mut().unwrap();
         match proposal.apply(&mut doc.ged) {
             Ok(res) => {
-                let note = match (&proposal.act.media, &res.media) {
+                let note = match (&proposal.vital_record.media, &res.media) {
                     (gedcom::MediaChoice::NewFiles(_), Some(m)) => {
-                        let note = media_files::store_act_media(&mut doc.ged, base.as_deref(), m);
+                        let note = media_files::store_vital_record_media(&mut doc.ged, base.as_deref(), m);
                         match base.as_deref().map(|b| copy_out_of_cache(&mut doc.ged, b, m)) {
                             Some(Err(e)) => t!("media_files.copy_failed", error = e).into_owned(),
                             Some(Ok(true)) => String::new(),
@@ -810,12 +810,12 @@ impl Workspace {
         let Some(item) = self.review.items.get(self.review.sel) else { return };
         let proposal = item.proposal();
         // New source: created first, with an undo point.
-        let mut act = match &proposal.source {
-            SourceChoice::Existing(x) => gedcom::Act { source: x.clone(), ..proposal.act.clone() },
+        let mut vital_record = match &proposal.source {
+            SourceChoice::Existing(x) => gedcom::VitalRecord { source: x.clone(), ..proposal.vital_record.clone() },
             SourceChoice::New(_) => {
                 self.checkpoint();
                 match proposal.materialize(&mut self.doc.as_mut().unwrap().ged) {
-                    Ok(act) => act,
+                    Ok(vital_record) => vital_record,
                     Err(e) => {
                         self.drop_checkpoint();
                         self.set_error("review.failed", e);
@@ -826,14 +826,14 @@ impl Workspace {
             }
         };
         // Record entry has its own fields for what the review lists as deduced facts.
-        act.fold_deduced_facts();
+        vital_record.fold_deduced_facts();
         self.review_take(Outcome::Edited, "");
         self.review.open = false;
         self.rebuild_rows(cx);
-        let source = act.source.clone();
+        let source = vital_record.source.clone();
         self.goto(source, window, cx);
         self.tab = CenterTab::Form;
-        self.show_act_editor(act, window, cx);
+        self.show_vital_record_editor(vital_record, window, cx);
     }
 
     /// “To Review” area of the sidebar, as long as there are proposals.
@@ -892,11 +892,12 @@ impl Workspace {
                 let p = item.proposal();
                 let sel = i == self.review.sel;
                 let chain = p.chain(g);
-                let meta = [chain.repository.map(|r| r.value).unwrap_or_default(), p.act.page.trim().to_string()]
-                    .into_iter()
-                    .filter(|s| !s.is_empty())
-                    .collect::<Vec<_>>()
-                    .join(" · ");
+                let meta =
+                    [chain.repository.map(|r| r.value).unwrap_or_default(), p.vital_record.page.trim().to_string()]
+                        .into_iter()
+                        .filter(|s| !s.is_empty())
+                        .collect::<Vec<_>>()
+                        .join(" · ");
                 v_flex()
                     .id(SharedString::from(format!("review-row-{i}")))
                     .px_3()
@@ -913,9 +914,12 @@ impl Workspace {
                         d.child(div().text_xs().text_color(theme::accent()).child(t!("review.corrected").into_owned()))
                     })
                     // A doubtful proposal stands out in the list.
-                    .when(p.act.quality.is_some_and(|q| q <= 1), |d| {
+                    .when(p.vital_record.quality.is_some_and(|q| q <= 1), |d| {
                         d.child(
-                            div().text_xs().text_color(theme::warn()).child(gedcom::act::quality_label(p.act.quality)),
+                            div()
+                                .text_xs()
+                                .text_color(theme::warn())
+                                .child(gedcom::vital_record::quality_label(p.vital_record.quality)),
                         )
                     })
                     .on_click(cx.listener(move |this, _, _, cx| this.review_select(i, cx)))
@@ -927,7 +931,7 @@ impl Workspace {
             return review_page(list, detail, bar, self.reject_popover(cx));
         }
         if let Some(i) = self.selected_change() {
-            // An image the agent attaches is shown like an act's, beside what changes.
+            // An image the agent attaches is shown like an record's, beside what changes.
             let image = self.review.changes[i]
                 .items
                 .first()
@@ -1028,11 +1032,11 @@ impl Workspace {
         let problem = p.check(g).err();
         let rows = full.compare(g);
         let sosa = full
-            .act
+            .vital_record
             .participants
             .iter()
             .find_map(|x| match &x.choice {
-                gedcom::PersonChoice::Link(id) if x.role == gedcom::ActRole::Principal => {
+                gedcom::PersonChoice::Link(id) if x.role == gedcom::VitalRecordRole::Principal => {
                     g.individual(id).and_then(|i| i.sosa())
                 }
                 _ => None,
@@ -1040,7 +1044,7 @@ impl Workspace {
             .map(|s| t!("review.sosa", n = s).into_owned());
         let by = if item.demo { t!("review.demo") } else { t!("review.by_agent") };
         // The agent's confidence: the quality of the evidence written on the citation.
-        let quality = Some(gedcom::act::quality_label(full.act.quality)).filter(|q| !q.is_empty());
+        let quality = Some(gedcom::vital_record::quality_label(full.vital_record.quality)).filter(|q| !q.is_empty());
         let sub = [sosa, Some(by.into_owned()), quality].into_iter().flatten().collect::<Vec<_>>().join(" · ");
 
         // Comparison. Columns: check box, field, “In the tree”, “Proposed”.
@@ -1075,8 +1079,8 @@ impl Workspace {
         // A fact the record supports more or less than its event (a birth date in a death record).
         let fact_quality = |field: &Field| {
             let Field::Fact { person, fact, .. } = field else { return None };
-            let q = full.act.participants.get(*person)?.facts.get(*fact)?.quality?;
-            Some(gedcom::act::quality_label(Some(q)))
+            let q = full.vital_record.participants.get(*person)?.facts.get(*fact)?.quality?;
+            Some(gedcom::vital_record::quality_label(Some(q)))
         };
         let (mut people_rows, mut fact_rows): (Vec<AnyElement>, Vec<AnyElement>) = (Vec::new(), Vec::new());
         for row in &rows {
@@ -1096,7 +1100,7 @@ impl Workspace {
                     (t!("review.address").into_owned(), None, or_dash(&row.current), or_dash(&row.proposed), None)
                 }
                 Field::Person { index, role } => {
-                    let principal = full.act.participants[*index].role == gedcom::ActRole::Principal;
+                    let principal = full.vital_record.participants[*index].role == gedcom::VitalRecordRole::Principal;
                     let key = (!principal).then_some(Keep::Person(*index));
                     (role.clone(), None, or_dash(&row.current), or_dash(&row.proposed), key)
                 }
@@ -1263,8 +1267,8 @@ impl Workspace {
         }
         links = links.child(link_row(
             t!("review.event").into_owned(),
-            p.act.event_label(),
-            p.act.page.trim().to_string(),
+            p.vital_record.event_label(),
+            p.vital_record.page.trim().to_string(),
             false,
         ));
 
@@ -1317,7 +1321,7 @@ impl Workspace {
                 )
             });
 
-        let transcription = p.act.transcription.trim().to_string();
+        let transcription = p.vital_record.transcription.trim().to_string();
         let remarks = item.pending.remarks.clone();
         let url = item.pending.proposal.url.trim().to_string();
         let can_save = problem.is_none();
@@ -1406,7 +1410,7 @@ impl Workspace {
 }
 
 /// The page right of the list: the selected proposal above, its action bar below. The bar spans
-/// the whole page whatever the proposal shows (an image or not, an act, a change or a chapter),
+/// the whole page whatever the proposal shows (an image or not, an record, a change or a chapter),
 /// so Save stays in the bottom right corner and a run of proposals can be saved without moving
 /// the pointer, like GNOME's action bar or the commit buttons of a window.
 /// The reject popover opens above the bar, over Reject.
@@ -1593,8 +1597,8 @@ impl Workspace {
         let more = rows.len().saturating_sub(ROWS);
         rows.truncate(ROWS);
         let meta = [
-            Some(p.act.date.trim()).filter(|d| !d.is_empty()).map(|d| gedcom::Date::parse(d).display()),
-            Some(gedcom::short_place(&p.act.place)).filter(|pl| !pl.is_empty()),
+            Some(p.vital_record.date.trim()).filter(|d| !d.is_empty()).map(|d| gedcom::Date::parse(d).display()),
+            Some(gedcom::short_place(&p.vital_record.place)).filter(|pl| !pl.is_empty()),
         ]
         .into_iter()
         .flatten()
