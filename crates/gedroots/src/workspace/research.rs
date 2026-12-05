@@ -506,6 +506,31 @@ impl Workspace {
         )
     }
 
+    /// Enter Record… in the Archives tab of a lead: the record of the lead, with the image and the
+    /// page it was taken from; any record when the lead is gone (found meanwhile).
+    pub(crate) fn enter_record_for_lead(
+        &mut self,
+        files: Vec<std::path::PathBuf>,
+        url: String,
+        key: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match self.lead(key).cloned() {
+            Some(lead) if self.vital_record_editor.is_none() && self.doc.is_some() => {
+                self.record_link = gedcom::is_web_url(&url).then_some(url);
+                self.pending_record_files = files;
+                self.enter_lead_record(lead, window, cx);
+            }
+            _ => self.enter_record_from_page(files, url, window, cx),
+        }
+    }
+
+    /// The tab of a lead in the Archives window.
+    fn lead_tab(&self, l: &Lead, cx: &Context<Self>) -> crate::archives::LeadTab {
+        crate::archives::LeadTab { key: lead_key(l), title: lead_title(l), sosa: l.sosa, ws: cx.entity().downgrade() }
+    }
+
     /// Enter Record… on a lead: choose the source, then the record opens with its event and its
     /// people.
     pub(super) fn enter_lead_record(&mut self, lead: Lead, window: &mut Window, cx: &mut Context<Self>) {
@@ -979,6 +1004,7 @@ impl Workspace {
                 .text_color(theme::accent()),
             );
         // Where to look: numbered, with the registers the file already cites.
+        let lead_tab = self.lead_tab(l, cx);
         let where_rows = l.where_to_look.iter().enumerate().map(|(i, w)| {
             let mut title = vec![where_label(w, l.goal)];
             if !w.place.is_empty() {
@@ -1036,7 +1062,11 @@ impl Workspace {
                                 div().text_xs().text_color(theme::muted()).child(t!("research.public_until", year = y)),
                             )
                         })
-                        .children(w.link.as_ref().map(|link| h_flex().pt_1().child(archive_button(i, link)))),
+                        .children(
+                            w.link
+                                .as_ref()
+                                .map(|link| h_flex().pt_1().child(archive_button(i, link, lead_tab.clone()))),
+                        ),
                 )
         });
         let where_ = (!l.where_to_look.is_empty()).then(|| {
@@ -1231,7 +1261,7 @@ fn goal_label(goal: Goal) -> std::borrow::Cow<'static, str> {
 
 /// Opens the registers of a “where to look” row online: a register the file already cites, the
 /// town's registers, or the archives' page; the tooltip says which.
-fn archive_button(i: usize, link: &ArchiveLink) -> Button {
+fn archive_button(i: usize, link: &ArchiveLink, lead: crate::archives::LeadTab) -> Button {
     let url = link.url.clone();
     let tip = match link.kind {
         LinkKind::Register => t!("research.link.register"),
@@ -1243,5 +1273,5 @@ fn archive_button(i: usize, link: &ArchiveLink) -> Button {
         .icon(IconName::ExternalLink)
         .label(t!("ws.open_host", host = gedcom::weblink::host(&link.url)).into_owned())
         .tooltip(tip.into_owned())
-        .on_click(move |_, _, cx| crate::archives::open_url(&url, cx))
+        .on_click(move |_, _, cx| crate::archives::open_lead(&url, lead.clone(), cx))
 }

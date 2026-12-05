@@ -34,7 +34,7 @@ pub const EMBEDDED: bool =
 const BAR: f32 = 44.;
 /// Height of the address field and of Enter Record….
 const FIELD: f32 = 28.;
-/// Height of the tab bar, shown from two tabs on.
+/// Height of the tab bar, shown from two tabs on or with a lead's tab.
 const TABS: f32 = 32.;
 /// Tabs that keep their page loaded: a page costs 100 to 200 MB; the others reload when shown.
 const LIVE: usize = 4;
@@ -42,15 +42,37 @@ const LIVE: usize = 4;
 /// Opens `url` in the Archives window, or in the system's browser when this build or session has
 /// no embedded engine. The links of the tree go through here.
 pub fn open_url(url: &str, cx: &mut App) {
-    open(Some(url.to_string()), cx);
+    open_with(Some(url.to_string()), None, cx);
+}
+
+/// A research lead, for the tab that searches it: the tab is named after it, and Enter Record…
+/// in it opens the lead's record in its tree.
+#[derive(Clone)]
+pub struct LeadTab {
+    pub key: String,
+    /// “Birth of Henri Guyot”.
+    pub title: String,
+    /// For the colour of the lineage.
+    pub sosa: Option<u64>,
+    pub ws: WeakEntity<crate::workspace::Workspace>,
+}
+
+/// Opens a lead's archive link: in the lead's tab when it has one, otherwise in a new tab.
+pub fn open_lead(url: &str, lead: LeadTab, cx: &mut App) {
+    open_with(Some(url.to_string()), Some(lead), cx);
+}
+
+pub fn open(url: Option<String>, cx: &mut App) {
+    open_with(url, None, cx);
 }
 
 /// Window › Archives: brings the window to the front (on its last page), or opens it on `url`.
-pub fn open(url: Option<String>, cx: &mut App) {
+fn open_with(url: Option<String>, lead: Option<LeadTab>, cx: &mut App) {
     if let Some((handle, view)) = cx.try_global::<Open>().and_then(|o| o.0.clone()) {
+        let lead = lead.clone();
         let shown = cx.update_window(handle, |_, window, cx| {
             if let Some(url) = &url {
-                let _ = view.update(cx, |a, cx| a.open_url(url, window, cx));
+                let _ = view.update(cx, |a, cx| a.open_url(url, lead, window, cx));
             }
             window.activate_window();
         });
@@ -74,7 +96,8 @@ pub fn open(url: Option<String>, cx: &mut App) {
         ..Default::default()
     };
     let start = url.clone();
-    let opened = gpui_kit::open_window(options, cx, move |window, cx| cx.new(|cx| Archives::new(start, window, cx)));
+    let opened =
+        gpui_kit::open_window(options, cx, move |window, cx| cx.new(|cx| Archives::new(start, lead, window, cx)));
     let Ok((handle, view)) = opened else { return fallback(url, cx) };
     // No web view could be made (a Wayland session…): the system's browser instead.
     if view.read(cx).web.is_none() {
@@ -146,11 +169,16 @@ struct Tab {
     message: Option<(SharedString, bool)>,
     /// When it was last shown, to unload the oldest.
     shown: u64,
+    /// The research lead it searches, when opened from one.
+    lead: Option<LeadTab>,
 }
 
 impl Tab {
     /// Its name in the tab bar: the register, else the page's title or site.
     fn label(&self) -> SharedString {
+        if let Some(lead) = &self.lead {
+            return lead.title.clone().into();
+        }
         if self.url.is_empty() || self.url == "about:blank" {
             return t!("archives.new_tab").into();
         }
@@ -178,7 +206,7 @@ pub struct Archives {
 }
 
 impl Archives {
-    fn new(url: Option<String>, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    fn new(url: Option<String>, lead: Option<LeadTab>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let address = cx.new(|cx| InputState::new(window, cx).placeholder(t!("archives.address")));
         let (tx, rx) = async_channel::unbounded::<(u64, PageEvent)>();
         let web = match engine::Web::new() {
@@ -228,6 +256,7 @@ impl Archives {
             _tasks: tasks,
         };
         this.new_tab(url.as_deref(), window, cx);
+        this.tabs[0].lead = lead;
         this
     }
 
@@ -240,12 +269,21 @@ impl Archives {
     }
 
     /// A link of the tree: in the tab in front when it shows nothing yet, otherwise in a new tab.
-    fn open_url(&mut self, url: &str, window: &mut Window, cx: &mut Context<Self>) {
+    /// A lead's link goes to the lead's tab when one is open.
+    fn open_url(&mut self, url: &str, lead: Option<LeadTab>, window: &mut Window, cx: &mut Context<Self>) {
+        let mine =
+            lead.as_ref().and_then(|l| self.tabs.iter().position(|t| t.lead.as_ref().is_some_and(|o| o.key == l.key)));
         let blank = self.tabs.get(self.active).is_some_and(|t| t.url.is_empty() || t.url == "about:blank");
-        if blank {
+        if let Some(i) = mine {
+            self.activate(i, window, cx);
+            self.load(url, window, cx);
+        } else if blank {
             self.load(url, window, cx);
         } else {
             self.new_tab(Some(url), window, cx);
+        }
+        if lead.is_some() {
+            self.tab_mut().lead = lead;
         }
     }
 
@@ -260,6 +298,7 @@ impl Archives {
             capturing: false,
             message: None,
             shown: 0,
+            lead: None,
         };
         let at = if self.tabs.is_empty() { 0 } else { self.active + 1 };
         self.tabs.insert(at, tab);
@@ -427,13 +466,20 @@ impl Archives {
                 return;
             }
         };
-        let Some((window, ws)) = crate::windows::front_workspace(cx) else {
+        // A lead's tab: its tree, and its record.
+        let lead = self.tabs[i].lead.clone().filter(|l| l.ws.upgrade().is_some());
+        let of_lead =
+            lead.as_ref().and_then(|l| Some((crate::windows::window_of(l.ws.entity_id(), cx)?, l.ws.clone())));
+        let Some((window, ws)) = of_lead.or_else(|| crate::windows::front_workspace(cx)) else {
             self.tabs[i].message = Some((t!("archives.no_tree").into(), true));
             return;
         };
         let url = self.tabs[i].url.clone();
         let _ = cx.update_window(window, |_, window, cx| {
-            let _ = ws.update(cx, |ws, cx| ws.enter_record_from_page(vec![path], url, window, cx));
+            let _ = ws.update(cx, |ws, cx| match &lead {
+                Some(l) => ws.enter_record_for_lead(vec![path], url, &l.key, window, cx),
+                None => ws.enter_record_from_page(vec![path], url, window, cx),
+            });
         });
         crate::windows::bring_to_front(window, cx);
         self.tabs[i].message =
@@ -650,6 +696,15 @@ impl Archives {
                     .when(front, |d| d.bg(theme::bg()).font_weight(FontWeight::MEDIUM))
                     .when(!front, |d| d.text_color(theme::muted()).hover(|d| d.bg(theme::hover())))
                     .on_click(cx.listener(move |this, _, window, cx| this.activate(i, window, cx)))
+                    .when_some(tab.lead.as_ref(), |d, lead| {
+                        d.child(
+                            div()
+                                .flex_none()
+                                .size(px(8.))
+                                .rounded_full()
+                                .bg(lead.sosa.map_or(theme::muted(), |s| theme::lineage(s as usize))),
+                        )
+                    })
                     .child(
                         div()
                             .flex_1()
@@ -708,7 +763,8 @@ impl Archives {
 impl Render for Archives {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let message = self.tab().message.clone();
-        let tabs = self.tabs.len() > 1;
+        // From two tabs on, as in Safari, or for a lead's tab, which names the lead.
+        let tabs = self.tabs.len() > 1 || self.tabs.iter().any(|t| t.lead.is_some());
         // Below the bar, the tabs and the message, the page.
         let top = BAR + if tabs { TABS } else { 0. } + if message.is_some() { 26. } else { 0. };
         if let Some(p) = &self.tab().page {
