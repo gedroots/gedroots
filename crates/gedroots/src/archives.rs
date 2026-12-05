@@ -120,6 +120,10 @@ enum Message {
         data: String,
         #[serde(default)]
         error: String,
+        /// An image the page shows but its scripts may not read (another site without CORS):
+        /// the app downloads it.
+        #[serde(default)]
+        url: String,
     },
 }
 
@@ -202,7 +206,22 @@ impl Archives {
             PageEvent::Title(title) => self.title = title,
             PageEvent::NewWindow(url) => self.load(&url, window, cx),
             PageEvent::Message(json) => match serde_json::from_str::<Message>(&json) {
-                Ok(Message::Capture { ok, via, mime, data, error }) => {
+                Ok(Message::Capture { ok, url, .. }) if ok && !url.is_empty() => {
+                    let task = cx.background_executor().spawn(async move { download_image(&url) });
+                    cx.spawn(async move |this, cx| {
+                        let got = task.await;
+                        let _ = this.update(cx, |this, cx| {
+                            this.capturing = false;
+                            match got {
+                                Ok((bytes, format)) => this.enter_record(&bytes, format, "file", cx),
+                                Err(e) => this.message = Some((t!("archives.capture_failed", error = e).into(), true)),
+                            }
+                            cx.notify();
+                        });
+                    })
+                    .detach();
+                }
+                Ok(Message::Capture { ok, via, mime, data, error, .. }) => {
                     self.capturing = false;
                     match ok.then(|| image_of(&mime, &data)).flatten() {
                         Some((bytes, format)) => self.enter_record(&bytes, format, &via, cx),
@@ -358,7 +377,25 @@ fn typed_url(typed: &str) -> Option<String> {
 /// The image sent by the capture script.
 fn image_of(mime: &str, data: &str) -> Option<(Vec<u8>, ImageFormat)> {
     use base64::Engine;
-    let format = match mime {
+    let format = format_of(mime)?;
+    let bytes = base64::engine::general_purpose::STANDARD.decode(data).ok()?;
+    (!bytes.is_empty()).then_some((bytes, format))
+}
+
+/// An image the page shows, downloaded by the app (blocking: off the interface thread).
+fn download_image(url: &str) -> Result<(Vec<u8>, ImageFormat), String> {
+    use std::io::Read;
+    let agent = ureq::AgentBuilder::new().timeout(std::time::Duration::from_secs(60)).try_proxy_from_env(true).build();
+    let resp = agent.get(url).call().map_err(|e| e.to_string())?;
+    let mime = resp.content_type().to_string();
+    let mut bytes = Vec::new();
+    resp.into_reader().take(200 << 20).read_to_end(&mut bytes).map_err(|e| e.to_string())?;
+    let format = format_of(&mime).ok_or_else(|| mime.clone())?;
+    Ok((bytes, format))
+}
+
+fn format_of(mime: &str) -> Option<ImageFormat> {
+    Some(match mime {
         "image/jpeg" | "image/jpg" => ImageFormat::Jpeg,
         "image/png" => ImageFormat::Png,
         "image/webp" => ImageFormat::Webp,
@@ -366,9 +403,7 @@ fn image_of(mime: &str, data: &str) -> Option<(Vec<u8>, ImageFormat)> {
         "image/bmp" => ImageFormat::Bmp,
         "image/tiff" => ImageFormat::Tiff,
         _ => return None,
-    };
-    let bytes = base64::engine::general_purpose::STANDARD.decode(data).ok()?;
-    (!bytes.is_empty()).then_some((bytes, format))
+    })
 }
 
 /// The web engine, where there is one.

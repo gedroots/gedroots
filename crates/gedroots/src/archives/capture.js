@@ -152,6 +152,15 @@
       if (b && (!best || b.size > best.size) && (await looksLikeRecord(b, large.has(url)))) best = b;
     }
     if (best) return done(best, 'file');
+    // The image shown large, which the page's scripts may not read (an image server of another
+    // site without CORS, szukajwarchiwach): the app downloads it itself.
+    if (shown && large.has(shown.src) && /^https?:/.test(shown.src)) {
+      const [w, h] = [shown.naturalWidth, shown.naturalHeight];
+      if (Math.max(w, h) / Math.min(w, h) <= 2.2 && Math.min(w, h) >= 500 && !(await image(shown.src))) {
+        send({ ok: true, via: 'file', url: shown.src });
+        return true;
+      }
+    }
 
     // A record page that only shows a thumbnail but links its scan's IIIF image (Open Archives:
     // `/viewer/iiif.php?…&info_json=…/info.json`): that image, when the page links exactly one.
