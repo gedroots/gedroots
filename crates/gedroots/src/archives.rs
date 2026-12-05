@@ -418,12 +418,6 @@ mod engine {
     pub const INIT_JS: &str = include_str!("archives/init.js");
     pub const CAPTURE_JS: &str = include_str!("archives/capture.js");
 
-    /// macOS: WKWebView names its engine but no browser (no `Version/… Safari/…`), and some
-    /// archive viewers then do not work (Arkothèque's viewer answered its API calls with an error
-    /// page). The same engine, named as Safari names it. WebView2 and WebKitGTK name a browser.
-    #[cfg(target_os = "macos")]
-    const USER_AGENT: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15";
-
     pub struct Page {
         view: WebView,
         _context: WebContext,
@@ -455,10 +449,7 @@ mod engine {
             let dir = dirs::data_dir().map(|d| d.join("GEDRoots").join("archives"));
             let mut context = WebContext::new(dir);
             let (t1, t2, t3, t4) = (tx.clone(), tx.clone(), tx.clone(), tx);
-            let builder = WebViewBuilder::new_with_web_context(&mut context);
-            #[cfg(target_os = "macos")]
-            let builder = builder.with_user_agent(USER_AGENT);
-            let view = builder
+            let view = WebViewBuilder::new_with_web_context(&mut context)
                 .with_url(url)
                 .with_bounds(Rect {
                     position: LogicalPosition::new(0., super::BAR as f64).into(),
