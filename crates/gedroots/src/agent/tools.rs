@@ -123,7 +123,9 @@ pub struct BrowseParams {
     pub tree: Option<String>,
     /// Clicks the link or button with this text or label.
     pub click: Option<String>,
-    /// Types `text` in the field with this label or placeholder (`fields` in the answer).
+    /// Types `text` in the field with this label, placeholder or value (`fields` in the answer).
+    /// In a viewer, its page number field (“/ 340”) with `enter` goes straight to a view: better
+    /// than many clicks on next or previous.
     pub field: Option<String>,
     pub text: Option<String>,
     /// After typing: presses Enter (submits the form).

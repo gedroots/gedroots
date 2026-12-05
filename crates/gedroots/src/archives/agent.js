@@ -22,17 +22,31 @@
     return out;
   };
   const all = (sel) => docs().flatMap((d) => [...d.querySelectorAll(sel)]);
+  const usable = (e) => visible(e) && !e.closest('[disabled], [aria-disabled=true], .disabled');
   const fold = (s) => clean(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const CLICKABLE = 'a[href], button, [role=button], [role=link], [role=tab], input[type=submit], input[type=button], [onclick], [aria-label][tabindex]';
   const FIELDS = 'input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=checkbox]):not([type=radio]), textarea, select';
   // The element named `text`: same words first, then its label or tooltip, then containing them.
   const find = (sel, text, label) => {
     const t = fold(text);
-    const els = all(sel).filter(visible);
+    // A disabled control does nothing for the user: a viewer's “next batch” arrow, greyed out, is
+    // named like its “next view” arrow.
+    const els = all(sel).filter(usable);
     const names = (e) => [label(e), e.getAttribute('aria-label'), e.title, e.placeholder, e.name].filter(Boolean).map(fold);
     return els.find((e) => names(e).includes(t)) || els.find((e) => names(e).some((n) => n.includes(t)));
   };
-  const fieldLabel = (e) => clean((e.labels && e.labels[0] && e.labels[0].innerText) || e.placeholder || e.getAttribute('aria-label') || e.name);
+  // A field without a label is named by the text around it: a viewer's page number reads “/ 340”.
+  const around = (e) => {
+    for (let p = e.parentElement, i = 0; p && i < 3; p = p.parentElement, i++) {
+      const t = clean(p.innerText);
+      if (t && t.length <= 40) return t;
+    }
+    return '';
+  };
+  const fieldLabel = (e) =>
+    clean((e.labels && e.labels[0] && e.labels[0].innerText) || e.placeholder || e.getAttribute('aria-label') || e.title || e.name || around(e));
+  // A field is found by its label, else by what it holds (the agent sees both in `fields`).
+  const findField = (text) => find(FIELDS, text, fieldLabel) || all(FIELDS).filter(visible).find((e) => fold(e.value) === fold(text));
 
   const post = (o) => window.ipc.postMessage(JSON.stringify(o));
   const acted = (done) => post({ kind: 'acted', done });
@@ -47,7 +61,7 @@
       el.click();
     },
     type(field, text, enter) {
-      const el = find(FIELDS, field, fieldLabel);
+      const el = findField(field);
       if (!el) return failed('no field “' + field + '” on the page');
       el.focus();
       // As typed: the value through the element's own setter, so that the page's framework sees it.
@@ -76,7 +90,7 @@
         .map((a) => ({ text: name(a).slice(0, 100), url: a.href }))
         .filter((l) => l.text && /^https?:/.test(l.url))
         .slice(0, 80);
-      const buttons = [...new Set(all('button, [role=button], [role=tab], input[type=submit], input[type=button]').filter(visible).map(name).filter(Boolean).map((s) => s.slice(0, 60)))].slice(0, 50);
+      const buttons = [...new Set(all('button, [role=button], [role=tab], input[type=submit], input[type=button]').filter(usable).map(name).filter(Boolean).map((s) => s.slice(0, 60)))].slice(0, 50);
       // With what they hold: a viewer's page number (“12” of “/ 340”) is in a field.
       const seen = new Set();
       const fields = all(FIELDS)
