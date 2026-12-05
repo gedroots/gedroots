@@ -93,6 +93,9 @@ cmd:
   bring_all_to_front:
     en: Bring All to Front
     fr: Tout ramener au premier plan
+  show_archives:
+    en: Archives
+    fr: Archives
   open:
     en: Open…
     fr: Ouvrir…
