@@ -34,6 +34,10 @@ pub const EMBEDDED: bool =
 const BAR: f32 = 44.;
 /// Height of the address field and of Enter Record….
 const FIELD: f32 = 28.;
+/// Height of the tab bar, shown from two tabs on.
+const TABS: f32 = 32.;
+/// Tabs that keep their page loaded: a page costs 100 to 200 MB; the others reload when shown.
+const LIVE: usize = 4;
 
 /// Opens `url` in the Archives window, or in the system's browser when this build or session has
 /// no embedded engine. The links of the tree go through here.
@@ -46,7 +50,7 @@ pub fn open(url: Option<String>, cx: &mut App) {
     if let Some((handle, view)) = cx.try_global::<Open>().and_then(|o| o.0.clone()) {
         let shown = cx.update_window(handle, |_, window, cx| {
             if let Some(url) = &url {
-                let _ = view.update(cx, |a, cx| a.load(url, window, cx));
+                let _ = view.update(cx, |a, cx| a.open_url(url, window, cx));
             }
             window.activate_window();
         });
@@ -73,7 +77,7 @@ pub fn open(url: Option<String>, cx: &mut App) {
     let opened = gpui_kit::open_window(options, cx, move |window, cx| cx.new(|cx| Archives::new(start, window, cx)));
     let Ok((handle, view)) = opened else { return fallback(url, cx) };
     // No web view could be made (a Wayland session…): the system's browser instead.
-    if view.read(cx).page.is_none() {
+    if view.read(cx).web.is_none() {
         let _ = cx.update_window(handle, |_, window, _| window.remove_window());
         return fallback(url, cx);
     }
@@ -127,18 +131,48 @@ enum Message {
         #[serde(default)]
         url: String,
     },
+    /// A tab shortcut pressed while the page has the keyboard: `t`, `w`, `next` or `previous`.
+    Key { key: String },
 }
 
-pub struct Archives {
+/// A tab: its page, or only its address while unloaded.
+struct Tab {
+    id: u64,
     page: Option<engine::Page>,
-    address: Entity<InputState>,
-    title: String,
     url: String,
-    /// The address field shows the address being typed; otherwise, the archive and the register.
-    editing: bool,
+    title: String,
     /// Enter Record… is getting the image.
     capturing: bool,
     message: Option<(SharedString, bool)>,
+    /// When it was last shown, to unload the oldest.
+    shown: u64,
+}
+
+impl Tab {
+    /// Its name in the tab bar: the register, else the page's title or site.
+    fn label(&self) -> SharedString {
+        if self.url.is_empty() || self.url == "about:blank" {
+            return t!("archives.new_tab").into();
+        }
+        let place = Place::of(self.url.as_str(), self.title.as_str());
+        place.register.unwrap_or(place.source).into()
+    }
+}
+
+pub struct Archives {
+    /// The web engine's session, shared by the tabs; none when no web view can be made.
+    web: Option<engine::Web>,
+    tabs: Vec<Tab>,
+    active: usize,
+    next_id: u64,
+    clock: u64,
+    tx: async_channel::Sender<(u64, PageEvent)>,
+    address: Entity<InputState>,
+    /// The address field shows the address being typed; otherwise, the archive and the register.
+    editing: bool,
+    focus: FocusHandle,
+    /// The tab under the pointer, which shows its ✕.
+    hovered: Option<usize>,
     _subs: Vec<Subscription>,
     _tasks: Vec<Task<()>>,
 }
@@ -146,10 +180,9 @@ pub struct Archives {
 impl Archives {
     fn new(url: Option<String>, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let address = cx.new(|cx| InputState::new(window, cx).placeholder(t!("archives.address")));
-        let (tx, rx) = async_channel::unbounded::<PageEvent>();
-        let start = url.clone().unwrap_or_else(|| "about:blank".into());
-        let page = match engine::Page::new(&start, window, tx) {
-            Ok(p) => Some(p),
+        let (tx, rx) = async_channel::unbounded::<(u64, PageEvent)>();
+        let web = match engine::Web::new() {
+            Ok(w) => Some(w),
             Err(e) => {
                 eprintln!("archives: no web view ({e})");
                 None
@@ -157,8 +190,8 @@ impl Archives {
         };
         let mut tasks = Vec::new();
         tasks.push(cx.spawn_in(window, async move |this, cx| {
-            while let Ok(ev) = rx.recv().await {
-                if this.update_in(cx, |a, window, cx| a.on_page(ev, window, cx)).is_err() {
+            while let Ok((tab, ev)) = rx.recv().await {
+                if this.update_in(cx, |a, window, cx| a.on_page(tab, ev, window, cx)).is_err() {
                     break;
                 }
             }
@@ -180,26 +213,134 @@ impl Archives {
             }),
             cx.observe_window_appearance(window, |_, window, cx| theme::sync(window, cx)),
         ];
-        Self {
-            page,
+        let mut this = Self {
+            web,
+            tabs: Vec::new(),
+            active: 0,
+            next_id: 0,
+            clock: 0,
+            tx,
             address,
-            title: String::new(),
-            url: url.unwrap_or_default(),
             editing: false,
-            capturing: false,
-            message: None,
+            focus: cx.focus_handle(),
+            hovered: None,
             _subs: subs,
             _tasks: tasks,
+        };
+        this.new_tab(url.as_deref(), window, cx);
+        this
+    }
+
+    fn tab(&self) -> &Tab {
+        &self.tabs[self.active]
+    }
+
+    fn tab_mut(&mut self) -> &mut Tab {
+        &mut self.tabs[self.active]
+    }
+
+    /// A link of the tree: in the tab in front when it shows nothing yet, otherwise in a new tab.
+    fn open_url(&mut self, url: &str, window: &mut Window, cx: &mut Context<Self>) {
+        let blank = self.tabs.get(self.active).is_some_and(|t| t.url.is_empty() || t.url == "about:blank");
+        if blank {
+            self.load(url, window, cx);
+        } else {
+            self.new_tab(Some(url), window, cx);
         }
     }
 
+    /// ⌘T: a new tab after the one in front, on `url` or with the address field to type one.
+    fn new_tab(&mut self, url: Option<&str>, window: &mut Window, cx: &mut Context<Self>) {
+        self.next_id += 1;
+        let tab = Tab {
+            id: self.next_id,
+            page: None,
+            url: url.unwrap_or_default().to_string(),
+            title: String::new(),
+            capturing: false,
+            message: None,
+            shown: 0,
+        };
+        let at = if self.tabs.is_empty() { 0 } else { self.active + 1 };
+        self.tabs.insert(at, tab);
+        self.activate(at, window, cx);
+        if url.is_none() {
+            self.edit_address(window, cx);
+        }
+    }
+
+    /// ⌘W: closes the tab, and the window with its last tab.
+    fn close_tab(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if i >= self.tabs.len() {
+            return;
+        }
+        self.tabs.remove(i);
+        self.hovered = None;
+        if self.tabs.is_empty() {
+            window.remove_window();
+            return;
+        }
+        let next =
+            if i < self.active || self.active >= self.tabs.len() { self.active.saturating_sub(1) } else { self.active };
+        self.activate(next.min(self.tabs.len() - 1), window, cx);
+    }
+
+    /// ⌃Tab, ⌃⇧Tab.
+    fn cycle(&mut self, by: isize, window: &mut Window, cx: &mut Context<Self>) {
+        let n = self.tabs.len() as isize;
+        if n > 1 {
+            self.activate((self.active as isize + by).rem_euclid(n) as usize, window, cx);
+        }
+    }
+
+    /// Brings tab `i` in front: its page is made again if it was unloaded, the others are
+    /// hidden, and the pages beyond [`LIVE`] that were shown least recently are unloaded.
+    fn activate(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.active = i;
+        self.clock += 1;
+        let clock = self.clock;
+        let tx = self.tx.clone();
+        let Some(web) = self.web.as_mut() else { return };
+        let tab = &mut self.tabs[i];
+        tab.shown = clock;
+        if tab.page.is_none() {
+            let start = if tab.url.is_empty() { "about:blank".to_string() } else { tab.url.clone() };
+            match engine::Page::new(&start, window, web, tab.id, tx) {
+                Ok(p) => tab.page = Some(p),
+                Err(e) => tab.message = Some((t!("archives.capture_failed", error = e).into(), true)),
+            }
+        }
+        for (j, t) in self.tabs.iter().enumerate() {
+            if let Some(p) = &t.page {
+                p.set_visible(j == i);
+            }
+        }
+        let mut live: Vec<(u64, usize)> =
+            self.tabs.iter().enumerate().filter(|(_, t)| t.page.is_some()).map(|(j, t)| (t.shown, j)).collect();
+        live.sort();
+        for &(_, j) in live.iter().take(live.len().saturating_sub(LIVE)) {
+            if j != i {
+                let t = &mut self.tabs[j];
+                if let Some(url) = t.page.as_ref().and_then(|p| p.url()) {
+                    t.url = url;
+                }
+                t.page = None;
+            }
+        }
+        self.editing = false;
+        let url = self.tabs[i].url.clone();
+        self.address.update(cx, |s, cx| s.set_value(url, window, cx));
+        cx.notify();
+    }
+
     fn load(&mut self, url: &str, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(p) = &self.page {
+        let tab = self.tab_mut();
+        if let Some(p) = &tab.page {
             p.load(url);
         }
-        self.url = url.to_string();
+        tab.url = url.to_string();
+        tab.message = None;
         self.address.update(cx, |s, cx| s.set_value(url.to_string(), window, cx));
-        self.message = None;
         cx.notify();
     }
 
@@ -216,36 +357,45 @@ impl Archives {
     fn stop_editing(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.editing {
             self.editing = false;
-            let url = self.url.clone();
+            let url = self.tab().url.clone();
             self.address.update(cx, |s, cx| s.set_value(url, window, cx));
             cx.notify();
         }
     }
 
-    fn on_page(&mut self, ev: PageEvent, window: &mut Window, cx: &mut Context<Self>) {
+    fn on_page(&mut self, id: u64, ev: PageEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(i) = self.tabs.iter().position(|t| t.id == id) else { return };
+        let front = i == self.active;
         match ev {
             PageEvent::Loaded(url) => {
-                self.url = url.clone();
-                if !self.address.read(cx).focus_handle(cx).is_focused(window) {
+                self.tabs[i].url = url.clone();
+                if front && !self.address.read(cx).focus_handle(cx).is_focused(window) {
                     self.address.update(cx, |s, cx| s.set_value(url, window, cx));
                 }
-                cx.notify();
             }
-            PageEvent::Title(title) => {
-                self.title = title;
-                cx.notify();
-            }
-            PageEvent::NewWindow(url) => self.load(&url, window, cx),
+            PageEvent::Title(title) => self.tabs[i].title = title,
+            // A link to a new window (`target="_blank"`): a new tab, as browsers do.
+            PageEvent::NewWindow(url) => self.new_tab(Some(&url), window, cx),
             PageEvent::Message(json) => match serde_json::from_str::<Message>(&json) {
+                Ok(Message::Key { key }) => match key.as_str() {
+                    "t" => self.new_tab(None, window, cx),
+                    "w" => self.close_tab(self.active, window, cx),
+                    "next" => self.cycle(1, window, cx),
+                    "previous" => self.cycle(-1, window, cx),
+                    _ => {}
+                },
                 Ok(Message::Capture { ok, url, .. }) if ok && !url.is_empty() => {
                     let task = cx.background_executor().spawn(async move { download_image(&url) });
                     cx.spawn(async move |this, cx| {
                         let got = task.await;
                         let _ = this.update(cx, |this, cx| {
-                            this.capturing = false;
+                            let Some(i) = this.tabs.iter().position(|t| t.id == id) else { return };
+                            this.tabs[i].capturing = false;
                             match got {
-                                Ok((bytes, format)) => this.enter_record(&bytes, format, "file", cx),
-                                Err(e) => this.message = Some((t!("archives.capture_failed", error = e).into(), true)),
+                                Ok((bytes, format)) => this.enter_record(i, &bytes, format, "file", cx),
+                                Err(e) => {
+                                    this.tabs[i].message = Some((t!("archives.capture_failed", error = e).into(), true))
+                                }
                             }
                             cx.notify();
                         });
@@ -253,11 +403,13 @@ impl Archives {
                     .detach();
                 }
                 Ok(Message::Capture { ok, via, mime, data, error, .. }) => {
-                    self.capturing = false;
+                    self.tabs[i].capturing = false;
                     match ok.then(|| image_of(&mime, &data)).flatten() {
-                        Some((bytes, format)) => self.enter_record(&bytes, format, &via, cx),
-                        None if error.is_empty() => self.message = Some((t!("archives.no_image").into(), true)),
-                        None => self.message = Some((t!("archives.capture_failed", error = error).into(), true)),
+                        Some((bytes, format)) => self.enter_record(i, &bytes, format, &via, cx),
+                        None if error.is_empty() => self.tabs[i].message = Some((t!("archives.no_image").into(), true)),
+                        None => {
+                            self.tabs[i].message = Some((t!("archives.capture_failed", error = error).into(), true))
+                        }
                     }
                 }
                 Err(_) => {}
@@ -267,41 +419,43 @@ impl Archives {
     }
 
     /// Hands the image to Record Entry in the window of the tree last in front.
-    fn enter_record(&mut self, bytes: &[u8], format: ImageFormat, via: &str, cx: &mut Context<Self>) {
+    fn enter_record(&mut self, i: usize, bytes: &[u8], format: ImageFormat, via: &str, cx: &mut Context<Self>) {
         let path = match crate::pasted::store(bytes, format) {
             Ok(p) => p,
             Err(e) => {
-                self.message = Some((t!("archives.capture_failed", error = e).into(), true));
+                self.tabs[i].message = Some((t!("archives.capture_failed", error = e).into(), true));
                 return;
             }
         };
         let Some((window, ws)) = crate::windows::front_workspace(cx) else {
-            self.message = Some((t!("archives.no_tree").into(), true));
+            self.tabs[i].message = Some((t!("archives.no_tree").into(), true));
             return;
         };
-        let url = self.url.clone();
+        let url = self.tabs[i].url.clone();
         let _ = cx.update_window(window, |_, window, cx| {
             let _ = ws.update(cx, |ws, cx| ws.enter_record_from_page(vec![path], url, window, cx));
         });
         crate::windows::bring_to_front(window, cx);
-        self.message =
+        self.tabs[i].message =
             Some((if via == "screen" { t!("archives.taken_screen") } else { t!("archives.taken") }.into(), false));
     }
 
     fn capture(&mut self, cx: &mut Context<Self>) {
-        let Some(p) = &self.page else { return };
+        let tab = self.tab_mut();
+        let Some(p) = &tab.page else { return };
         if let Some(url) = p.url() {
-            self.url = url;
+            tab.url = url;
         }
-        self.capturing = true;
-        self.message = None;
         p.run(engine::CAPTURE_JS);
+        tab.capturing = true;
+        tab.message = None;
         cx.notify();
     }
 
     fn render_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let mac = cfg!(target_os = "macos");
-        let can = self.page.is_some();
+        let can = self.tab().page.is_some();
+        let capturing = self.tab().capturing;
         h_flex()
             .h(px(BAR))
             .flex_none()
@@ -322,7 +476,7 @@ impl Archives {
                     .tooltip(t!("archives.back"))
                     .disabled(!can)
                     .on_click(cx.listener(|this, _, _, _| {
-                        if let Some(p) = &this.page {
+                        if let Some(p) = &this.tab().page {
                             p.run("history.back()");
                         }
                     })),
@@ -335,12 +489,12 @@ impl Archives {
                     .tooltip(t!("archives.forward"))
                     .disabled(!can)
                     .on_click(cx.listener(|this, _, _, _| {
-                        if let Some(p) = &this.page {
+                        if let Some(p) = &this.tab().page {
                             p.run("history.forward()");
                         }
                     })),
             )
-            .child(div().flex_1().min_w_0().px_1().child(if self.editing || self.url.is_empty() {
+            .child(div().flex_1().min_w_0().px_1().child(if self.editing || self.tab().url.is_empty() {
                 Input::new(&self.address).small().h(px(FIELD)).px(px(10.)).rounded(theme::RADIUS_SM).into_any_element()
             } else {
                 self.render_place(cx).into_any_element()
@@ -352,8 +506,8 @@ impl Archives {
                     .px_3()
                     .rounded(theme::RADIUS_SM)
                     .label(t!("archives.enter_record"))
-                    .loading(self.capturing)
-                    .disabled(!can || self.capturing)
+                    .loading(capturing)
+                    .disabled(!can || capturing)
                     .on_click(cx.listener(|this, _, _, cx| this.capture(cx))),
             )
     }
@@ -363,7 +517,7 @@ impl Archives {
     /// The address at rest, as a genealogist reads it: the archive, then the register (from the
     /// page's title), the rest of the title quieter. A click shows the address itself.
     fn render_place(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let place = Place::of(&self.url, &self.title);
+        let place = Place::of(&self.tab().url, &self.tab().title);
         h_flex()
             .id("archives-place")
             .h(px(FIELD))
@@ -378,7 +532,7 @@ impl Archives {
             .bg(theme::bg())
             .cursor_text()
             .tooltip({
-                let url = self.url.clone();
+                let url = self.tab().url.clone();
                 move |window, cx| gpui_kit::component::tooltip::Tooltip::new(url.clone()).build(window, cx)
             })
             // On release, so that the click does not place the caret in the field it opens.
@@ -467,20 +621,109 @@ fn atlas_region(site: &str) -> Option<String> {
     })
 }
 
+impl Archives {
+    /// The tabs, from two on, as in Safari: each one's register or site, ✕ on the one in front and
+    /// on hover, + at the end.
+    fn render_tabs(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        h_flex()
+            .h(px(TABS))
+            .flex_none()
+            .w_full()
+            .px_2()
+            .bg(theme::surface())
+            .border_b_1()
+            .border_color(theme::border())
+            .children(self.tabs.iter().enumerate().map(|(i, tab)| {
+                let front = i == self.active;
+                h_flex()
+                    .id(("archives-tab", tab.id))
+                    .h_full()
+                    .flex_1()
+                    .min_w_0()
+                    .max_w(px(260.))
+                    .pl_3()
+                    .pr_1()
+                    .gap_1()
+                    .border_r_1()
+                    .border_color(theme::border())
+                    .text_xs()
+                    .when(front, |d| d.bg(theme::bg()).font_weight(FontWeight::MEDIUM))
+                    .when(!front, |d| d.text_color(theme::muted()).hover(|d| d.bg(theme::hover())))
+                    .on_click(cx.listener(move |this, _, window, cx| this.activate(i, window, cx)))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .overflow_hidden()
+                            .whitespace_nowrap()
+                            .text_ellipsis()
+                            .child(tab.label()),
+                    )
+                    .on_hover(cx.listener(move |this, hover: &bool, _, cx| {
+                        this.hovered = if *hover { Some(i) } else { this.hovered.filter(|&h| h != i) };
+                        cx.notify();
+                    }))
+                    .when(front || self.hovered == Some(i), |d| {
+                        d.child(
+                            Button::new(("archives-close", tab.id))
+                                .ghost()
+                                .xsmall()
+                                .icon(IconName::Close)
+                                .tooltip(t!("archives.close_tab"))
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    cx.stop_propagation();
+                                    this.close_tab(i, window, cx);
+                                })),
+                        )
+                    })
+            }))
+            .child(
+                Button::new("archives-new-tab")
+                    .ghost()
+                    .xsmall()
+                    .ml_1()
+                    .icon(IconName::Plus)
+                    .tooltip(t!("archives.new_tab"))
+                    .on_click(cx.listener(|this, _, window, cx| this.new_tab(None, window, cx))),
+            )
+    }
+
+    /// The tab shortcuts while the bar has the keyboard (the page sends its own, see init.js).
+    fn on_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let k = &ev.keystroke;
+        let m = &k.modifiers;
+        if m.secondary(cx) && !m.alt && !m.shift && k.key == "t" {
+            self.new_tab(None, window, cx);
+        } else if m.secondary(cx) && !m.alt && !m.shift && k.key == "w" {
+            self.close_tab(self.active, window, cx);
+        } else if m.control && k.key == "tab" {
+            self.cycle(if m.shift { -1 } else { 1 }, window, cx);
+        } else {
+            return;
+        }
+        cx.stop_propagation();
+    }
+}
+
 impl Render for Archives {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let message = self.message.clone();
-        // Below the bar (and the message, when there is one), the page.
-        let top = BAR + if message.is_some() { 26. } else { 0. };
-        if let Some(p) = &self.page {
+        let message = self.tab().message.clone();
+        let tabs = self.tabs.len() > 1;
+        // Below the bar, the tabs and the message, the page.
+        let top = BAR + if tabs { TABS } else { 0. } + if message.is_some() { 26. } else { 0. };
+        if let Some(p) = &self.tab().page {
             p.place(top, window.viewport_size());
         }
         v_flex()
+            .key_context("Archives")
+            .track_focus(&self.focus)
+            .on_key_down(cx.listener(Self::on_key))
             .size_full()
             .bg(theme::bg())
             .text_color(theme::text())
             .text_sm()
             .child(self.render_bar(cx))
+            .when(tabs, |d| d.child(self.render_tabs(cx)))
             .when_some(message, |d, (text, error)| {
                 d.child(
                     div()
@@ -494,7 +737,7 @@ impl Render for Archives {
                         .child(text),
                 )
             })
-            .when(self.page.is_none(), |d| {
+            .when(self.tab().page.is_none(), |d| {
                 d.child(
                     div()
                         .flex_1()
@@ -564,9 +807,23 @@ mod engine {
     pub const INIT_JS: &str = include_str!("archives/init.js");
     pub const CAPTURE_JS: &str = include_str!("archives/capture.js");
 
+    /// The session of the pages: sign-ins and accepted conditions, kept from one launch to the
+    /// next and shared by the tabs.
+    pub struct Web {
+        context: WebContext,
+    }
+
+    impl Web {
+        pub fn new() -> Result<Self, String> {
+            #[cfg(target_os = "linux")]
+            gtk::init().map_err(|e| e.to_string())?;
+            let dir = dirs::data_dir().map(|d| d.join("GEDRoots").join("archives"));
+            Ok(Self { context: WebContext::new(dir) })
+        }
+    }
+
     pub struct Page {
         view: WebView,
-        _context: WebContext,
     }
 
     /// The window as wry wants it. On X11, GPUI gives an XCB handle and wry reads only the window
@@ -588,14 +845,15 @@ mod engine {
     }
 
     impl Page {
-        pub fn new(url: &str, window: &Window, tx: async_channel::Sender<PageEvent>) -> Result<Self, String> {
-            #[cfg(target_os = "linux")]
-            gtk::init().map_err(|e| e.to_string())?;
-            // The archives' sign-ins and accepted conditions stay from one session to the next.
-            let dir = dirs::data_dir().map(|d| d.join("GEDRoots").join("archives"));
-            let mut context = WebContext::new(dir);
+        pub fn new(
+            url: &str,
+            window: &Window,
+            web: &mut Web,
+            id: u64,
+            tx: async_channel::Sender<(u64, PageEvent)>,
+        ) -> Result<Self, String> {
             let (t1, t2, t3, t4) = (tx.clone(), tx.clone(), tx.clone(), tx);
-            let view = WebViewBuilder::new_with_web_context(&mut context)
+            let view = WebViewBuilder::new_with_web_context(&mut web.context)
                 .with_url(url)
                 .with_bounds(Rect {
                     position: LogicalPosition::new(0., super::BAR as f64).into(),
@@ -603,23 +861,27 @@ mod engine {
                 })
                 .with_initialization_script(INIT_JS)
                 .with_ipc_handler(move |req| {
-                    let _ = t1.try_send(PageEvent::Message(req.into_body()));
+                    let _ = t1.try_send((id, PageEvent::Message(req.into_body())));
                 })
                 .with_on_page_load_handler(move |ev, url| {
                     if matches!(ev, PageLoadEvent::Finished) {
-                        let _ = t2.try_send(PageEvent::Loaded(url));
+                        let _ = t2.try_send((id, PageEvent::Loaded(url)));
                     }
                 })
                 .with_document_title_changed_handler(move |title| {
-                    let _ = t3.try_send(PageEvent::Title(title));
+                    let _ = t3.try_send((id, PageEvent::Title(title)));
                 })
                 .with_new_window_req_handler(move |url, _| {
-                    let _ = t4.try_send(PageEvent::NewWindow(url));
+                    let _ = t4.try_send((id, PageEvent::NewWindow(url)));
                     NewWindowResponse::Deny
                 })
                 .build_as_child(&Parent(window))
                 .map_err(|e| e.to_string())?;
-            Ok(Self { view, _context: context })
+            Ok(Self { view })
+        }
+
+        pub fn set_visible(&self, visible: bool) {
+            let _ = self.view.set_visible(visible);
         }
 
         pub fn load(&self, url: &str) {
@@ -673,12 +935,27 @@ mod engine {
 
     pub const CAPTURE_JS: &str = "";
 
+    pub struct Web;
+
+    impl Web {
+        pub fn new() -> Result<Self, String> {
+            Err("no web engine in this build".into())
+        }
+    }
+
     pub struct Page;
 
     impl Page {
-        pub fn new(_: &str, _: &Window, _: async_channel::Sender<PageEvent>) -> Result<Self, String> {
+        pub fn new(
+            _: &str,
+            _: &Window,
+            _: &mut Web,
+            _: u64,
+            _: async_channel::Sender<(u64, PageEvent)>,
+        ) -> Result<Self, String> {
             Err("no web engine in this build".into())
         }
+        pub fn set_visible(&self, _: bool) {}
         pub fn load(&self, _: &str) {}
         pub fn run(&self, _: &str) {}
         pub fn url(&self) -> Option<String> {
@@ -731,7 +1008,7 @@ mod tests {
         let m: Message =
             serde_json::from_str(r#"{"kind":"capture","ok":true,"via":"iiif","mime":"image/jpeg","data":"/9j/"}"#)
                 .unwrap();
-        let Message::Capture { ok, via, mime, data, .. } = m;
+        let Message::Capture { ok, via, mime, data, .. } = m else { panic!() };
         assert!(ok && via == "iiif");
         assert_eq!(image_of(&mime, &data).map(|(_, f)| f), Some(ImageFormat::Jpeg));
         assert!(image_of("text/html", &data).is_none());

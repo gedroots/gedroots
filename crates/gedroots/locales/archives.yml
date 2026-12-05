@@ -14,6 +14,12 @@ archives:
   forward:
     en: Forward
     fr: Page suivante
+  new_tab:
+    en: New Tab
+    fr: Nouvel onglet
+  close_tab:
+    en: Close Tab
+    fr: Fermer l’onglet
   enter_record:
     en: Enter Record…
     fr: Saisir l’acte…
