@@ -69,6 +69,12 @@ pub enum Request {
     Trees(tokio::sync::oneshot::Sender<Vec<Tree>>),
     /// An agent has just opened a session: the “AI Agents” window updates.
     Connected,
+    /// `browse`: a page in the agent's tab of the Archives window, once settled.
+    Browse(Box<crate::archives::agent::Browse>, crate::archives::agent::Reply<crate::archives::agent::PageRead>),
+    /// `act_image`: the record's image in the agent's tab (its name, its tab, the region).
+    ActImage(String, Option<String>, Option<[f32; 4]>, crate::archives::agent::Reply<crate::archives::agent::Captured>),
+    /// `hand_over`: the agent's tab handed to the user (its name, its tab, the reason).
+    HandOver(String, Option<String>, String, crate::archives::agent::Reply<crate::archives::agent::HandedOver>),
     /// What an agent is doing, for the Research page (not kept: shown while it works).
     Activity(Activity),
 }
@@ -311,6 +317,17 @@ pub fn install(cx: &mut App) {
                     let _ = reply.send(trees);
                 }
                 Request::Connected => cx.update(|cx| cx.refresh_windows()),
+                Request::Browse(b, reply) => cx.update(|cx| {
+                    // A lead's tab belongs to its tree's window (Enter Record… goes there).
+                    let ws = b.lead.as_ref().and_then(|_| workspace(tree, cx).ok()).map(|w| w.downgrade());
+                    crate::archives::agent::browse(*b, ws, reply, cx);
+                }),
+                Request::ActImage(agent, tab, region, reply) => {
+                    cx.update(|cx| crate::archives::agent::act_image(agent, tab, region, reply, cx))
+                }
+                Request::HandOver(agent, tab, reason, reply) => {
+                    cx.update(|cx| crate::archives::agent::hand_over(agent, tab, reason, reply, cx))
+                }
                 Request::Activity(a) => {
                     let _ =
                         cx.update(|cx| workspace(tree, cx).map(|ws| ws.update(cx, |ws, cx| ws.agent_activity(a, cx))));

@@ -104,6 +104,55 @@ pub enum NoteKind {
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
+pub struct BrowseParams {
+    /// Your tab (`t3`, from a previous answer): to act in it or read it again. Without it, `url` or
+    /// the lead opens a tab of your own, and an action goes to the tab you last used.
+    pub tab: Option<String>,
+    /// Page to open.
+    pub url: Option<String>,
+    /// A lead to search: its person's id (for a marriage, either spouse) and `goal`, as
+    /// `resume_research` gives them. Opens the `link` of its `where_to_look` in the lead's tab.
+    pub person: Option<String>,
+    pub goal: Option<Goal>,
+    /// For a marriage of someone with several unions: the spouse's id.
+    pub spouse: Option<String>,
+    /// Which `where_to_look` entry of the lead, from 0 (default: the first with a `link`).
+    #[serde(rename = "where")]
+    pub where_index: Option<usize>,
+    /// Tree of the lead, as `file_context` names it in `trees`, when several are open.
+    pub tree: Option<String>,
+    /// Clicks the link or button with this text or label.
+    pub click: Option<String>,
+    /// Types `text` in the field with this label or placeholder (`fields` in the answer).
+    pub field: Option<String>,
+    pub text: Option<String>,
+    /// After typing: presses Enter (submits the form).
+    pub enter: Option<bool>,
+    /// Goes back to the previous page.
+    pub back: Option<bool>,
+    /// Where the page's text starts in the answer, to read a long page further (`length`).
+    pub from: Option<usize>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct ActImageParams {
+    /// Your tab, from `browse`.
+    pub tab: Option<String>,
+    /// Only this part of the image, at full resolution: [x, y, width, height], each from 0 to 1 (a
+    /// margin, a signature, a name you could not read).
+    pub region: Option<[f32; 4]>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct HandOverParams {
+    /// Your tab, from `browse`.
+    pub tab: Option<String>,
+    /// What the user must do and why, in one sentence, in the tree's language: shown above the
+    /// page (“The archives ask to prove you are not a robot before showing the register”).
+    pub reason: String,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
 pub struct NoteParams {
     /// Tree to work on, as `file_context` names it in `trees`, when several are open (default: the one in
     /// front in GEDRoots).
@@ -1280,7 +1329,124 @@ impl GedrootsMcp {
         rx.await.map_err(|_| "GEDRoots is closing".to_string())??;
         Ok(Json(apps::Opened { shown: true }))
     }
+
+    #[tool(
+        name = "browse",
+        description = "Browses the archives in GEDRoots' Archives window, in tabs of your own that the user sees (marked ✦), with the user's session: reuse conditions already accepted, their sign-ins. Prefer it to any other browser for archive sites: it reads the viewers and gives the original images (`act_image`). Open a page with `url`, or a lead with `person` and `goal` (opens its where-to-look `link` in the lead's tab); then act in your `tab`: `click` (text or label of a link or button), `field` + `text` (+ `enter`), `back`, or nothing to read it again. Answers once the page has settled: address, title, archive and register, the text (8000 characters from `from`), links, buttons and fields. One action at a time per tab: wait for the answer before the next; use several tabs for several registers. If the user took the tab over, wait for them. Never type a password or anything personal.",
+        annotations(read_only_hint = false, destructive_hint = false, idempotent_hint = false, open_world_hint = true)
+    )]
+    async fn browse(
+        &self,
+        Parameters(p): Parameters<BrowseParams>,
+    ) -> Result<Json<crate::archives::agent::PageRead>, String> {
+        use crate::archives::agent::{Browse, LeadAsk};
+        let lead = match (&p.person, p.goal) {
+            (Some(person), Some(goal)) => {
+                let s = self.snapshot(p.tree.as_deref()).await?;
+                let x = person_id(&s, person)?;
+                let spouse = person_opt(&s, p.spouse.as_deref())?;
+                let (_, family) = owner(&s.ged, &x, goal, spouse.as_deref())?;
+                let lead = s.ged.lead(&x, goal, family.as_deref(), current_year())?;
+                let url = match p.where_index {
+                    Some(n) => lead
+                        .where_to_look
+                        .get(n)
+                        .ok_or_else(|| format!("the lead has {} where_to_look entries", lead.where_to_look.len()))?
+                        .link
+                        .as_ref()
+                        .ok_or("this where_to_look entry has no `link`: open the archive's site with `url`")?
+                        .url
+                        .clone(),
+                    None => lead
+                        .where_to_look
+                        .iter()
+                        .find_map(|w| w.link.as_ref())
+                        .ok_or("no where_to_look entry of this lead has a `link`: open the archive's site with `url`")?
+                        .url
+                        .clone(),
+                };
+                Some(LeadAsk {
+                    url,
+                    key: crate::workspace::lead_key(&lead),
+                    title: crate::workspace::lead_title(&lead),
+                    sosa: lead.sosa,
+                })
+            }
+            (Some(_), None) | (None, Some(_)) => return Err("give a lead's `person` and `goal` together".into()),
+            (None, None) => None,
+        };
+        if p.url.is_some() && lead.is_some() {
+            return Err("give `url` or a lead, not both".into());
+        }
+        if p.text.is_some() && p.field.is_none() {
+            return Err("give the `field` to type `text` in".into());
+        }
+        let b = Browse {
+            agent: self.agent_name(),
+            tab: p.tab,
+            url: p.url.map(|u| u.trim().to_string()).filter(|u| !u.is_empty()),
+            lead,
+            click: p.click,
+            field: p.field,
+            text: p.text,
+            enter: p.enter.unwrap_or(false),
+            back: p.back.unwrap_or(false),
+            from: p.from.unwrap_or(0),
+        };
+        if let Some(u) = &b.url
+            && !(u.starts_with("https://") || u.starts_with("http://"))
+        {
+            return Err("`url` must start with https:// or http://".into());
+        }
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        self.send(p.tree.as_deref(), Request::Browse(Box::new(b), tx))
+            .await
+            .map_err(|_| "GEDRoots is closing".to_string())?;
+        Ok(Json(rx.await.map_err(|_| "the tab was closed".to_string())??))
+    }
+
+    #[tool(
+        name = "act_image",
+        description = "The image of the record shown in your tab, as the user's Enter Record… takes it: the original at full size when the viewer has one (IIIF, image file), otherwise what the screen shows. You see it in the answer (shrunk to 1568 pixels): read it yourself. `region` [x, y, width, height] from 0 to 1 sends that part at full resolution (a margin, a signature). The answer says which view it took (`url`, `title`): check it is the record you mean. Its `file` goes as is to `propose_act`'s `file`, and its `url` to `url`.",
+        annotations(read_only_hint = true, open_world_hint = true)
+    )]
+    async fn act_image(
+        &self,
+        Parameters(p): Parameters<ActImageParams>,
+    ) -> Result<rmcp::model::CallToolResult, String> {
+        use base64::Engine;
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        self.send(None, Request::ActImage(self.agent_name(), p.tab, p.region, tx))
+            .await
+            .map_err(|_| "GEDRoots is closing".to_string())?;
+        let c = rx.await.map_err(|_| "the tab was closed".to_string())??;
+        let image = base64::engine::general_purpose::STANDARD.encode(&c.jpeg);
+        let text = serde_json::to_string(&c).map_err(|e| e.to_string())?;
+        Ok(rmcp::model::CallToolResult::success(vec![
+            rmcp::model::ContentBlock::image(image, "image/jpeg"),
+            rmcp::model::ContentBlock::text(text),
+        ]))
+    }
+
+    #[tool(
+        name = "hand_over",
+        description = "Hands your tab to the user when the site asks what only they may do: a captcha or an anti-bot check, a sign-in, an account, terms GEDRoots did not accept. The tab comes to the front with your `reason` (in the tree's language) and GEDRoots' icon asks for the user's attention. Answers `done` when the user has finished, or `waiting` after 90 seconds: then call it again. Never try to get past these yourself, nor in another browser.",
+        annotations(read_only_hint = true, open_world_hint = false)
+    )]
+    async fn hand_over(
+        &self,
+        Parameters(p): Parameters<HandOverParams>,
+    ) -> Result<Json<crate::archives::agent::HandedOver>, String> {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        self.send(None, Request::HandOver(self.agent_name(), p.tab, p.reason, tx))
+            .await
+            .map_err(|_| "GEDRoots is closing".to_string())?;
+        Ok(Json(rx.await.map_err(|_| "the tab was closed".to_string())??))
+    }
 }
+
+/// The tools of the Archives window, listed only where GEDRoots embeds a web engine.
+const BROWSER_TOOLS: [&str; 3] = ["browse", "act_image", "hand_over"];
 
 /// Instructions given to the agent on connection.
 const INSTRUCTIONS: &str = "GEDRoots is a genealogy app; these tools read the GEDCOM 7 family tree open in \
@@ -1295,8 +1461,10 @@ and the last handoff, the records still to find, and what became of every propos
 with the user's reason). When the user asks for changes on a proposal (`changes_requested`, in `news` or \
 `resume_research`), do what their `note` says before anything else and propose it again with `replaces`. Carry on from there, never search a register twice, note every search with \
 `note_research`, found or not, and before you stop, note a `handoff` on each lead you worked on, with \
-the `next` search. A record you cannot tie to the person is a `clue` (with what speaks for and \
-against), never a note in the tree. Propose each record as soon as you have read it, with your honest \
+the `next` search. Browse the archives with `browse` (GEDRoots' Archives window, with the user's \
+session) when it is listed, take a record's image with `act_image`, and `hand_over` a captcha or a sign-in \
+to the user. A record you cannot tie to the person is a `clue` (with what speaks for and \
+against), never a note in the tree. Propose each act as soon as you have read it, with your honest \
 `quality` and your doubts in `remarks`: the user decides. \
 Ids (I12, F3…) are only for passing between tools: never show them to the user. A person a waiting \
 proposal creates has a temporary id (new-3): link it to name them again. Every answer carries `news` \
@@ -1339,6 +1507,7 @@ impl ServerHandler for GedrootsMcp {
         let ui = self.ui.load(std::sync::atomic::Ordering::Relaxed);
         let mut tools = Self::tool_router().list_all();
         tools.retain(|t| ui || !apps::APP_TOOLS.contains(&t.name.as_ref()));
+        tools.retain(|t| crate::archives::EMBEDDED || !BROWSER_TOOLS.contains(&t.name.as_ref()));
         Ok(rmcp::model::ListToolsResult {
             result_type: Some(rmcp::model::ResultType::COMPLETE),
             tools,
@@ -1547,11 +1716,12 @@ mod tests {
         let (_, _, list) =
             post(port, "secret", Some(&sid), serde_json::json!({"jsonrpc":"2.0","id":2,"method":"tools/list"}));
         let tools = list["result"]["tools"].as_array().expect("tools");
-        assert_eq!(tools.len(), 14);
-        // The proposals only queue a proposal; the research tools write the research log only.
+        assert_eq!(tools.len(), 14 + if crate::archives::EMBEDDED { BROWSER_TOOLS.len() } else { 0 });
+        // The proposals only queue a proposal; the research tools write the research log only;
+        // `browse` changes nothing in the tree (it may send a site's search form).
         let mut writers: Vec<String> = tools
             .iter()
-            .filter(|t| t["annotations"]["readOnlyHint"] != true)
+            .filter(|t| t["annotations"]["readOnlyHint"] != true && t["name"] != "browse")
             .map(|t| t["name"].as_str().unwrap_or_default().to_string())
             .collect();
         writers.sort();
@@ -1723,7 +1893,8 @@ mod tests {
         let (_, _, list) =
             post(port, "secret", Some(&sid), serde_json::json!({"jsonrpc":"2.0","id":2,"method":"tools/list"}));
         let tools = list["result"]["tools"].as_array().expect("tools");
-        assert_eq!(tools.len(), 14 + apps::APP_TOOLS.len());
+        let browser = if crate::archives::EMBEDDED { BROWSER_TOOLS.len() } else { 0 };
+        assert_eq!(tools.len(), 14 + browser + apps::APP_TOOLS.len());
         let tool = |name: &str| tools.iter().find(|t| t["name"] == name).cloned().unwrap_or_default();
         assert_eq!(tool("propose_record")["_meta"]["ui"]["resourceUri"], apps::PROPOSAL_URI, "{list}");
         assert_eq!(tool("read_visualization")["_meta"]["ui"]["resourceUri"], apps::VIZ_URI);
