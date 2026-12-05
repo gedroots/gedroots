@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<style>/*STYLE*/
+.body { display: flex; gap: 14px; }
+.thumb { width: 88px; height: 124px; flex: none; border-radius: var(--border-radius-sm, 6px); object-fit: cover; object-position: top;
+  border: 1px solid var(--color-border-primary, light-dark(#e5e0d6, #3d3d3a)); }
+.main { flex: 1; min-width: 0; }
+table { border-collapse: collapse; margin-top: 8px; width: 100%; }
+td { padding: 2px 0; vertical-align: baseline; }
+td.k { width: 1%; white-space: nowrap; padding-right: 12px; }
+td.v { overflow-wrap: anywhere; }
+.who { font-size: 12px; }
+.tree { display: block; font-size: 12px; }
+td.t { width: 1%; white-space: nowrap; padding-left: 10px; font-size: 12px; text-align: right; }
+.same { color: var(--color-text-secondary, light-dark(#6b6257, #a3a3a3)); }
+.new { color: var(--gr-ok); } .refined { color: var(--gr-warn); } .differs { color: var(--gr-danger); font-weight: 600; }
+tr.differs td.v { font-weight: 500; }
+.more { margin-top: 2px; font-size: 13px; }
+.note { margin-top: 8px; font-size: 13px; padding-left: 8px; border-left: 2px solid currentColor; }
+@media (max-width: 420px) { .thumb { display: none; } }
+</style></head>
+<body><div class="card" id="card" aria-live="polite"></div>
+<script>/*SCRIPT*/
+const root = document.getElementById("card");
+let current = null;
+let timer = null;
+
+function render(c) {
+  current = c;
+  root.replaceChildren();
+  const body = gr.el("div", "body");
+  if (c.image) {
+    const img = gr.el("img", "thumb");
+    img.src = c.image;
+    img.alt = c.image_alt;
+    body.append(img);
+  }
+  const main = gr.el("div", "main");
+  const kind = { waiting: "", saved: "saved", changes_requested: "asked", edited: "saved" }[c.status];
+  main.append(gr.el("div", "badge " + (kind === undefined ? "stopped" : kind), c.status_label));
+  main.append(gr.el("h1", "", c.title));
+  if (c.meta) main.append(gr.el("div", "meta muted", c.meta));
+  if (c.rows.length) {
+    const t = gr.el("table");
+    for (const r of c.rows) {
+      const tr = gr.el("tr", r.tone);
+      const k = gr.el("td", "k muted", r.label);
+      const v = gr.el("td", "v", r.value);
+      if (r.name) v.append(gr.el("span", "who muted", " · " + r.name));
+      if (r.tree) v.append(gr.el("span", "tree muted", r.tree));
+      tr.append(k, v, gr.el("td", "t " + r.tone, r.tag));
+      t.append(tr);
+    }
+    main.append(t);
+  }
+  if (c.more) main.append(gr.el("div", "more muted", c.more));
+  if (c.note) main.append(gr.el("div", "note muted", c.note));
+  body.append(main);
+  root.append(body);
+  if (c.status === "waiting") {
+    const actions = gr.el("div", "actions");
+    const open = gr.el("button", "", c.open);
+    open.onclick = async () => {
+      open.disabled = true;
+      try { await gr.call("open_in_gedroots", { tree: tree, proposal: c.id }); } catch (e) { show(e); }
+      open.disabled = false;
+    };
+    actions.append(open);
+    root.append(actions);
+  }
+}
+
+function show(e) {
+  root.querySelector(".error")?.remove();
+  root.append(gr.el("div", "error", e.message));
+}
+
+let tree = null;
+async function load(id) {
+  try {
+    const c = await gr.call("proposal_card", { tree, id });
+    if (!current || JSON.stringify(c) !== JSON.stringify(current)) render(c);
+    // Follows the decision taken in GEDRoots while it waits.
+    clearTimeout(timer);
+    if (c.status === "waiting") timer = setTimeout(() => load(id), document.hidden ? 15000 : 4000);
+  } catch (e) {
+    if (!current) show(e);
+  }
+}
+
+gr.start({
+  onInput: (args) => { tree = args.tree || null; },
+  onResult: (sc, r) => {
+    const id = sc.id || (sc.result && sc.result.id);
+    if (r.isError || !id) return;
+    load(id);
+  },
+});
+</script></body></html>

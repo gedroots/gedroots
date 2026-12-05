@@ -317,9 +317,9 @@ cmd:
   resume_lead:
     en: Resume Lead
     fr: Reprendre la piste
-  copy_agent_request:
-    en: Copy Request for the Agent
-    fr: Copier la demande pour l’agent
+  ask_agent:
+    en: Ask the Agent
+    fr: Demander à l’agent
   new_source:
     en: New Source
     fr: Nouvelle source

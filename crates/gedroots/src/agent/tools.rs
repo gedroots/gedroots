@@ -8,7 +8,7 @@ use super::book::{self, Books, ProposeChapterParams, ReadBookParams};
 use super::change::{self, ChangeParams, ChangeProposed};
 use super::propose::{self, Decision, ProposeParams};
 use super::viz::{self as visual, ReadVizParams, Visualizations};
-use super::{Ask, Request, Snapshot};
+use super::{Ask, Request, Snapshot, apps};
 use axum::extract::State;
 use axum::http::{StatusCode, header};
 use axum::middleware::Next;
@@ -34,6 +34,8 @@ pub struct GedrootsMcp {
     told: std::sync::Arc<std::sync::Mutex<std::collections::HashMap<String, usize>>>,
     /// Name the session's agent gave when it connected (`clientInfo`).
     agent: std::sync::Arc<std::sync::Mutex<String>>,
+    /// The session's host draws cards in its chat (MCP Apps): it lists the tools they call.
+    ui: std::sync::Arc<std::sync::atomic::AtomicBool>,
     prompt_router: rmcp::handler::server::router::prompt::PromptRouter<Self>,
 }
 
@@ -548,7 +550,13 @@ const NEWS: usize = 20;
 #[tool_router]
 impl GedrootsMcp {
     pub fn new(bridge: async_channel::Sender<Ask>) -> Self {
-        Self { bridge, told: Default::default(), agent: Default::default(), prompt_router: Self::prompt_router() }
+        Self {
+            bridge,
+            told: Default::default(),
+            agent: Default::default(),
+            ui: Default::default(),
+            prompt_router: Self::prompt_router(),
+        }
     }
 
     /// Tells the window what the agent is doing, for its Research page; never waits.
@@ -1060,7 +1068,8 @@ impl GedrootsMcp {
             destructive_hint = false,
             idempotent_hint = false,
             open_world_hint = false
-        )
+        ),
+        meta = super::apps::card(super::apps::PROPOSAL_URI)
     )]
     async fn propose(&self, Parameters(p): Parameters<ProposeParams>) -> Res<Proposed> {
         let tree = p.tree.clone();
@@ -1175,7 +1184,8 @@ impl GedrootsMcp {
     #[tool(
         name = "read_visualization",
         description = "The visualizations GEDRoots draws from the tree. Without `visualization`: the list of them (fan chart coloured by origin, map of the birthplaces, migrations from one generation to the next, distances each generation moved, lifespans, ancestors found per generation, longevity, occupations, births, marriages and deaths by month), what each one shows and when it is worth placing in a family book. With one: its data for a person's ancestors or descendants (default: the root person's ancestors over 8 generations), as the table the app shows beside the drawing, with the legend of its colours and its caption. The figures are computed by GEDRoots: quote them rather than counting yourself.",
-        annotations(read_only_hint = true, open_world_hint = false)
+        annotations(read_only_hint = true, open_world_hint = false),
+        meta = super::apps::card(super::apps::VIZ_URI)
     )]
     async fn read_visualization(&self, Parameters(p): Parameters<ReadVizParams>) -> Res<Visualizations> {
         let s = self.snapshot(p.tree.as_deref()).await?;
@@ -1184,6 +1194,90 @@ impl GedrootsMcp {
         }
         let v = visual::read(&s.ged, &p, current_year())?;
         self.answer(&s, Visualizations { visualizations: None, visualization: Some(v) })
+    }
+
+    #[tool(
+        name = "proposal_card",
+        description = "The card of a proposal in the chat: what saving it writes, or what became of it.",
+        annotations(read_only_hint = true, open_world_hint = false),
+        meta = super::apps::app_only()
+    )]
+    async fn proposal_card(
+        &self,
+        Parameters(p): Parameters<apps::ProposalCardParams>,
+    ) -> Result<Json<apps::ProposalCard>, String> {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        self.send(p.tree.as_deref(), Request::Card(p.id, tx)).await.map_err(|_| "GEDRoots is closing".to_string())?;
+        let mut card = rx.await.map_err(|_| "GEDRoots is closing".to_string())??;
+        if let Some(path) = card.image_path.take() {
+            card.image = tokio::task::spawn_blocking(move || apps::thumbnail(&path)).await.ok().flatten();
+        }
+        Ok(Json(card))
+    }
+
+    #[tool(
+        name = "visualization_card",
+        description = "The card of a visualization in the chat: the drawing, in the host's theme, with its legend.",
+        annotations(read_only_hint = true, open_world_hint = false),
+        meta = super::apps::app_only()
+    )]
+    async fn visualization_card(
+        &self,
+        Parameters(p): Parameters<apps::VizCardParams>,
+    ) -> Result<Json<apps::VizCard>, String> {
+        let s = self.snapshot(p.viz.tree.as_deref()).await?;
+        let palette = if p.dark { gedroots_viz::Palette::DARK } else { gedroots_viz::Palette::LIGHT };
+        let ged = s.ged.clone();
+        tokio::task::spawn_blocking(move || {
+            let d = visual::draw(&ged, &p.viz, current_year(), &palette)?;
+            let name = ged.individual(&d.person).map(|i| i.display_name()).unwrap_or_default();
+            let whose = match d.line {
+                gedroots_viz::Line::Ancestors => crate::t!("agent.card.ancestors", name = name.as_str()),
+                gedroots_viz::Line::Descendants => crate::t!("agent.card.descendants", name = name.as_str()),
+            };
+            let meta = format!("{whose} · {}", crate::t!("agent.card.generations", n = d.generations));
+            Ok(Json(apps::VizCard {
+                title: d.kind.title(),
+                meta,
+                svg: d.figure.svg,
+                caption: d.figure.caption,
+                legend: d
+                    .figure
+                    .legend
+                    .into_iter()
+                    .map(|l| apps::LegendChip { label: l.label, color: l.color, count: l.count, unknown: l.unknown })
+                    .collect(),
+                open: crate::t!("agent.card.open").into_owned(),
+            }))
+        })
+        .await
+        .map_err(|e| e.to_string())?
+    }
+
+    #[tool(
+        name = "open_in_gedroots",
+        description = "A card's button: shows its proposal in To Review, or its visualization, in GEDRoots.",
+        annotations(read_only_hint = true, open_world_hint = false),
+        meta = super::apps::app_only()
+    )]
+    async fn open_in_gedroots(
+        &self,
+        Parameters(p): Parameters<apps::OpenParams>,
+    ) -> Result<Json<apps::Opened>, String> {
+        let show = match (p.proposal, p.visualization) {
+            (Some(id), _) => apps::Show::Proposal(id),
+            (None, Some(kind)) => apps::Show::Visualization {
+                kind,
+                person: p.person.map(|x| x.trim().trim_matches('@').to_string()).filter(|x| !x.is_empty()),
+                line: Some(visual::parse_line(p.line.as_deref())?),
+                generations: p.generations,
+            },
+            (None, None) => return Err("give `proposal` or `visualization`".into()),
+        };
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        self.send(p.tree.as_deref(), Request::Show(show, tx)).await.map_err(|_| "GEDRoots is closing".to_string())?;
+        rx.await.map_err(|_| "GEDRoots is closing".to_string())??;
+        Ok(Json(apps::Opened { shown: true }))
     }
 }
 
@@ -1233,6 +1327,27 @@ impl ServerHandler for GedrootsMcp {
         .with_instructions(INSTRUCTIONS.to_string())
     }
 
+    /// The tools, without those only the cards call when the host draws none.
+    async fn list_tools(
+        &self,
+        _request: Option<rmcp::model::PaginatedRequestParams>,
+        context: rmcp::service::RequestContext<rmcp::RoleServer>,
+    ) -> Result<rmcp::model::ListToolsResult, rmcp::ErrorData> {
+        let cache_hints =
+            context.protocol_version().is_some_and(|version| version >= rmcp::model::ProtocolVersion::V_2026_07_28);
+        let ui = self.ui.load(std::sync::atomic::Ordering::Relaxed);
+        let mut tools = Self::tool_router().list_all();
+        tools.retain(|t| ui || !apps::APP_TOOLS.contains(&t.name.as_ref()));
+        Ok(rmcp::model::ListToolsResult {
+            result_type: Some(rmcp::model::ResultType::COMPLETE),
+            tools,
+            meta: None,
+            next_cursor: None,
+            ttl_ms: cache_hints.then_some(0),
+            cache_scope: cache_hints.then_some(rmcp::model::CacheScope::Public),
+        })
+    }
+
     async fn list_resources(
         &self,
         _request: Option<rmcp::model::PaginatedRequestParams>,
@@ -1242,7 +1357,11 @@ impl ServerHandler for GedrootsMcp {
             .with_title("File context")
             .with_description("How the open file is written: the user's conventions, vocabulary and latest records")
             .with_mime_type("application/json");
-        Ok(rmcp::model::ListResourcesResult::with_all_items(vec![context]))
+        let mut all = vec![context];
+        if self.ui.load(std::sync::atomic::Ordering::Relaxed) {
+            all.extend(apps::resources());
+        }
+        Ok(rmcp::model::ListResourcesResult::with_all_items(all))
     }
 
     async fn read_resource(
@@ -1250,6 +1369,9 @@ impl ServerHandler for GedrootsMcp {
         request: rmcp::model::ReadResourceRequestParams,
         _context: rmcp::service::RequestContext<rmcp::RoleServer>,
     ) -> Result<rmcp::model::ReadResourceResponse, rmcp::ErrorData> {
+        if let Some(page) = apps::page(&request.uri) {
+            return Ok(rmcp::model::ReadResourceResult::new(vec![page]).into());
+        }
         if request.uri != CONTEXT_URI {
             return Err(rmcp::ErrorData::resource_not_found(format!("no resource {}", request.uri), None));
         }
@@ -1273,6 +1395,7 @@ impl ServerHandler for GedrootsMcp {
         let name = info.title.as_deref().filter(|t| !t.is_empty()).unwrap_or(&info.name);
         super::note_client(name);
         *self.agent.lock().unwrap_or_else(|e| e.into_inner()) = name.to_string();
+        self.ui.store(apps::supported(&request.capabilities), std::sync::atomic::Ordering::Relaxed);
         context.peer.set_peer_info(request.clone());
         self.negotiate_initialize(&request)
     }
@@ -1584,6 +1707,30 @@ mod tests {
         );
         let text = read["result"]["contents"][0]["text"].as_str().expect("text");
         assert!(text.contains("Jean /MARCHAND/"), "{read}");
+        assert_eq!(list["result"]["resources"].as_array().map(Vec::len), Some(1), "no cards without the extension");
+
+        // A host that draws cards (MCP Apps) also gets the tools they call and their pages.
+        let init = serde_json::json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{
+            "protocolVersion":"2025-11-25","capabilities":{"extensions":{apps::EXTENSION:{"mimeTypes":[apps::MIME]}}},
+            "clientInfo":{"name":"host","version":"1"}}});
+        let (_, sid, _) = post(port, "secret", None, init);
+        let sid = sid.expect("session");
+        post(port, "secret", Some(&sid), serde_json::json!({"jsonrpc":"2.0","method":"notifications/initialized"}));
+        let (_, _, list) =
+            post(port, "secret", Some(&sid), serde_json::json!({"jsonrpc":"2.0","id":2,"method":"tools/list"}));
+        let tools = list["result"]["tools"].as_array().expect("tools");
+        assert_eq!(tools.len(), 14 + apps::APP_TOOLS.len());
+        let tool = |name: &str| tools.iter().find(|t| t["name"] == name).cloned().unwrap_or_default();
+        assert_eq!(tool("propose_act")["_meta"]["ui"]["resourceUri"], apps::PROPOSAL_URI, "{list}");
+        assert_eq!(tool("read_visualization")["_meta"]["ui"]["resourceUri"], apps::VIZ_URI);
+        assert_eq!(tool("open_in_gedroots")["_meta"]["ui"]["visibility"][0], "app");
+        let (_, _, read) = post(
+            port,
+            "secret",
+            Some(&sid),
+            serde_json::json!({"jsonrpc":"2.0","id":3,"method":"resources/read","params":{"uri":apps::PROPOSAL_URI}}),
+        );
+        assert_eq!(read["result"]["contents"][0]["mimeType"], apps::MIME, "{read}");
         cancel.cancel();
     }
 }

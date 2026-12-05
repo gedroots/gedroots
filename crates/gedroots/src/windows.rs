@@ -150,6 +150,11 @@ pub fn showing(path: &Path, cx: &App) -> Option<AnyWindowHandle> {
     cx.global::<Registry>().0.iter().find(|e| e.id == id).map(|e| e.window)
 }
 
+/// The window of the workspace `id`.
+pub fn window_of(id: EntityId, cx: &App) -> Option<AnyWindowHandle> {
+    cx.global::<Registry>().0.iter().find(|e| e.id == id).map(|e| e.window)
+}
+
 /// Brings `window` to the front.
 pub fn bring_to_front(window: AnyWindowHandle, cx: &mut App) {
     let _ = cx.update_window(window, |_, window, _| window.activate_window());

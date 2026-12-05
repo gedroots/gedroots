@@ -41,6 +41,9 @@ qrcode = { version = "0.14", default-features = false }
 tokio-util = "0.7.20"
 hayro = "0.8.0"
 similar = "2.7.0"
+# “Add to Codex”: adds the server to `~/.codex/config.toml`, keeping the rest of the file as it is
+# (already used by Typst).
+toml_edit = { version = "0.25", default-features = false, features = ["parse", "display"] }
 # Cursor install link (configuration in base64).
 base64 = "0.22"
 # Updates from the GitHub releases. Same version as the `vpk` packager in mise.release.toml.
@@ -60,6 +63,7 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = [
     "block2",
     "NSApplication",
     "NSControl",
+    "NSDockTile",
     "NSDocumentController",
     "NSMenu",
     "NSMenuItem",
@@ -73,12 +77,13 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = [
     "NSTextField",
     "NSView",
     "NSWindow",
+    "NSWorkspace",
 ] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSData", "NSGeometry", "NSObject", "NSString", "NSURL"] }
 
 # Save dialog with a format choice: the common dialog on Windows (same version as GPUI)…
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_Shell_Common"] }
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging"] }
 
 # …and the desktop portal on Linux (same version and runtime as GPUI).
 [target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies]

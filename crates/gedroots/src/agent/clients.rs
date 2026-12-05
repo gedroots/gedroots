@@ -33,10 +33,12 @@ pub enum Kind {
 pub enum Setup {
     /// Command to run in a terminal.
     Command(String),
-    /// Block to add to the `file` configuration file.
-    Config { file: String, text: String },
+    /// Block that GEDRoots adds to the `file` configuration file, with the block as a fallback.
+    Write { file: String, text: String },
     /// Link that opens the editor on its install, with the configuration as a fallback.
     Link { url: String, file: String, text: String },
+    /// Extension file (`.mcpb`) opened with the app, with the configuration as a fallback.
+    Bundle { file: String, text: String },
     /// Address and header to enter in the client.
     Generic,
 }
@@ -96,6 +98,24 @@ impl Client {
         self == Client::ClaudeCode
     }
 
+    /// Link that opens the agent on a new conversation with `prompt` typed in, never sent: the user
+    /// reads it and presses Enter. `None` for agents with no such link (the request is copied).
+    ///
+    /// - Claude Code: `claude-cli://open?q=` opens a terminal (5,000 characters at most);
+    /// - Claude Desktop: `claude://claude.ai/new?q=` opens a new chat;
+    /// - Codex: `codex://new?prompt=` opens the Codex app;
+    /// - Cursor: `cursor://anysphere.cursor-deeplink/prompt?text=` asks before filling the chat.
+    pub fn ask_link(self, prompt: &str) -> Option<String> {
+        let q = percent(prompt);
+        Some(match self {
+            Client::ClaudeCode if prompt.chars().count() <= 5_000 => format!("claude-cli://open?q={q}"),
+            Client::ClaudeDesktop => format!("claude://claude.ai/new?q={q}"),
+            Client::Codex => format!("codex://new?prompt={q}"),
+            Client::Cursor => format!("cursor://anysphere.cursor-deeplink/prompt?text={q}"),
+            _ => return None,
+        })
+    }
+
     /// Agent from the name it gives when opening the MCP session (`clientInfo.name`).
     pub fn from_client_info(name: &str) -> Client {
         let n = name.to_lowercase();
@@ -127,7 +147,7 @@ impl Client {
             Client::Gemini => {
                 Setup::Command(format!("gemini mcp add --transport http {NAME} {url} --header \"{header}\""))
             }
-            Client::Codex => Setup::Config {
+            Client::Codex => Setup::Write {
                 file: "~/.codex/config.toml".into(),
                 text: format!(
                     "[mcp_servers.{NAME}]\nurl = \"{url}\"\nhttp_headers = {{ \"Authorization\" = \"{auth}\" }}"
@@ -138,7 +158,7 @@ impl Client {
                     "command": "npx",
                     "args": ["-y", "mcp-remote", url, "--header", header],
                 }}});
-                Setup::Config { file: "claude_desktop_config.json".into(), text: pretty(&cfg) }
+                Setup::Bundle { file: "claude_desktop_config.json".into(), text: pretty(&cfg) }
             }
             Client::Cursor => {
                 let server = serde_json::json!({ "url": url, "headers": { "Authorization": auth } });
@@ -179,6 +199,54 @@ impl Client {
     }
 }
 
+/// Codex's configuration file, shared by the Codex CLI, its editor extension and app
+/// (`$CODEX_HOME/config.toml`, by default `~/.codex/config.toml`).
+pub fn codex_config() -> Option<PathBuf> {
+    let home = match std::env::var_os("CODEX_HOME") {
+        Some(dir) if !dir.is_empty() => PathBuf::from(dir),
+        _ => dirs::home_dir()?.join(".codex"),
+    };
+    Some(home.join("config.toml"))
+}
+
+/// `text` (a Codex configuration file) with the `gedroots` server set to `url` and `token`; the
+/// other servers, settings and comments stay as they are.
+pub fn with_codex_server(text: &str, url: &str, token: &str) -> Result<String, String> {
+    use toml_edit::{DocumentMut, InlineTable, Item, Table, value};
+    let mut doc: DocumentMut = text.parse().map_err(|e: toml_edit::TomlError| e.to_string())?;
+    let servers = doc.entry("mcp_servers").or_insert_with(|| {
+        let mut t = Table::new();
+        t.set_implicit(true);
+        Item::Table(t)
+    });
+    let servers = servers.as_table_like_mut().ok_or("mcp_servers is not a table")?;
+    let mut headers = InlineTable::new();
+    headers.insert("Authorization", format!("Bearer {token}").into());
+    let mut server = Table::new();
+    server.insert("url", value(url));
+    server.insert("http_headers", value(headers));
+    servers.insert(NAME, Item::Table(server));
+    Ok(doc.to_string())
+}
+
+/// Adds the server to Codex's configuration (created if needed), written through a temporary file.
+pub fn add_to_codex(url: &str, token: &str) -> Result<PathBuf, String> {
+    let path = codex_config().ok_or("no home folder")?;
+    let text = match std::fs::read_to_string(&path) {
+        Ok(t) => t,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(e) => return Err(e.to_string()),
+    };
+    let new = with_codex_server(&text, url, token)?;
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    let tmp = path.with_extension("toml.gedroots");
+    std::fs::write(&tmp, new).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, &path).map_err(|e| e.to_string())?;
+    Ok(path)
+}
+
 fn pretty(v: &serde_json::Value) -> String {
     serde_json::to_string_pretty(v).unwrap_or_default()
 }
@@ -213,7 +281,7 @@ mod tests {
             assert_eq!(Client::from_id(c.id()), Some(c));
             match c.setup(URL, "tok") {
                 Setup::Command(s) => assert!(s.contains(URL) && s.contains("Authorization: Bearer tok"), "{s}"),
-                Setup::Config { text, .. } | Setup::Link { text, .. } => {
+                Setup::Write { text, .. } | Setup::Link { text, .. } | Setup::Bundle { text, .. } => {
                     assert!(text.contains(URL) && text.contains("Bearer tok"), "{text}")
                 }
                 Setup::Generic => assert_eq!(c, Client::Other),
@@ -232,6 +300,33 @@ mod tests {
         let Setup::Link { url, .. } = Client::VsCode.setup(URL, "tok") else { panic!() };
         assert!(url.starts_with("vscode:mcp/install?%7B"), "{url}");
         assert!(!url.contains(' ') && !url.contains('"'));
+    }
+
+    #[test]
+    fn ask_links_carry_the_prompt_unsent() {
+        let link = Client::ClaudeCode.ask_link("Find the birth of Jean & Marie?").unwrap();
+        assert_eq!(link, "claude-cli://open?q=Find%20the%20birth%20of%20Jean%20%26%20Marie%3F");
+        assert!(Client::ClaudeDesktop.ask_link("x").unwrap().starts_with("claude://claude.ai/new?q="));
+        assert!(Client::ClaudeCode.ask_link(&"a".repeat(5_001)).is_none());
+        for c in [Client::Gemini, Client::VsCode, Client::Other] {
+            assert!(c.ask_link("x").is_none(), "{c:?}");
+        }
+    }
+
+    #[test]
+    fn codex_server_is_added_or_replaced_keeping_the_rest() {
+        let before = "# my settings\nmodel = \"gpt-5\"\n\n[mcp_servers.other]\ncommand = \"x\"\n";
+        let after = with_codex_server(before, URL, "tok").unwrap();
+        assert!(after.starts_with("# my settings\nmodel = \"gpt-5\""), "{after}");
+        assert!(after.contains("[mcp_servers.other]\ncommand = \"x\""), "{after}");
+        assert!(after.contains("[mcp_servers.gedroots]"), "{after}");
+        let again = with_codex_server(&after, URL, "new").unwrap();
+        let v: toml_edit::DocumentMut = again.parse().unwrap();
+        assert_eq!(v["mcp_servers"]["gedroots"]["http_headers"]["Authorization"].as_str(), Some("Bearer new"));
+        assert_eq!(again.matches("[mcp_servers.gedroots]").count(), 1);
+        let empty = with_codex_server("", URL, "tok").unwrap();
+        assert!(!empty.contains("[mcp_servers]\n"), "{empty}");
+        assert!(with_codex_server("not = = toml", URL, "tok").is_err());
     }
 
     #[test]

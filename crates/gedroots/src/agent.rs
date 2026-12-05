@@ -15,9 +15,11 @@
 //! The setting and the token belong to the machine: they live in the platform's configuration
 //! folder, never in the `.ged`.
 
+pub mod apps;
 pub mod book;
 pub mod change;
 pub mod clients;
+pub mod mcpb;
 mod prompts;
 pub mod propose;
 mod tools;
@@ -59,6 +61,10 @@ pub enum Request {
     /// Change to the research log (plan, searches), never to the tree's data: applied at once,
     /// with an undo point, and announced in the top bar.
     Edit(Edit, tokio::sync::oneshot::Sender<Result<(), String>>),
+    /// What a card in the agent's chat shows of a proposal.
+    Card(String, tokio::sync::oneshot::Sender<Result<apps::ProposalCard, String>>),
+    /// A card's button: shows a proposal or a visualization in the window, brought to the front.
+    Show(apps::Show, tokio::sync::oneshot::Sender<Result<(), String>>),
     /// The trees open in GEDRoots, the one in front first.
     Trees(tokio::sync::oneshot::Sender<Vec<Tree>>),
     /// An agent has just opened a session: the “AI Agents” window updates.
@@ -224,6 +230,21 @@ pub(crate) fn note_client(name: &str) {
     }
 }
 
+/// The agent a request goes to: the one connected since launch, else the one chosen in the
+/// “AI Agents” window.
+pub fn current_client() -> Option<clients::Client> {
+    let connected = last_client().map(|(n, _)| clients::Client::from_client_info(&n));
+    connected.filter(|c| *c != clients::Client::Other).or_else(|| clients::Client::from_id(&load().client))
+}
+
+/// Name to show for an agent, from the name it gave when connecting (`claude-code` → Claude Code).
+pub fn display_name(client_info: &str) -> String {
+    clients::Client::from_client_info(client_info)
+        .product()
+        .map(str::to_string)
+        .unwrap_or_else(|| client_info.to_string())
+}
+
 pub fn status() -> Status {
     STATUS.lock().unwrap_or_else(|e| e.into_inner()).clone()
 }
@@ -250,15 +271,15 @@ pub fn install(cx: &mut App) {
                     let _ = reply.send(res);
                 }
                 Request::ProposeChange(req, reply) => {
-                    let res = cx.update(|cx| workspace(tree, cx)?.update(cx, |ws, cx| ws.add_change(*req, cx)));
+                    let res = cx.update(|cx| changed(workspace(tree, cx)?, cx, |ws, cx| ws.add_change(*req, cx)));
                     let _ = reply.send(res);
                 }
                 Request::Propose(pending, reply) => {
-                    let res = cx.update(|cx| workspace(tree, cx)?.update(cx, |ws, cx| ws.add_proposal(*pending, cx)));
+                    let res = cx.update(|cx| changed(workspace(tree, cx)?, cx, |ws, cx| ws.add_proposal(*pending, cx)));
                     let _ = reply.send(res);
                 }
                 Request::ProposeChapter(req, reply) => {
-                    let res = cx.update(|cx| workspace(tree, cx)?.update(cx, |ws, cx| ws.add_chapter(*req, cx)));
+                    let res = cx.update(|cx| changed(workspace(tree, cx)?, cx, |ws, cx| ws.add_chapter(*req, cx)));
                     let _ = reply.send(res);
                 }
                 Request::Edit(edit, reply) => {
@@ -266,7 +287,23 @@ pub fn install(cx: &mut App) {
                     let _ = reply.send(res);
                 }
                 Request::Withdraw(id, reply) => {
-                    let res = cx.update(|cx| workspace(tree, cx)?.update(cx, |ws, cx| ws.withdraw_proposal(&id, cx)));
+                    let res = cx.update(|cx| changed(workspace(tree, cx)?, cx, |ws, cx| ws.withdraw_proposal(&id, cx)));
+                    let _ = reply.send(res);
+                }
+                Request::Card(id, reply) => {
+                    let res = cx.update(|cx| workspace(tree, cx)?.read(cx).proposal_card(&id));
+                    let _ = reply.send(res);
+                }
+                Request::Show(show, reply) => {
+                    let res = cx.update(|cx| {
+                        let ws = workspace(tree, cx)?;
+                        let window = crate::windows::window_of(ws.entity_id(), cx).ok_or_else(|| no_tree(tree))?;
+                        crate::windows::bring_to_front(window, cx);
+                        cx.update_window(window, |_, window, cx| {
+                            ws.update(cx, |ws, cx| ws.agent_show(show, window, cx))
+                        })
+                        .map_err(|e| e.to_string())?
+                    });
                     let _ = reply.send(res);
                 }
                 Request::Trees(reply) => {
@@ -286,6 +323,18 @@ pub fn install(cx: &mut App) {
     if settings.enabled {
         start(&settings.token);
     }
+}
+
+/// Applies an agent's change to a window's To Review, then shows the count on the app's icon at
+/// once: a window in the background may not draw again before the user comes back.
+fn changed<T>(
+    ws: Entity<crate::workspace::Workspace>,
+    cx: &mut App,
+    f: impl FnOnce(&mut crate::workspace::Workspace, &mut Context<crate::workspace::Workspace>) -> T,
+) -> T {
+    let res = ws.update(cx, f);
+    ws.read(cx).update_badge(ws.entity_id(), None);
+    res
 }
 
 /// The open trees, the one in front first, with their windows.
@@ -379,7 +428,7 @@ fn stop() {
 // Setting: `<config>/GEDRoots/agents`, `key=value` lines
 // ----------------------------------------------------------------------
 
-fn settings_path() -> Option<PathBuf> {
+pub(crate) fn settings_path() -> Option<PathBuf> {
     Some(dirs::config_dir()?.join("GEDRoots").join("agents"))
 }
 

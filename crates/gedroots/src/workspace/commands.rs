@@ -149,6 +149,15 @@ impl Workspace {
                 }
             })
         });
+        // Ask the Agent about the person shown (on a lead, the lead's own request below).
+        let person_ask = self.view == View::Individuals && self.selected_individual().is_some();
+        let d = d.when(person_ask, |d| {
+            on!(d, cx, AskAgent, |this, w, cx| {
+                if let Some(x) = this.selected_individual() {
+                    this.ask_agent_about(x, cx)
+                }
+            })
+        });
         // Research: the commands of the chosen lead.
         let d = match self.selected_lead().map(|l| l.state) {
             Some(state) => {
@@ -157,9 +166,9 @@ impl Workspace {
                         this.open_search_dialog(k, w, cx)
                     }
                 });
-                let d = on!(d, cx, CopyAgentRequest, |this, w, cx| {
+                let d = on!(d, cx, AskAgent, |this, w, cx| {
                     if let Some(k) = this.selected.clone() {
-                        this.copy_agent_request(k, cx)
+                        this.ask_agent(k, cx)
                     }
                 });
                 let ignored = state == gedcom::research_log::TaskState::Ignored;
