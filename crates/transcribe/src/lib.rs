@@ -1,7 +1,8 @@
 //! Local transcription of record images.
 //!
 //! GEDRoots reads the text of a record image on the user's computer, without
-//! sending it anywhere, with LightOnOCR-3 1B (Apache-2.0) run by llama.cpp. The
+//! sending it anywhere, with LightOnOCR-3 1B fine-tuned on historical handwriting
+//! (CC BY-NC 4.0, see [`LIGHTON_OCR`]) run by llama.cpp. The
 //! model is downloaded once on first use ([`Model::download`]). Each word comes
 //! with the model's confidence: the doubtful ones (names, places) are the ones to
 //! check, and the act editor offers names from the tree for them.

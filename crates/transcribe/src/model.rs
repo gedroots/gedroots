@@ -32,24 +32,26 @@ pub struct Model {
     pub projector: ModelFile,
 }
 
-/// LightOnOCR-3 1B (Apache-2.0, LightOn), converted to GGUF for llama.cpp by
-/// prithivMLmods on Hugging Face: weights and projector in Q8_0 (the projector
-/// in Q8_0 reads as well as in F16). Pinned to one commit of that repository and
-/// checked by SHA-256, so the files cannot change under the app. Best of the 2026-12 benchmark on French
-/// records (84 % of the key facts read right), multilingual.
+/// LightOnOCR-3 1B (LightOn) fine-tuned by GEDRoots on historical handwriting
+/// (parish registers, census and council records, 16th–20th century), in GGUF
+/// for llama.cpp: weights and projector in Q8_0. Licence CC BY-NC 4.0: one
+/// training set is non-commercial, a version without it is planned. Same prompt
+/// and settings as the base model. Pinned to one commit of the repository and
+/// checked by SHA-256, so the files cannot change under the app. On 60 French
+/// parish records, 12.4 % of characters wrong (base model: 19.6 %).
 pub const LIGHTON_OCR: Model = Model {
-    id: "lightonocr-3-1b-q8_0-ff5c331",
+    id: "lightonocr-3-1b-gedroots-q8_0-16be34f",
     weights: ModelFile {
-        name: "LightOnOCR-3-1B.Q8_0.gguf",
-        url: "https://huggingface.co/prithivMLmods/LightOnOCR-3-1B-GGUF/resolve/ff5c331ec2cfee9de1c8054c21ccf88b8c5b0faa/LightOnOCR-3-1B.Q8_0.gguf",
-        sha256: "2cf9771aaf236a1c25f389a344510c9ad4daa863e5fdd82651cf7d7834fede1c",
-        size: 639_443_584,
+        name: "LightOnOCR-3-1B-gedroots.Q8_0.gguf",
+        url: "https://huggingface.co/gedroots/LightOnOCR-3-1B-gedroots-GGUF/resolve/16be34f3b02c92693e6720220e4b42654bb78c97/LightOnOCR-3-1B-gedroots.Q8_0.gguf",
+        sha256: "f37c6079f58e0a5cc75667d40814d52766769a91d69b1170687a617054672355",
+        size: 639_443_392,
     },
     projector: ModelFile {
-        name: "LightOnOCR-3-1B.mmproj-q8_0.gguf",
-        url: "https://huggingface.co/prithivMLmods/LightOnOCR-3-1B-GGUF/resolve/ff5c331ec2cfee9de1c8054c21ccf88b8c5b0faa/LightOnOCR-3-1B.mmproj-q8_0.gguf",
-        sha256: "7bbf40e6f3e91626843fdcbba67c7fe774821f3f0c537dcc8c769026a528839a",
-        size: 449_452_288,
+        name: "LightOnOCR-3-1B-gedroots.mmproj-q8_0.gguf",
+        url: "https://huggingface.co/gedroots/LightOnOCR-3-1B-gedroots-GGUF/resolve/16be34f3b02c92693e6720220e4b42654bb78c97/LightOnOCR-3-1B-gedroots.mmproj-q8_0.gguf",
+        sha256: "3202afc420121cda8856ae23dc3bf2c91db22deb8d37e4efeeb2890a5d72fe39",
+        size: 449_451_968,
     },
 };
 
