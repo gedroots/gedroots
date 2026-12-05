@@ -132,6 +132,8 @@ pub struct Archives {
     address: Entity<InputState>,
     title: String,
     url: String,
+    /// The address field shows the address being typed; otherwise, the archive and the register.
+    editing: bool,
     /// Enter Record… is getting the image.
     capturing: bool,
     message: Option<(SharedString, bool)>,
@@ -163,13 +165,16 @@ impl Archives {
             tasks.push(t);
         }
         let subs = vec![
-            cx.subscribe_in(&address, window, |this, input, ev: &InputEvent, window, cx| {
-                if matches!(ev, InputEvent::PressEnter { .. }) {
+            cx.subscribe_in(&address, window, |this, input, ev: &InputEvent, window, cx| match ev {
+                InputEvent::PressEnter { .. } => {
                     let typed = input.read(cx).value().to_string();
                     if let Some(url) = typed_url(&typed) {
                         this.load(&url, window, cx);
                     }
+                    this.stop_editing(window, cx);
                 }
+                InputEvent::Blur => this.stop_editing(window, cx),
+                _ => {}
             }),
             cx.observe_window_appearance(window, |_, window, cx| theme::sync(window, cx)),
         ];
@@ -178,6 +183,7 @@ impl Archives {
             address,
             title: String::new(),
             url: url.unwrap_or_default(),
+            editing: false,
             capturing: false,
             message: None,
             _subs: subs,
@@ -195,6 +201,25 @@ impl Archives {
         cx.notify();
     }
 
+    /// A click on the address: the whole address, selected, to copy or replace.
+    fn edit_address(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.editing = true;
+        self.address.update(cx, |s, cx| s.focus(window, cx));
+        // Once the field is drawn.
+        let address = self.address.clone();
+        window.on_next_frame(move |window, cx| address.update(cx, |s, cx| s.select_all(window, cx)));
+        cx.notify();
+    }
+
+    fn stop_editing(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.editing {
+            self.editing = false;
+            let url = self.url.clone();
+            self.address.update(cx, |s, cx| s.set_value(url, window, cx));
+            cx.notify();
+        }
+    }
+
     fn on_page(&mut self, ev: PageEvent, window: &mut Window, cx: &mut Context<Self>) {
         match ev {
             PageEvent::Loaded(url) => {
@@ -202,8 +227,12 @@ impl Archives {
                 if !self.address.read(cx).focus_handle(cx).is_focused(window) {
                     self.address.update(cx, |s, cx| s.set_value(url, window, cx));
                 }
+                cx.notify();
             }
-            PageEvent::Title(title) => self.title = title,
+            PageEvent::Title(title) => {
+                self.title = title;
+                cx.notify();
+            }
             PageEvent::NewWindow(url) => self.load(&url, window, cx),
             PageEvent::Message(json) => match serde_json::from_str::<Message>(&json) {
                 Ok(Message::Capture { ok, url, .. }) if ok && !url.is_empty() => {
@@ -309,7 +338,11 @@ impl Archives {
                         }
                     })),
             )
-            .child(div().flex_1().min_w_0().px_2().child(Input::new(&self.address).small()))
+            .child(div().flex_1().min_w_0().px_2().child(if self.editing || self.url.is_empty() {
+                Input::new(&self.address).small().into_any_element()
+            } else {
+                self.render_place(cx).into_any_element()
+            }))
             .child(
                 Button::new("archives-enter")
                     .small()
@@ -319,6 +352,114 @@ impl Archives {
                     .on_click(cx.listener(|this, _, _, cx| this.capture(cx))),
             )
     }
+}
+
+impl Archives {
+    /// The address at rest, as a genealogist reads it: the archive, then the register (from the
+    /// page's title), the rest of the title quieter. A click shows the address itself.
+    fn render_place(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let place = Place::of(&self.url, &self.title);
+        h_flex()
+            .id("archives-place")
+            .h_6()
+            .px_2()
+            .gap_1p5()
+            .overflow_hidden()
+            .whitespace_nowrap()
+            .rounded(theme::RADIUS_SM)
+            .border_1()
+            .border_color(theme::field_border())
+            // As the field drawn when typing.
+            .bg(theme::bg())
+            .cursor_text()
+            .tooltip({
+                let url = self.url.clone();
+                move |window, cx| gpui_kit::component::tooltip::Tooltip::new(url.clone()).build(window, cx)
+            })
+            // On release, so that the click does not place the caret in the field it opens.
+            .on_click(cx.listener(|this, _, window, cx| this.edit_address(window, cx)))
+            .child(div().flex_none().font_weight(FontWeight::SEMIBOLD).child(place.source))
+            .when_some(place.register, |d, register| {
+                d.child(div().flex_none().text_color(theme::border_strong()).child("›"))
+                    .child(div().flex_shrink(1.).min_w_0().overflow_hidden().text_ellipsis().child(register))
+            })
+            .when_some(place.detail, |d, detail| {
+                d.child(
+                    div()
+                        .flex_shrink(1.)
+                        .min_w_0()
+                        .overflow_hidden()
+                        .text_ellipsis()
+                        .text_color(theme::muted())
+                        .child(detail),
+                )
+            })
+    }
+}
+
+/// The address field at rest.
+#[derive(Debug, PartialEq)]
+struct Place {
+    /// The archive: named in the page's title, or by the Atlas from the site's address, or the
+    /// site's domain.
+    source: String,
+    /// The first part of the title (the register, in archive viewers).
+    register: Option<String>,
+    /// The rest of the title (the call number…).
+    detail: Option<String>,
+}
+
+impl Place {
+    fn of(url: &str, title: &str) -> Place {
+        let host = host(url);
+        let mut title = title.to_string();
+        for sep in [" | ", " – ", " — "] {
+            title = title.replace(sep, " - ");
+        }
+        let parts: Vec<&str> = title
+            .split(" - ")
+            .map(|p| p.trim().trim_end_matches('…').trim())
+            .filter(|p| !p.is_empty())
+            .collect::<Vec<_>>();
+        // Words that name an archive service, in the languages of the Atlas.
+        let archive = |p: &str| {
+            let l = p.to_lowercase();
+            ["archiv", "arkiv", "arquiv", "archief", "arhiv", "archiw"].iter().any(|w| l.contains(w))
+        };
+        let named = parts.iter().position(|p| archive(p) && parts.len() > 1);
+        let source = match named {
+            Some(i) => parts[i].to_string(),
+            None => atlas_region(&host).unwrap_or_else(|| host.clone()),
+        };
+        let rest: Vec<&str> = parts
+            .iter()
+            .enumerate()
+            .filter(|(i, p)| Some(*i) != named && !p.to_lowercase().contains(&host) && **p != source)
+            .map(|(_, p)| *p)
+            .collect();
+        let register = rest.first().map(|s| s.to_string());
+        let detail = (rest.len() > 1).then(|| rest[1..].join(" · "));
+        Place { source, register, detail }
+    }
+}
+
+/// `https://www.archives.marne.fr/ark:/…` → `archives.marne.fr`.
+fn host(url: &str) -> String {
+    let rest = url.split_once("://").map_or(url, |(_, r)| r);
+    let host = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let host = host.rsplit_once('@').map_or(host, |(_, h)| h);
+    let host = host.split(':').next().unwrap_or("");
+    host.strip_prefix("www.").unwrap_or(host).to_lowercase()
+}
+
+/// The region whose archives the Atlas lists at this site: “Marne” for `archives.marne.fr`.
+fn atlas_region(site: &str) -> Option<String> {
+    gedcom::atlas::countries().iter().find_map(|c| {
+        c.archives
+            .iter()
+            .find(|a| host(&a.url) == site)
+            .map(|a| a.region.first().cloned().unwrap_or_else(|| c.name.clone()))
+    })
 }
 
 impl Render for Archives {
@@ -548,7 +689,29 @@ mod engine {
 
 #[cfg(test)]
 mod tests {
-    use super::{ImageFormat, Message, image_of, typed_url};
+    use super::{ImageFormat, Message, Place, image_of, typed_url};
+
+    #[test]
+    fn places() {
+        let marne = "https://archives.marne.fr/ark:/86869/fqknc96hj4xb/35db567e";
+        assert_eq!(
+            Place::of(
+                marne,
+                "Fontaine-Denis-Nuisy. Naissances 1893-1912 - 2 E 286/16 - Archives départementales de la Marne"
+            ),
+            Place {
+                source: "Archives départementales de la Marne".into(),
+                register: Some("Fontaine-Denis-Nuisy. Naissances 1893-1912".into()),
+                detail: Some("2 E 286/16".into()),
+            }
+        );
+        // No archive in the title: the Atlas names the region, else the domain.
+        assert_eq!(Place::of(marne, "Visionneuse").source, "Marne");
+        let other = Place::of("https://www.geneanet.org/registres/view/1", "Registres de Fontaine-Denis-Nuisy");
+        assert_eq!(other.source, "geneanet.org");
+        assert_eq!(other.register.as_deref(), Some("Registres de Fontaine-Denis-Nuisy"));
+        assert_eq!(Place::of("https://example.org/", "").register, None);
+    }
 
     #[test]
     fn typed_addresses() {
@@ -563,7 +726,7 @@ mod tests {
         let m: Message =
             serde_json::from_str(r#"{"kind":"capture","ok":true,"via":"iiif","mime":"image/jpeg","data":"/9j/"}"#)
                 .unwrap();
-        let Message::Capture { ok, via, mime, data, .. } = m else { panic!() };
+        let Message::Capture { ok, via, mime, data, .. } = m;
         assert!(ok && via == "iiif");
         assert_eq!(image_of(&mime, &data).map(|(_, f)| f), Some(ImageFormat::Jpeg));
         assert!(image_of("text/html", &data).is_none());
