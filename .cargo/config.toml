@@ -1,0 +1,13 @@
+# llama.cpp (crates/transcribe) is built without `-march=native`, so that the app
+# runs on other machines, which leaves its x86 CPU code at SSE2 and makes
+# transcription 15 times slower. These options turn on the x86-64-v3 instructions
+# (AVX2, FMA, F16C; every x86 CPU since 2013-2015) for ggml alone, not for the
+# rest of the app; the app checks for them before using the transcription engine.
+# They do nothing on ARM (Apple silicon, ARM Windows and Linux).
+[env]
+GGML_AVX = "ON"
+GGML_AVX2 = "ON"
+GGML_BMI2 = "ON"
+GGML_FMA = "ON"
+GGML_F16C = "ON"
+GGML_SSE42 = "ON"
