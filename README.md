@@ -58,6 +58,12 @@ register.
   three ways: found for you, and fixed in one click when the fix is safe.
 - **Research help.** See which ancestors lack a record, search them on Geneanet, FamilySearch
   or any archive website, and find how two people are related.
+- **Archives, built in.** Browse online registers in tabs inside GEDRoots, and enter the record
+  shown on screen with its image in one click.
+- **Transcription on your computer.** GEDRoots reads a record's image into a draft
+  transcription, offline, and underlines the words to check with the names of your tree.
+- **Charts and family books.** Migrations, distance from the parents' birthplace, longevity,
+  occupations and seasons, and PDF books of ancestors or descendants, ready to print.
 - **AI agents, under your control.** Connect an agent such as Claude Code: it finds the gaps,
   searches online archives and proposes records. You compare each proposal with your tree
   before anything is saved.
