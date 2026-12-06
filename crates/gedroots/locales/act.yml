@@ -126,6 +126,75 @@ act.transcription:
 act.summary:
   en: Generate a Summary
   fr: Générer un résumé
+act.transcribe:
+  en: Transcribe Image
+  fr: Transcrire l’image
+act.transcribe_tooltip:
+  en: Read the page, or the area drawn with ⌥-drag, into the transcription
+  fr: Lire la page, ou la zone tracée en glissant avec ⌥, dans la transcription
+act.transcribe_area:
+  en: Area to Transcribe
+  fr: Zone à transcrire
+act.download_title:
+  en: Download the transcription model?
+  fr: Télécharger le modèle de transcription ?
+act.download_body:
+  en: "%{size} GB, once. Transcription then runs on this computer, offline. Model for non-commercial use."
+  fr: "%{size} Go, une seule fois. La transcription se fait ensuite sur cet ordinateur, hors ligne. Modèle à usage non commercial."
+act.download:
+  en: Download
+  fr: Télécharger
+act.downloading:
+  en: "Downloading the model… %{done} of %{total} MB"
+  fr: "Téléchargement du modèle… %{done} sur %{total} Mo"
+act.loading_model:
+  en: Loading the model…
+  fr: Chargement du modèle…
+act.reading_page:
+  en: Transcribing the page…
+  fr: Transcription de la page…
+act.reading_area:
+  en: Transcribing the area…
+  fr: Transcription de la zone…
+act.transcribed:
+  en: "Transcribed in %{seconds} s"
+  fr: "Transcrit en %{seconds} s"
+act.transcribe_nothing:
+  en: No text found on the image.
+  fr: Aucun texte trouvé sur l’image.
+act.transcribe_unsupported:
+  en: This computer’s processor is too old for transcription.
+  fr: Le processeur de cet ordinateur est trop ancien pour la transcription.
+act.transcribe_failed:
+  en: "Transcription failed: %{error}"
+  fr: "La transcription a échoué : %{error}"
+act.words_to_check.one:
+  en: "%{n} word to check"
+  fr: "%{n} mot à vérifier"
+act.words_to_check.other:
+  en: "%{n} words to check"
+  fr: "%{n} mots à vérifier"
+act.next_check:
+  en: Next
+  fr: Suivant
+act.in_record:
+  en: in this record
+  fr: dans l’acte
+act.in_tree.one:
+  en: "%{n} in the tree"
+  fr: "%{n} dans l’arbre"
+act.in_tree.other:
+  en: "%{n} in the tree"
+  fr: "%{n} dans l’arbre"
+act.use_as_read:
+  en: "Use “%{word}” as Read"
+  fr: "Revenir à « %{word} », tel que lu"
+act.keep_word:
+  en: "Keep “%{word}”"
+  fr: "Garder « %{word} »"
+act.ignore_all:
+  en: "Ignore All “%{word}”"
+  fr: "Ignorer tous les « %{word} »"
 act.matches_header:
   en: Possible Matches
   fr: Correspondances possibles

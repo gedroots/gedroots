@@ -36,7 +36,7 @@ const PATCH: u32 = 28;
 pub const TREE_PRIOR: f32 = 2.0;
 
 /// Gives the names a doubtful word may be (see [`Engine::candidates`]).
-pub type Candidates = dyn Fn(&str) -> Vec<String>;
+pub type Candidates = dyn Fn(&str) -> Vec<String> + Send;
 
 /// A part of the image, in pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

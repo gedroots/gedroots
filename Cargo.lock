@@ -3086,6 +3086,7 @@ dependencies = [
  "gedcom",
  "gedroots-book",
  "gedroots-sync",
+ "gedroots-transcribe",
  "gedroots-viz",
  "gpui-kit",
  "gtk",

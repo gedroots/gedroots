@@ -26,11 +26,13 @@
 //! ```
 
 mod engine;
+mod lexicon;
 mod model;
 mod text;
 pub mod tiles;
 
 pub use engine::{Candidates, Engine, Progress, Region, TREE_PRIOR};
+pub use lexicon::{Lexicon, distance, fold};
 pub use model::{LIGHTON_OCR, MODEL_DIR_ENV, Model, ModelFile, remove};
 pub use text::{Transcription, Word};
 

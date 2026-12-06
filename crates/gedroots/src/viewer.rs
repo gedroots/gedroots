@@ -8,7 +8,9 @@
 //! - double-click: from the fitted image to its actual size at the pointer (twice the fitted size
 //!   for a small image), and back;
 //! - once zoomed, dragging or scrolling moves the image, and a minimap in the bottom right corner
-//!   (like the tree's) shows the visible part; a click or drag in it moves there.
+//!   (like the tree's) shows the visible part; a click or drag in it moves there;
+//! - where the view allows it ([`ImageView::select_area`]), dragging with ⌥ / Alt draws an area of
+//!   the image (to transcribe only part of a page), like the selection tools of Preview.
 //!
 //! The state is shared ([`Zoom`] is a handle): the view holding the image keeps it, the menu
 //! commands act on it, and the image's event handlers update it without going through the view.
@@ -84,6 +86,10 @@ struct State {
     mini_drag: bool,
     /// Minimap on screen and its scale (minimap pixels per image pixel).
     mini: Option<(Bounds<Pixels>, f32)>,
+    /// Area drawn on the image (image pixels: left, top, right, bottom), and the corner where the
+    /// drawing started while the button is down.
+    area: Option<[f32; 4]>,
+    area_start: Option<(f32, f32)>,
 }
 
 impl State {
@@ -142,6 +148,14 @@ impl State {
         (f32::from(p.x - o.x), f32::from(p.y - o.y))
     }
 
+    /// Point of the image under a window point, kept within the image.
+    fn image_point(&self, p: Point<Pixels>) -> Option<(f32, f32)> {
+        let f = self.frame?;
+        let (x, y) = self.local(p);
+        let clamp = |v: f32, max: f32| v.clamp(0., max);
+        Some((clamp((x - f.x) / f.scale, self.natural.0), clamp((y - f.y) / f.scale, self.natural.1)))
+    }
+
     fn pan_by(&mut self, dx: f32, dy: f32) {
         if let Some(f) = self.frame {
             self.center = (self.center.0 - dx / f.scale, self.center.1 - dy / f.scale);
@@ -173,6 +187,24 @@ impl Zoom {
         s.path = None;
         s.scale = None;
         s.frame = None;
+        s.area = None;
+    }
+
+    /// The area drawn on the image (see [`ImageView::select_area`]), in image pixels: x, y, width,
+    /// height.
+    pub fn area(&self) -> Option<(u32, u32, u32, u32)> {
+        let s = self.0.borrow();
+        if s.area_start.is_some() {
+            return None;
+        }
+        s.area.map(|[l, t, r, b]| (l as u32, t as u32, (r - l).max(1.) as u32, (b - t).max(1.) as u32))
+    }
+
+    /// Removes the area drawn on the image.
+    pub fn clear_area(&self) {
+        let mut s = self.0.borrow_mut();
+        s.area = None;
+        s.area_start = None;
     }
 
     /// The last press moved the image: the click that follows is not one.
@@ -215,6 +247,7 @@ impl Zoom {
             pan: true,
             overlay: Vec::new(),
             background: None,
+            area_label: None,
         }
     }
 
@@ -247,6 +280,8 @@ pub struct ImageView {
     pan: bool,
     overlay: Vec<AnyElement>,
     background: Option<Hsla>,
+    /// Label of the area drawn with ⌥ / Alt; `None`: no area can be drawn.
+    area_label: Option<SharedString>,
 }
 
 impl ImageView {
@@ -275,6 +310,13 @@ impl ImageView {
         self
     }
 
+    /// Dragging with ⌥ / Alt draws an area of the image, labelled `label` ([`Zoom::area`]); a
+    /// plain click on the image removes it.
+    pub fn select_area(mut self, label: impl Into<SharedString>) -> Self {
+        self.area_label = Some(label.into());
+        self
+    }
+
     /// Background around the image (`theme::viewer()` by default).
     pub fn background(mut self, color: Hsla) -> Self {
         self.background = Some(color);
@@ -297,7 +339,7 @@ fn changed(window: &mut Window, cx: &mut App) {
 }
 
 fn render(v: ImageView) -> AnyElement {
-    let ImageView { zoom, id, path, bottom, max_fit, pan, overlay, background } = v;
+    let ImageView { zoom, id, path, bottom, max_fit, pan, overlay, background, area_label } = v;
     let natural = image_size(&path).map(|(w, h)| (w as f32, h as f32)).unwrap_or((1000., 1400.));
     let frame = {
         let mut s = zoom.0.borrow_mut();
@@ -306,6 +348,8 @@ fn render(v: ImageView) -> AnyElement {
             s.path = Some(path.clone());
             s.scale = None;
             s.center = (natural.0 / 2., natural.1 / 2.);
+            s.area = None;
+            s.area_start = None;
         }
         s.natural = natural;
         s.fit = Some(Fit { bottom, max: max_fit });
@@ -337,6 +381,37 @@ fn render(v: ImageView) -> AnyElement {
         picture(path.clone(), frame.w.min(natural.0 * frame.fit), frame.h.min(natural.1 * frame.fit), ObjectFit::Fill);
     let base = picture_base(base);
     let detail = zoomed.then(|| picture_detail(path.clone()).absolute().size_full());
+    let area = area_label.as_ref().and_then(|label| {
+        let [l, t, r, b] = zoom.0.borrow().area?;
+        let (w, h) = (natural.0.max(1.), natural.1.max(1.));
+        Some(
+            div()
+                .absolute()
+                .left(relative(l / w))
+                .top(relative(t / h))
+                .w(relative((r - l) / w))
+                .h(relative((b - t) / h))
+                .border_2()
+                .border_dashed()
+                .border_color(theme::accent())
+                .bg(theme::accent_soft().opacity(0.35))
+                .child(
+                    div()
+                        .absolute()
+                        .left(px(4.))
+                        .top(px(-26.))
+                        .px_2()
+                        .py_0p5()
+                        .rounded(theme::RADIUS_SM)
+                        .bg(theme::image_label_bg())
+                        .text_xs()
+                        .text_color(theme::image_text())
+                        .whitespace_nowrap()
+                        .child(label.clone()),
+                )
+                .into_any_element(),
+        )
+    });
     let image = div()
         .absolute()
         .left(px(frame.x))
@@ -345,7 +420,9 @@ fn render(v: ImageView) -> AnyElement {
         .h(px(frame.h))
         .child(base)
         .children(detail)
-        .children(overlay);
+        .children(overlay)
+        .children(area);
+    let areas = area_label.is_some();
 
     let mini = zoomed.then(|| minimap(&zoom, &path, natural, frame)).flatten();
 
@@ -361,9 +438,28 @@ fn render(v: ImageView) -> AnyElement {
         .child(measure)
         .child(image)
         .children(mini)
+        .when(areas, |d| d.cursor(CursorStyle::Crosshair).when(zoomed && pan, |d| d.cursor(CursorStyle::OpenHand)))
         .on_mouse_down(MouseButton::Left, move |ev: &MouseDownEvent, window, cx| {
             let mut s = z_down.0.borrow_mut();
             s.dragged = false;
+            // ⌥ / Alt + drag: draw an area.
+            if areas && ev.modifiers.alt && ev.click_count < 2 {
+                if let Some(p) = s.image_point(ev.position) {
+                    s.area_start = Some(p);
+                    s.area = Some([p.0, p.1, p.0, p.1]);
+                    s.drag = None;
+                    drop(s);
+                    changed(window, cx);
+                }
+                return;
+            }
+            // A plain click removes the area.
+            if areas && s.area.is_some() && !s.frame.is_some_and(|f| f.zoomed()) {
+                s.area = None;
+                drop(s);
+                changed(window, cx);
+                return;
+            }
             let at = s.local(ev.position);
             if ev.click_count >= 2 {
                 // Double-click: actual size at the pointer, or back to the fitted image.
@@ -390,6 +486,14 @@ fn render(v: ImageView) -> AnyElement {
                 s.mini_drag = false;
                 return;
             }
+            if let Some(start) = s.area_start {
+                if let Some(p) = s.image_point(ev.position) {
+                    s.area = Some([start.0.min(p.0), start.1.min(p.1), start.0.max(p.0), start.1.max(p.1)]);
+                    drop(s);
+                    changed(window, cx);
+                }
+                return;
+            }
             if s.mini_drag {
                 s.mini_jump(ev.position);
                 drop(s);
@@ -410,7 +514,15 @@ fn render(v: ImageView) -> AnyElement {
         })
         .on_mouse_up(MouseButton::Left, move |_, window, _| {
             let mut s = z_up.0.borrow_mut();
-            let was = s.drag.is_some() || s.mini_drag;
+            let mut was = s.drag.is_some() || s.mini_drag;
+            if s.area_start.take().is_some() {
+                // Too small to be meant: no area.
+                let f = s.frame.map(|f| f.scale).unwrap_or(1.);
+                if s.area.is_some_and(|[l, t, r, b]| (r - l) * f < 8. || (b - t) * f < 8.) {
+                    s.area = None;
+                }
+                was = true;
+            }
             s.drag = None;
             s.mini_drag = false;
             if was {
@@ -421,6 +533,7 @@ fn render(v: ImageView) -> AnyElement {
             let mut s = z_up_out.0.borrow_mut();
             s.drag = None;
             s.mini_drag = false;
+            s.area_start = None;
         })
         .on_scroll(move |ev: &ScrollEvent, window, cx| {
             let mut s = z_scroll.0.borrow_mut();

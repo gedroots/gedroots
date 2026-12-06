@@ -252,9 +252,14 @@ impl Workspace {
             })
             // Record entry: what the record will write.
             .when(self.act_editor.is_some(), |d| {
-                on!(d, cx, ToggleRecordPreview, |this, _w, cx| {
+                let d = on!(d, cx, ToggleRecordPreview, |this, _w, cx| {
                     if let Some((editor, _)) = &this.act_editor {
                         editor.update(cx, |e, cx| e.toggle_preview(cx));
+                    }
+                });
+                on!(d, cx, TranscribeImage, |this, w, cx| {
+                    if let Some((editor, _)) = &this.act_editor {
+                        editor.update(cx, |e, cx| e.transcribe_image(w, cx));
                     }
                 })
             })
