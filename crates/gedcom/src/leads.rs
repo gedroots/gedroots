@@ -186,7 +186,7 @@ impl RecordType {
 pub struct UsedRegister {
     /// Register or collection (`PUBL`), otherwise the source's title.
     pub register: String,
-    /// A source citing it, to reuse in `propose_act`.
+    /// A source citing it, to reuse in `propose_record`.
     pub source_id: String,
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
     pub repository_id: Option<String>,
@@ -198,7 +198,7 @@ pub struct UsedRegister {
     pub cited: usize,
     /// Years of those events.
     pub years: Option<Years>,
-    /// Web page of an act of this register (a citation's or the source's web link), to reopen
+    /// Web page of a record of this register (a citation's or the source's web link), to reopen
     /// the register online.
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "String::is_empty"))]
     pub link: String,
@@ -209,7 +209,7 @@ pub struct UsedRegister {
 #[cfg_attr(feature = "serde", derive(serde::Serialize, schemars::JsonSchema))]
 #[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
 pub enum LinkKind {
-    /// A register of the place the file already cites, at one of its acts.
+    /// A register of the place the file already cites, at one of its records.
     Register,
     /// The archives' list of the registers of the town (and years).
     Town,
@@ -759,9 +759,9 @@ impl<'g> Context<'g> {
     }
 
     /// Registers of each town, among the sources cited by its events: those naming the town, and
-    /// the acts filed in a register of the town (same archive and call number cited twice, or a
+    /// the records filed in a register of the town (same archive and call number cited twice, or a
     /// call number of the same series as a register naming it), unless they name another town. A
-    /// national file, an act without call number or another town's register is not one.
+    /// national file, a record without call number or another town's register is not one.
     fn keep_registers(&mut self) {
         let towns = std::mem::take(&mut self.towns);
         let series = |call: &str| {
@@ -903,7 +903,7 @@ fn country_rules(country: &Country, goal: Goal, years: Option<Years>, male: bool
         if r.sex.is_some_and(|s| (s == Sex::Male) != male) {
             continue;
         }
-        // An index is worth it when the period is long: one table gives the year of the act.
+        // An index is worth it when the period is long: one table gives the year of the record.
         if r.index && known && y.to - y.from < 3 {
             continue;
         }
@@ -1226,7 +1226,7 @@ impl Gedcom {
             let mut l = new_lead(Goal::Parents, LeadKind::Missing, "", "");
             (l.years, l.years_reasons) = birth_years.clone();
             // The parents are searched where the person was born; without a birth place, where
-            // they married (the act names the parents), then where they were first seen.
+            // they married (the record names the parents), then where they were first seen.
             let birth_place = birth.as_ref().and_then(|e| e.place().map(str::to_string));
             let marriage_places = ind
                 .fams()
@@ -1804,7 +1804,7 @@ mod tests {
     }
 
     #[test]
-    fn acts_filed_in_a_register_of_the_town() {
+    fn vital_records_filed_in_a_register_of_the_town() {
         let g = Gedcom::parse(
             "0 HEAD\n1 GEDC\n2 VERS 7.0\n1 _GR_ROOT @I1@\n\
 0 @I1@ INDI\n1 NAME Michel /OHL/\n1 SEX M\n1 BIRT\n2 DATE 1870\n2 PLAC St Étienne, Loire, France\n2 SOUR @S1@\n\
@@ -1825,8 +1825,8 @@ mod tests {
         let civil = death.where_to_look.iter().find(|w| w.record == RecordType::CivilRegistration).unwrap();
         let mut calls: Vec<&str> = civil.used_registers.iter().map(|r| r.call_number.as_str()).collect();
         calls.sort();
-        // “St Étienne” is “Saint-Etienne”: an act of the same series as its births register, an
-        // act cited twice; not an act cited once, a register of Lyon or an act without call
+        // “St Étienne” is “Saint-Etienne”: an record of the same series as its births register, an
+        // record cited twice; not an record cited once, a register of Lyon or an record without call
         // number. The births register itself (1870) is too far from the death.
         assert_eq!(calls, vec!["2 E 81", "4 E 9"], "{:?}", civil.used_registers);
     }

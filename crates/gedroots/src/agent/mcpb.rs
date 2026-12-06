@@ -22,7 +22,7 @@ pub fn manifest(url: &str, settings: &Path) -> serde_json::Value {
         "name": "gedroots",
         "display_name": "GEDRoots",
         "version": env!("CARGO_PKG_VERSION"),
-        "description": "Your family tree open in GEDRoots: search, read records, plan research and propose acts to review.",
+        "description": "Your family tree open in GEDRoots: search, read records, plan research and propose records to review.",
         "author": { "name": "GEDRoots", "url": env!("CARGO_PKG_REPOSITORY") },
         "homepage": env!("CARGO_PKG_REPOSITORY"),
         "license": "MIT OR Apache-2.0",

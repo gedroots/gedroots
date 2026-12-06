@@ -20,7 +20,7 @@ The server refuses requests sent by a web page (with an `Origin` header). The se
 
 ## Tools
 
-The tools return structured JSON. None changes your tree's data: `propose_act`, `propose_change`, `propose_chapter` and `withdraw_proposal` only add or take back a proposal to review, and `plan_research` and `log_search` only write the research log, with an undo step.
+The tools return structured JSON. None changes your tree's data: `propose_record`, `propose_change`, `propose_chapter` and `withdraw_proposal` only add or take back a proposal to review, and `plan_research` and `log_search` only write the research log, with an undo step.
 
 | Tool | Returns |
 | --- | --- |
@@ -35,7 +35,7 @@ The tools return structured JSON. None changes your tree's data: `propose_act`, 
 | `search_sources` | Sources (register, repository, call number, number of records) and repositories, to cite an existing one |
 | `match_people` | For the people named in a record, the people of the tree who could be them, with the reason and whether the match is likely |
 | `locate_place` | For one place of a record, the tree's places of that name and the gazetteer's candidates, each with its distance to the places where the record's people lived |
-| `propose_act` | Adds a record to the To Review page: event, date, place, source, reference, transcription, people with their role and who they are (linked, created or only mentioned), the other facts the record gives, downloaded file, address of the record's page. With `replaces`, it corrects a waiting proposal |
+| `propose_record` | Adds a record to the To Review page: event, date, place, source, reference, transcription, people with their role and who they are (linked, created or only mentioned), the other facts the record gives, downloaded file, address of the record's page. With `replaces`, it corrects a waiting proposal |
 | `list_proposals`, `withdraw_proposal` | The proposals waiting for review and what became of the others; take one back |
 | `propose_change` | Adds a change to the To Review page: the Data Quality page's own fix, an edit, merging a possible duplicate or hiding a correct issue, or, without an issue, a correction read in a document (a name, a date, a sex) |
 | `read_book`, `propose_chapter` | The family books and their chapters; what the agent wrote for one chapter (narratives, historical context with its sources, hypotheses), reviewed in To Review |
@@ -48,7 +48,7 @@ Identifiers such as `I12` are only for passing between tools. The server's instr
 | --- | --- | --- |
 | `research_session` | `focus`, `count`, both optional | Reads the leads, saves a plan, searches each lead, notes every search, proposes the records found, then sums up what to try next |
 | `find_record` | `person`, `event`, both optional | Picks a lead with `research_leads`, finds the archive and register, searches it at a human pace, downloads the record and continues with `read_record` |
-| `read_record` | `file`, `person`, both optional | Transcribes the record, checks it against the person's sheet, identifies each person with `match_people`, picks or describes the source with `search_sources`, then calls `propose_act` and corrects the proposal if it's refused |
+| `read_record` | `file`, `person`, both optional | Transcribes the record, checks it against the person's sheet, identifies each person with `match_people`, picks or describes the source with `search_sources`, then calls `propose_record` and corrects the proposal if it's refused |
 | `review_quality` | `category`, `person`, both optional | Goes through the Data Quality issues, checks each one against the sheets and sources, and proposes a fix, an edit or hiding it with `propose_change` |
 | `write_book` | `book`, `chapter`, both optional | Writes a family book chapter by chapter, with historical context searched in reliable sources, and proposes it with `propose_chapter` |
 
@@ -56,7 +56,7 @@ In Claude Code, prompts appear as commands, such as `/mcp__gedroots__research_se
 
 ## Validation of proposals
 
-`propose_act` uses the same model as the [record editor](/workflows/records). A proposal is refused, with the reason, when:
+`propose_record` uses the same model as the [record editor](/workflows/records). A proposal is refused, with the reason, when:
 
 - the source or repository doesn't exist, and the new source doesn't name its register;
 - it gives a person a parent other than the one already in the tree;

@@ -20,7 +20,7 @@ How to work:
      lived there and choose the candidate close to their other events, then `set_coordinates`
      with its `osm`;
    - the tree is right (a marriage really celebrated very young, a very long life confirmed by
-     both acts): the edit `hide_issue`, with the reason it is right;
+     both records): the edit `hide_issue`, with the reason it is right;
    - a possible duplicate, two people or two places: compare them (two people: both
      `person_sheet`; two places: their levels in `merge.conflicts` and the events held there).
      The same: the edit `merge_people` or `merge_places` with the `issue`, and in `choices` the side (`merge.keep` or `merge.other`)

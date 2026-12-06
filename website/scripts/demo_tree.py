@@ -149,7 +149,7 @@ for fam in families:
             register(fam["place"], "Marriages", start)
         fam["cites"] = (sources[key][0], f"Record no. {random.randint(5, 60)}")
 
-# Record images for a few acts.
+# Images for a few records.
 RECORD_IMAGES = [("I1", "BIRT", "Birth record of Paul MARCHAND"),
                  ("I2", "BIRT", "Birth record of Émile MARCHAND"),
                  ("I4", "DEAT", "Death record of Louis MARCHAND")]

@@ -87,7 +87,7 @@ impl Workspace {
         }
     }
 
-    /// Proposals waiting: acts and changes.
+    /// Proposals waiting: records and changes.
     pub(super) fn review_count(&self) -> usize {
         self.review.items.len()
             + self.review.changes.iter().map(|g| g.items.len()).sum::<usize>()
@@ -221,7 +221,7 @@ impl Workspace {
         Ok((id, n, resolves, new_issues))
     }
 
-    /// The displayed change group, when the selection is past the acts.
+    /// The displayed change group, when the selection is past the records.
     pub(super) fn selected_change(&self) -> Option<usize> {
         let i = self.review.sel.checked_sub(self.review.items.len())?;
         (i < self.review.changes.len()).then_some(i)
@@ -302,7 +302,7 @@ impl Workspace {
             return;
         }
         // A file the agent downloaded (in the app's cache, or a one-page PDF kept as is): filed
-        // like an act's image.
+        // like an record's image.
         let cached: Vec<String> =
             change_files(&kept[0].change).iter().filter_map(|f| copy.media_by_file(&f.to_string_lossy())).collect();
         let mut note = String::new();
@@ -313,7 +313,7 @@ impl Workspace {
                 return;
             };
             for m in &cached {
-                note = media_files::store_act_media(&mut copy, Some(&base), m);
+                note = media_files::store_vital_record_media(&mut copy, Some(&base), m);
                 if let Err(e) = super::review::copy_out_of_cache(&mut copy, &base, m) {
                     note = t!("media_files.copy_failed", error = e).into_owned();
                 }
@@ -502,7 +502,7 @@ impl Workspace {
                                     .small()
                                     .icon(IconName::Globe)
                                     .label(t!("review.open_page").into_owned())
-                                    .on_click(move |_, _, cx| cx.open_url(&url)),
+                                    .on_click(move |_, _, cx| crate::archives::open_url(&url, cx)),
                             ),
                         )
                     }),

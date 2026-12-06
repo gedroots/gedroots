@@ -123,6 +123,7 @@ actions!(
         ShowForm,
         ShowRaw,
         ToggleRecordPreview,
+        TranscribeImage,
         TreeChart,
         TreeFan,
         CenterTree,
@@ -146,6 +147,7 @@ actions!(
         MinimizeWindow,
         ZoomWindow,
         BringAllToFront,
+        ShowArchives,
         // Help
         About,
         CommandPalette,
@@ -360,6 +362,8 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new(if cfg!(target_os = "macos") { "ctrl-cmd-s" } else { "ctrl-alt-s" }, ToggleSidebar, WS),
         // Like the inspectors of Finder, Pages or Xcode: ⌥⌘I (Ctrl+Alt+I elsewhere).
         KeyBinding::new(shortcut!("alt-i"), ToggleInspector, WS),
+        // Record entry: ⌥⌘T (Ctrl+Alt+T elsewhere), the T of Transcribe.
+        KeyBinding::new(shortcut!("alt-t"), TranscribeImage, WS),
         KeyBinding::new(shortcut!("alt-1"), ShowTree, WS),
         KeyBinding::new(shortcut!("alt-2"), ShowForm, WS),
         KeyBinding::new(shortcut!("alt-3"), ShowRaw, WS),
@@ -475,8 +479,8 @@ pub mod label {
     pub fn center_tree() -> SharedString {
         t!("cmd.center_tree").into()
     }
-    pub fn enter_act() -> SharedString {
-        t!("cmd.enter_act").into()
+    pub fn enter_vital_record() -> SharedString {
+        t!("cmd.enter_vital_record").into()
     }
     pub fn attach_media_to() -> SharedString {
         t!("cmd.attach_media_to").into()
@@ -732,6 +736,10 @@ fn model_with(recents: &[std::path::PathBuf], sites: &[String]) -> Vec<(SharedSt
         true => vec![a(t!("cmd.minimize_mac"), MinimizeWindow), a(t!("cmd.zoom_mac"), ZoomWindow)],
         false => vec![a(t!("cmd.minimize"), MinimizeWindow), a(t!("cmd.zoom"), ZoomWindow)],
     };
+    // The archives' browser (`archives.rs`), where the tree's web links open.
+    if crate::archives::EMBEDDED {
+        window.extend([Sep, a(t!("cmd.show_archives"), ShowArchives)]);
+    }
     if mac {
         window.extend([Sep, a(t!("cmd.bring_all_to_front"), BringAllToFront)]);
     } else {
@@ -811,7 +819,8 @@ fn palette_only() -> Vec<(SharedString, Vec<Item>)> {
         (
             t!("menu.source").into(),
             vec![
-                a(label::enter_act(), EnterRecord),
+                a(label::enter_vital_record(), EnterRecord),
+                a(t!("vital_record.transcribe"), TranscribeImage),
                 a(label::new_source(), NewSource),
                 a(label::new_repository(), NewRepository),
                 a(label::new_note(), NewNote),

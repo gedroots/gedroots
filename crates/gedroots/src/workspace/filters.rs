@@ -504,7 +504,7 @@ fn group_icon(s: &Suggestion) -> IconName {
         Group::Place => IconName::MapPin,
         Group::Name | Group::Person | Group::Family => IconName::Users,
         Group::Occupation => IconName::FileText,
-        Group::ActType => IconName::BookOpen,
+        Group::VitalRecordType => IconName::BookOpen,
         Group::Repository => IconName::Landmark,
         Group::Jurisdiction => IconName::Map,
         Group::Dates | Group::Event => IconName::Calendar,

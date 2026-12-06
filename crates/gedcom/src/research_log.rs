@@ -66,7 +66,7 @@ pub enum TaskState {
     Planned,
     /// Searched where it could be, in vain for now.
     NotFound,
-    /// The record was found (its act may still be waiting for review).
+    /// The record was found (its record may still be waiting for review).
     Found,
     /// Not worth searching (emigrated, already known elsewhere…).
     Ignored,
@@ -104,7 +104,7 @@ pub enum SearchResult {
     /// Nothing for this person in what was searched.
     #[default]
     Nothing,
-    /// Part of what was looked for (an index entry without the act, a mention). A record that
+    /// Part of what was looked for (an index entry without the record, a mention). A record that
     /// may be about this person without proof is a clue ([`LogKind::Clue`]).
     Partial,
 }

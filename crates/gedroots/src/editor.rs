@@ -481,7 +481,11 @@ impl RecordEditor {
                         fields[3].slot = Slot::Subtitle;
                         // Contents (`DATA` / `EVEN`): record types and period.
                         let content = SourceContent::read(node);
-                        field!(t!("editor.record_types"), t!("editor.acts_placeholder"), content.events_label());
+                        field!(
+                            t!("editor.record_types"),
+                            t!("editor.vital_records_placeholder"),
+                            content.events_label()
+                        );
                         fields.push(Field {
                             label: t!("editor.period").into(),
                             shown: date_words(&content.period, ""),

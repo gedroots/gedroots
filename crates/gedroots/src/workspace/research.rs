@@ -270,7 +270,7 @@ impl Workspace {
                 },
                 Some(lead),
             ),
-            Doing::ProposesAct => (t!("research.activity.act"), None),
+            Doing::ProposesVitalRecord => (t!("research.activity.vital_record"), None),
             Doing::ProposesChange => (t!("research.activity.change"), None),
             Doing::ProposesChapter => (t!("research.activity.chapter"), None),
             Doing::ReadsQuality => (t!("research.activity.quality"), None),
@@ -515,7 +515,7 @@ impl Workspace {
             Goal::Death => "DEAT",
         };
         let people = std::iter::once(lead.person.id.clone()).chain(lead.spouse.map(|s| s.id)).collect();
-        self.open_picker(PickPurpose::ActSource { prefill: Some((event.to_string(), people)) }, window, cx);
+        self.open_picker(PickPurpose::VitalRecordSource { prefill: Some((event.to_string(), people)) }, window, cx);
     }
 
     /// The menu of a lead: right-click on a row.
@@ -533,19 +533,21 @@ impl Workspace {
             };
             let (k1, k2, k3) = (key.clone(), key.clone(), key.clone());
             let person = lead.person.id.clone();
-            menu.item(menus::act(&ws, label::note_search(), move |this, w, cx| {
+            menu.item(menus::item_for(&ws, label::note_search(), move |this, w, cx| {
                 this.open_search_dialog(k1.clone(), w, cx)
             }))
-            .item(menus::act(&ws, label::enter_act(), move |this, w, cx| this.enter_lead_record(lead.clone(), w, cx)))
+            .item(menus::item_for(&ws, label::enter_vital_record(), move |this, w, cx| {
+                this.enter_lead_record(lead.clone(), w, cx)
+            }))
             .separator()
-            .item(menus::act(
+            .item(menus::item_for(
                 &ws,
                 if ignored { label::resume_lead() } else { label::ignore_lead() },
                 move |this, w, cx| this.set_lead_ignored(k2.clone(), !ignored, w, cx),
             ))
-            .item(menus::act(&ws, label::ask_agent(), move |this, _, cx| this.ask_agent(k3.clone(), cx)))
+            .item(menus::item_for(&ws, label::ask_agent(), move |this, _, cx| this.ask_agent(k3.clone(), cx)))
             .separator()
-            .item(menus::act(&ws, t!("research.open_person"), move |this, w, cx| this.goto(person.clone(), w, cx)))
+            .item(menus::item_for(&ws, t!("research.open_person"), move |this, w, cx| this.goto(person.clone(), w, cx)))
         })
     }
 
@@ -844,7 +846,7 @@ impl Workspace {
                                         .text_color(theme::accent())
                                         .cursor_pointer()
                                         .child(host(&url).to_string())
-                                        .on_click(move |_, _, cx| cx.open_url(&href)),
+                                        .on_click(move |_, _, cx| crate::archives::open_url(&href, cx)),
                                 )
                             }),
                     )
@@ -1125,7 +1127,7 @@ impl Workspace {
                                 .text_color(theme::accent())
                                 .cursor_pointer()
                                 .child(host(&url).to_string())
-                                .on_click(move |_, _, cx| cx.open_url(&href)),
+                                .on_click(move |_, _, cx| crate::archives::open_url(&href, cx)),
                         )
                     }),
             )
@@ -1241,5 +1243,5 @@ fn archive_button(i: usize, link: &ArchiveLink) -> Button {
         .icon(IconName::ExternalLink)
         .label(t!("ws.open_host", host = gedcom::weblink::host(&link.url)).into_owned())
         .tooltip(tip.into_owned())
-        .on_click(move |_, _, cx| cx.open_url(&url))
+        .on_click(move |_, _, cx| crate::archives::open_url(&url, cx))
 }

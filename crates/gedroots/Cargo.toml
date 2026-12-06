@@ -37,6 +37,8 @@ gedroots-sync = { path = "../sync" }
 # Family books: typesetting with Typst, embedded.
 gedroots-book = { path = "../book" }
 gedroots-viz = { path = "../viz" }
+# Transcribe Image in the record editor: a local model, downloaded on first use.
+gedroots-transcribe = { path = "../transcribe" }
 qrcode = { version = "0.14", default-features = false }
 tokio-util = "0.7.20"
 hayro = "0.8.0"
@@ -89,6 +91,20 @@ windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Com"
 [target.'cfg(any(target_os = "linux", target_os = "freebsd"))'.dependencies]
 ashpd = { version = "0.13", default-features = false, features = ["async-io", "file_chooser", "raw_handle", "wayland"] }
 url = "2"
+
+# Archives window (`archives.rs`): the system's web engine, WKWebView on macOS and WebView2 on
+# Windows, as a child of the window…
+[target.'cfg(any(target_os = "macos", windows))'.dependencies]
+wry = "0.56"
+
+# …and WebKitGTK on Linux, which needs its development files to build (`libwebkit2gtk-4.1-dev`):
+# behind the `webkit` feature. Without it, archive pages open in the system's browser.
+[target.'cfg(target_os = "linux")'.dependencies]
+wry = { version = "0.56", optional = true }
+gtk = { version = "0.18", optional = true }
+
+[features]
+webkit = ["dep:wry", "dep:gtk"]
 
 # Windows: icon of the executable (build.rs).
 [target.'cfg(windows)'.build-dependencies]

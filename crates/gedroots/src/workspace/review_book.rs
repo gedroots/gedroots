@@ -82,7 +82,7 @@ impl Workspace {
         Ok((id, n))
     }
 
-    /// The displayed chapter, when the selection is past the acts and the changes.
+    /// The displayed chapter, when the selection is past the records and the changes.
     pub(super) fn selected_chapter(&self) -> Option<usize> {
         let i = self.review.sel.checked_sub(self.review.items.len() + self.review.changes.len())?;
         (i < self.review.chapters.len()).then_some(i)

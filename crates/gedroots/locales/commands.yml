@@ -93,6 +93,9 @@ cmd:
   bring_all_to_front:
     en: Bring All to Front
     fr: Tout ramener au premier plan
+  show_archives:
+    en: Archives
+    fr: Archives
   open:
     en: Open…
     fr: Ouvrir…
@@ -302,7 +305,7 @@ cmd:
     en: Find Duplicate Places
     fr: Rechercher les lieux en double
   # Source
-  enter_act:
+  enter_vital_record:
     en: Enter Record…
     fr: Saisir un acte…
   note_search:
@@ -521,10 +524,10 @@ cmd:
   automatic_updates:
     en: Automatic Updates
     fr: Mises à jour automatiques
-context.edit_act:
+context.edit_vital_record:
   en: Edit Record
   fr: "Modifier l'acte"
-context.delete_act:
+context.delete_vital_record:
   en: Delete Record
   fr: "Supprimer l'acte"
 context.edit_event:

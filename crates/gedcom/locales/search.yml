@@ -50,7 +50,7 @@ search.chip.women:
 search.chip.unknown_sex:
   en: "Unknown Sex"
   fr: "Sexe inconnu"
-search.chip.act_type:
+search.chip.vital_record_type:
   en: "%{kind} Records"
   fr: "Actes de %{kind}"
 search.chip.repository:
@@ -167,7 +167,7 @@ search.group.name:
 search.group.occupation:
   en: "Occupation"
   fr: "Profession"
-search.group.act_type:
+search.group.vital_record_type:
   en: "Record Type"
   fr: "Type d'acte"
 search.group.repository:
@@ -209,7 +209,7 @@ search.suggest.died_about:
 search.suggest.alive_in:
   en: "Alive in %{year}"
   fr: "Vivant en %{year}"
-search.suggest.acts_of:
+search.suggest.vital_records_of:
   en: "%{kind} records"
   fr: "Actes de %{kind}"
 search.saved.free_words:

@@ -43,9 +43,9 @@ const XREF_PREFIX: &str = "GR";
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize, schemars::JsonSchema))]
 #[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
 pub enum ProposalKind {
-    /// A record found in the archives (`propose_act`).
+    /// A record found in the archives (`propose_record`).
     #[default]
-    Act,
+    VitalRecord,
     /// A correction or a Data Quality change (`propose_change`).
     Change,
     /// A chapter of a family book (`propose_chapter`).
@@ -55,7 +55,7 @@ pub enum ProposalKind {
 impl ProposalKind {
     fn value(self) -> &'static str {
         match self {
-            ProposalKind::Act => "ACT",
+            ProposalKind::VitalRecord => "VITAL_RECORD",
             ProposalKind::Change => "CHANGE",
             ProposalKind::Chapter => "CHAPTER",
         }
@@ -65,7 +65,7 @@ impl ProposalKind {
         match v {
             "CHANGE" => ProposalKind::Change,
             "CHAPTER" => ProposalKind::Chapter,
-            _ => ProposalKind::Act,
+            _ => ProposalKind::VitalRecord,
         }
     }
 }
@@ -364,7 +364,7 @@ mod tests {
         g.store_agent_proposal(&p);
         assert_eq!(g.next_proposal_number(), 2);
         let text = g.to_gedcom_string();
-        assert!(text.contains("0 @GRP1@ _GR_PROP P1\n1 _GR_KIND ACT\n1 DATE "), "{text}");
+        assert!(text.contains("0 @GRP1@ _GR_PROP P1\n1 _GR_KIND VITAL_RECORD\n1 DATE "), "{text}");
         assert!(text.contains("1 _GR_ABOUT @I1@\n1 _GR_RES WAITING\n1 _GR_AGENT Claude Code\n1 _GR_DATA {\"event\":\"MARR\",\n2 CONT \"date\""), "{text}");
         assert!(text.contains("2 TAG _GR_PROP https://"), "{text}");
         let again = Gedcom::parse(&text).unwrap();
