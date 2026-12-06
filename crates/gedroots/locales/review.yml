@@ -6,10 +6,10 @@ review:
     fr: À relire
   received:
     one:
-      en: "An AI agent proposed an act: it is waiting in To Review"
+      en: "An AI agent proposed a record: it is waiting in To Review"
       fr: "Un agent IA a proposé un acte : il attend dans À relire"
     other:
-      en: "An AI agent proposed an act: %{n} are waiting in To Review"
+      en: "An AI agent proposed a record: %{n} are waiting in To Review"
       fr: "Un agent IA a proposé un acte : %{n} attendent dans À relire"
   none:
     en: No proposals to review
@@ -177,7 +177,7 @@ review:
     en: Save to Tree
     fr: Enregistrer dans l'arbre
   save_ged_first:
-    en: Save the .ged file first, so the act's image can be stored next to it
+    en: Save the .ged file first, so the record's image can be stored next to it
     fr: Enregistrez d'abord le fichier .ged, pour ranger l'image de l'acte à côté
   # Changes for a Data Quality issue (crates/gedroots/src/workspace/review_change.rs).
   change_received:

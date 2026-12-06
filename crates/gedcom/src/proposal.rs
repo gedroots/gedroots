@@ -1,11 +1,11 @@
 //! Proposals of an AI agent: a record to review before it is written.
 //!
 //! An agent (connected through the app's MCP server) never modifies the tree: it describes a record
-//! with the same model as record entry ([`Act`]), and the source that contains it (existing, or new
+//! with the same model as record entry ([`VitalRecord`]), and the source that contains it (existing, or new
 //! with its register and repository). Before it is shown, a proposal is checked
 //! ([`Proposal::check`]): it must fit into the tree's structure (repository → source → file → event
 //! → people). An inconsistent proposal is rejected with the reason, which the agent reads to correct
-//! it. How the file writes its records (one source per act or per register, titles…) is not
+//! it. How the file writes its records (one source per record or per register, titles…) is not
 //! checked: the agent learns it from the file's context ([`crate::context`]) and the user reviews
 //! the proposal.
 //!
@@ -14,14 +14,16 @@
 //! file.
 
 use crate::DateKind;
-use crate::act::{Act, ActResult, ActRole, Conflicts, PersonChoice, PersonField, Suggestion};
 use crate::document::{Gedcom, RecordKind};
 use crate::geo::{format_latitude, format_longitude};
 use crate::node::Node;
 use crate::parse::node_to_string;
+use crate::vital_record::{
+    Conflicts, PersonChoice, PersonField, Suggestion, VitalRecord, VitalRecordResult, VitalRecordRole,
+};
 
 /// Score from which an individual of the tree is a plausible duplicate of a person to create
-/// ([`Act::suggestions`]): same surname and first given name, or a known relative, without a date
+/// ([`VitalRecord::suggestions`]): same surname and first given name, or a known relative, without a date
 /// that rules them out.
 pub const PLAUSIBLE_MATCH: f32 = 5.5;
 
@@ -76,8 +78,8 @@ pub enum SourceChoice {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Proposal {
     pub source: SourceChoice,
-    /// The record; its source (`act.source`) is replaced by the one created if it is new.
-    pub act: Act,
+    /// The record; its source (`vital_record.source`) is replaced by the one created if it is new.
+    pub vital_record: VitalRecord,
     /// Web page of the record (the archives' viewer), kept as a web link of the source.
     pub url: String,
     /// What to do with the values that contradict the tree, chosen in To Review.
@@ -114,7 +116,7 @@ pub enum Field {
     Place,
     /// Street address of the event, within its place.
     Address,
-    /// Person of the record (index in `act.participants`) and their displayed role.
+    /// Person of the record (index in `vital_record.participants`) and their displayed role.
     Person { index: usize, role: String },
     /// Other fact `fact` of the person `person` (“Birth”, of “Émile MARCHAND”).
     Fact { person: usize, fact: usize, label: String, name: String },
@@ -161,20 +163,20 @@ impl Proposal {
     /// becomes that place, and linked people take their name from the tree (record titles, file
     /// names).
     pub fn complete(&mut self, ged: &Gedcom) {
-        let act = &mut self.act;
+        let vital_record = &mut self.vital_record;
         // Dates in GEDCOM 7 syntax (`FRENCH_R 30 GERM 4`, not `@#DFRENCH R@ 30 GERM 4`).
-        for d in [&mut act.date, &mut act.record_date] {
+        for d in [&mut vital_record.date, &mut vital_record.record_date] {
             let parsed = crate::Date::parse(d);
             if !d.trim().is_empty() && parsed.year().is_some() {
                 *d = parsed.to_gedcom();
             }
         }
-        act.place = ged.known_place(&act.place);
+        vital_record.place = ged.known_place(&vital_record.place);
         for l in &mut self.locations {
             l.place = ged.known_place(&l.place);
         }
-        let act = &mut self.act;
-        for p in &mut act.participants {
+        let vital_record = &mut self.vital_record;
+        for p in &mut vital_record.participants {
             for f in [PersonField::Residence, PersonField::Birthplace] {
                 let v = p.get(f).to_string();
                 if !v.is_empty() {
@@ -205,9 +207,9 @@ impl Proposal {
             }
         }
         // Everything that will be written is shown in the review, deduced facts included.
-        act.make_facts_explicit(ged);
+        vital_record.make_facts_explicit(ged);
         // A value the tree already has, written another way, takes the tree's form.
-        for p in &mut act.participants {
+        for p in &mut vital_record.participants {
             let linked = match &p.choice {
                 PersonChoice::Link(x) => ged.get(x),
                 _ => None,
@@ -222,10 +224,10 @@ impl Proposal {
 
     /// Creates the source if it is new and returns the record pointing to it (to pick it up in
     /// record entry).
-    pub fn materialize(&self, ged: &mut Gedcom) -> Result<Act, String> {
-        let mut act = self.act.clone();
+    pub fn materialize(&self, ged: &mut Gedcom) -> Result<VitalRecord, String> {
+        let mut vital_record = self.vital_record.clone();
         match &self.source {
-            SourceChoice::Existing(x) => act.source = x.clone(),
+            SourceChoice::Existing(x) => vital_record.source = x.clone(),
             SourceChoice::New(s) => {
                 let x = ged.create(RecordKind::Source);
                 let node = ged.get_mut(&x).ok_or("source not created")?;
@@ -249,41 +251,44 @@ impl Proposal {
                     }
                     node.insert_child(repo);
                 }
-                act.source = x;
+                vital_record.source = x;
             }
         }
-        self.link_page(ged, &act)?;
-        Ok(act)
+        self.link_page(ged, &vital_record)?;
+        Ok(vital_record)
     }
 
     /// Web link to the record's page, like the rest of the app: media `FILE <url>` (`FORM
     /// text/html`) linked to the source, where the record's image goes too.
-    fn link_page(&self, ged: &mut Gedcom, act: &Act) -> Result<(), String> {
+    fn link_page(&self, ged: &mut Gedcom, vital_record: &VitalRecord) -> Result<(), String> {
         if self.url.trim().is_empty() {
             return Ok(());
         }
         let url = crate::weblink::normalize_url(&self.url).map_err(|e| format!("url: {e}"))?;
-        let source = match ged.get(&act.source).and_then(|n| n.child("TITL")).map(|t| t.text()) {
+        let source = match ged.get(&vital_record.source).and_then(|n| n.child("TITL")).map(|t| t.text()) {
             Some(t) if !t.trim().is_empty() => t,
-            _ => act.auto_title(),
+            _ => vital_record.auto_title(),
         };
-        let title =
-            [source, act.page.trim().to_string()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ");
-        ged.add_web_link(&act.source, &url, &title)
+        let title = [source, vital_record.page.trim().to_string()]
+            .into_iter()
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join(", ");
+        ged.add_web_link(&vital_record.source, &url, &title)
     }
 
     /// Writes the proposal into the tree (source if new, then the record).
-    pub fn apply(&self, ged: &mut Gedcom) -> Result<ActResult, String> {
+    pub fn apply(&self, ged: &mut Gedcom) -> Result<VitalRecordResult, String> {
         let mut copy = ged.clone();
-        let act = self.materialize(&mut copy)?;
-        let mut res = act.save_with(&mut copy, &self.conflicts)?;
+        let vital_record = self.materialize(&mut copy)?;
+        let mut res = vital_record.save_with(&mut copy, &self.conflicts)?;
         for l in &self.locations {
             copy.locate_place(&l.place, &format_latitude(l.latitude), &format_longitude(l.longitude), l.exid.as_ref());
         }
         if (matches!(self.source, SourceChoice::New(_)) || !self.url.trim().is_empty())
-            && !res.touched.contains(&act.source)
+            && !res.touched.contains(&vital_record.source)
         {
-            res.touched.insert(0, act.source.clone());
+            res.touched.insert(0, vital_record.source.clone());
         }
         // A repository created with the source.
         if let SourceChoice::New(NewSource { repository: None, new_repository: Some(new), .. }) = &self.source
@@ -346,12 +351,12 @@ impl Proposal {
     /// facts'.
     pub fn places(&self) -> Vec<&str> {
         let mut out: Vec<&str> = Vec::new();
-        let people = self.act.participants.iter().flat_map(|p| {
+        let people = self.vital_record.participants.iter().flat_map(|p| {
             [p.get(PersonField::Residence), p.get(PersonField::Birthplace)]
                 .into_iter()
                 .chain(p.facts.iter().map(|f| f.place.as_str()))
         });
-        for p in std::iter::once(self.act.place.as_str()).chain(people) {
+        for p in std::iter::once(self.vital_record.place.as_str()).chain(people) {
             if !p.trim().is_empty() && !out.contains(&p) {
                 out.push(p);
             }
@@ -413,28 +418,30 @@ impl Proposal {
     }
 
     fn check_people(&self, ged: &Gedcom) -> Result<(), String> {
-        let act = &self.act;
-        for (i, p) in act.participants.iter().enumerate() {
+        let vital_record = &self.vital_record;
+        for (i, p) in vital_record.participants.iter().enumerate() {
             if let PersonChoice::Link(x) = &p.choice
                 && ged.individual(x).is_none()
             {
-                return Err(format!("{}: no person with id {x}", act.role_label(i)));
+                return Err(format!("{}: no person with id {x}", vital_record.role_label(i)));
             }
         }
         // Parents: those of the tree are not replaced silently.
-        for (i, p) in act.participants.iter().enumerate() {
-            if !matches!(p.role, ActRole::Father | ActRole::Mother) || p.choice == PersonChoice::Mention || p.is_blank()
+        for (i, p) in vital_record.participants.iter().enumerate() {
+            if !matches!(p.role, VitalRecordRole::Father | VitalRecordRole::Mother)
+                || p.choice == PersonChoice::Mention
+                || p.is_blank()
             {
                 continue;
             }
             let Some(child) = self.linked_principal(p.of) else { continue };
             let (f, m) = ged.parents(&child);
-            let current = if p.role == ActRole::Father { f } else { m };
+            let current = if p.role == VitalRecordRole::Father { f } else { m };
             let Some(current) = current else { continue };
             if p.choice != PersonChoice::Link(current.xref().to_string()) {
                 return Err(format!(
                     "{}: the tree already has {} ({}) here; link that person, or mention this one",
-                    act.role_label(i),
+                    vital_record.role_label(i),
                     current.display_name(),
                     current.xref()
                 ));
@@ -445,8 +452,10 @@ impl Proposal {
 
     /// Individual linked as the `nth` principal person.
     fn linked_principal(&self, nth: usize) -> Option<String> {
-        self.act.participants.iter().enumerate().find_map(|(i, p)| match &p.choice {
-            PersonChoice::Link(x) if p.role == ActRole::Principal && self.act.nth_principal(i) == nth => {
+        self.vital_record.participants.iter().enumerate().find_map(|(i, p)| match &p.choice {
+            PersonChoice::Link(x)
+                if p.role == VitalRecordRole::Principal && self.vital_record.nth_principal(i) == nth =>
+            {
                 Some(x.clone())
             }
             _ => None,
@@ -456,7 +465,7 @@ impl Proposal {
     /// Event of the tree that the record completes (on the linked principal person).
     fn current_event(&self, ged: &Gedcom) -> Option<(String, String, String)> {
         let x = self.linked_principal(0)?;
-        let node = if self.act.is_family() {
+        let node = if self.vital_record.is_family() {
             let other = self.linked_principal(1)?;
             let ind = ged.individual(&x)?;
             let fam = ind
@@ -467,7 +476,7 @@ impl Proposal {
         } else {
             ged.get(&x)?
         };
-        let ev = node.children.iter().find(|c| c.tag == self.act.event)?;
+        let ev = node.children.iter().find(|c| c.tag == self.vital_record.event)?;
         Some((
             ev.child_val("DATE").unwrap_or("").to_string(),
             ev.child_val("PLAC").unwrap_or("").to_string(),
@@ -477,52 +486,52 @@ impl Proposal {
 
     /// “In the tree” / “Proposed” lines.
     pub fn compare(&self, ged: &Gedcom) -> Vec<Row> {
-        let act = &self.act;
+        let vital_record = &self.vital_record;
         let (cur_date, cur_place, cur_address) = self.current_event(ged).unwrap_or_default();
         let similar = self.duplicates(ged);
         let mut rows = Vec::new();
-        if !act.date.trim().is_empty() || !cur_date.is_empty() {
+        if !vital_record.date.trim().is_empty() || !cur_date.is_empty() {
             rows.push(Row {
                 field: Field::Date,
-                change: date_change(&cur_date, &act.date),
+                change: date_change(&cur_date, &vital_record.date),
                 current: cur_date,
-                proposed: act.date.trim().to_string(),
+                proposed: vital_record.date.trim().to_string(),
                 similar: Vec::new(),
                 close: Vec::new(),
             });
         }
-        if !act.place.trim().is_empty() || !cur_place.is_empty() {
-            let change = text_change(&cur_place, &act.place);
+        if !vital_record.place.trim().is_empty() || !cur_place.is_empty() {
+            let change = text_change(&cur_place, &vital_record.place);
             rows.push(Row {
                 field: Field::Place,
                 change,
                 current: cur_place,
-                proposed: act.place.trim().to_string(),
+                proposed: vital_record.place.trim().to_string(),
                 similar: Vec::new(),
                 close: Vec::new(),
             });
         }
-        if !act.address.trim().is_empty() || !cur_address.is_empty() {
+        if !vital_record.address.trim().is_empty() || !cur_address.is_empty() {
             rows.push(Row {
                 field: Field::Address,
-                change: text_change(&cur_address, &act.address),
+                change: text_change(&cur_address, &vital_record.address),
                 current: cur_address,
-                proposed: act.address.trim().to_string(),
+                proposed: vital_record.address.trim().to_string(),
                 similar: Vec::new(),
                 close: Vec::new(),
             });
         }
-        for (i, p) in act.participants.iter().enumerate() {
+        for (i, p) in vital_record.participants.iter().enumerate() {
             if p.is_blank() && p.choice == PersonChoice::Create {
                 continue;
             }
             // In the tree: the linked person themselves, or the parent already known.
             let current = match (&p.choice, p.role) {
-                (_, ActRole::Father | ActRole::Mother) => self.linked_principal(p.of).and_then(|c| {
+                (_, VitalRecordRole::Father | VitalRecordRole::Mother) => self.linked_principal(p.of).and_then(|c| {
                     let (f, m) = ged.parents(&c);
-                    if p.role == ActRole::Father { f } else { m }.map(|i| i.display_name())
+                    if p.role == VitalRecordRole::Father { f } else { m }.map(|i| i.display_name())
                 }),
-                (PersonChoice::Link(x), ActRole::Principal) => ged.individual(x).map(|i| i.display_name()),
+                (PersonChoice::Link(x), VitalRecordRole::Principal) => ged.individual(x).map(|i| i.display_name()),
                 _ => None,
             }
             .unwrap_or_default();
@@ -539,7 +548,7 @@ impl Proposal {
             let similar =
                 similar.iter().find(|(x, _)| *x == i).map(|(_, s)| s.iter().map(|s| s.label.clone()).collect());
             rows.push(Row {
-                field: Field::Person { index: i, role: act.role_label(i).to_string() },
+                field: Field::Person { index: i, role: vital_record.role_label(i).to_string() },
                 current,
                 proposed,
                 change,
@@ -547,7 +556,7 @@ impl Proposal {
                 close: Vec::new(),
             });
         }
-        for (i, p) in act.participants.iter().enumerate() {
+        for (i, p) in vital_record.participants.iter().enumerate() {
             if !matches!(p.choice, PersonChoice::Create | PersonChoice::Link(_)) {
                 continue;
             }
@@ -560,14 +569,14 @@ impl Proposal {
                 // can be attested again at another date: only the one of the same date compares.
                 let kind = |c: &&Node| c.tag == f.tag && c.child_val("TYPE").unwrap_or("") == f.event_type.trim();
                 let same = linked.and_then(|n| {
-                    if crate::act::is_unique_event(&f.tag) {
+                    if crate::vital_record::is_unique_event(&f.tag) {
                         return n.children.iter().find(kind);
                     }
                     let dated: Vec<&Node> =
                         n.children.iter().filter(kind).filter(|c| same_date(c.child_val("DATE"), &f.date)).collect();
                     dated.iter().find(|c| f.has_value() && loose(c.val()) == loose(&f.value)).or(dated.first()).copied()
                 });
-                let current = same.map(|c| crate::act::Fact {
+                let current = same.map(|c| crate::vital_record::Fact {
                     tag: c.tag.clone(),
                     value: if f.has_value() { c.val().to_string() } else { String::new() },
                     date: c.child_val("DATE").unwrap_or("").to_string(),
@@ -607,17 +616,17 @@ impl Proposal {
         rows
     }
 
-    /// People to create who may already be in the tree: index in `act.participants` and the
+    /// People to create who may already be in the tree: index in `vital_record.participants` and the
     /// individuals they resemble, most likely first.
     pub fn duplicates(&self, ged: &Gedcom) -> Vec<(usize, Vec<Suggestion>)> {
-        self.act
+        self.vital_record
             .participants
             .iter()
             .enumerate()
             .filter(|(_, p)| p.choice == PersonChoice::Create && !p.is_blank())
             .filter_map(|(i, _)| {
                 let found: Vec<Suggestion> =
-                    self.act.suggestions(ged, i).into_iter().filter(|s| s.score >= PLAUSIBLE_MATCH).collect();
+                    self.vital_record.suggestions(ged, i).into_iter().filter(|s| s.score >= PLAUSIBLE_MATCH).collect();
                 (!found.is_empty()).then_some((i, found))
             })
             .collect()
@@ -662,14 +671,15 @@ impl Proposal {
                     (None, None) => None,
                 };
                 chain.same_register = ged.register_sources(&s.register).len();
-                let title = if s.title.trim().is_empty() { self.act.auto_title() } else { s.title.trim().to_string() };
+                let title =
+                    if s.title.trim().is_empty() { self.vital_record.auto_title() } else { s.title.trim().to_string() };
                 chain.source = Some(Link { value: title, detail: s.register.trim().to_string(), created: true });
             }
         }
         // Each location with how far it is from the family's located events, for the user to
         // judge the agent's choice, and the agent's reason.
         let people: Vec<&str> = self
-            .act
+            .vital_record
             .participants
             .iter()
             .filter_map(|p| match &p.choice {
@@ -677,7 +687,7 @@ impl Proposal {
                 _ => None,
             })
             .collect();
-        let year = crate::Date::parse(&self.act.date).year();
+        let year = crate::Date::parse(&self.vital_record.date).year();
         let nearby = ged.nearby_places(&people, year, 15);
         chain.places = self
             .locations
@@ -716,7 +726,7 @@ impl Proposal {
     }
 }
 
-fn person_text(p: &crate::act::Participant) -> String {
+fn person_text(p: &crate::vital_record::Participant) -> String {
     let mut s = p.display_name();
     for f in [PersonField::Age, PersonField::Occupation] {
         let v = p.get(f).trim();
@@ -992,7 +1002,7 @@ pub(crate) fn line_diff(before: &str, after: &str) -> Vec<DiffLine> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::act::{MediaChoice, Participant};
+    use crate::vital_record::{MediaChoice, Participant};
 
     const FILE: &str = "0 HEAD\n1 GEDC\n2 VERS 7.0\n\
 0 @R1@ REPO\n1 NAME Archives d'Ille-et-Vilaine\n\
@@ -1008,17 +1018,19 @@ mod tests {
     }
 
     fn birth(source: SourceChoice) -> Proposal {
-        let mut act = Act::new("", "BIRT");
-        act.date = "4 APR 1802".into();
-        act.place = "Rennes".into();
-        act.page = "vue 45".into();
-        act.media = MediaChoice::None;
-        act.participants = vec![
-            Participant { choice: PersonChoice::Link("I2".into()), ..Participant::new(ActRole::Principal) },
-            Participant { choice: PersonChoice::Link("I3".into()), ..Participant::new(ActRole::Father) },
-            Participant::new(ActRole::Mother).with(PersonField::Given, "Marie").with(PersonField::Surname, "DURAND"),
+        let mut vital_record = VitalRecord::new("", "BIRT");
+        vital_record.date = "4 APR 1802".into();
+        vital_record.place = "Rennes".into();
+        vital_record.page = "vue 45".into();
+        vital_record.media = MediaChoice::None;
+        vital_record.participants = vec![
+            Participant { choice: PersonChoice::Link("I2".into()), ..Participant::new(VitalRecordRole::Principal) },
+            Participant { choice: PersonChoice::Link("I3".into()), ..Participant::new(VitalRecordRole::Father) },
+            Participant::new(VitalRecordRole::Mother)
+                .with(PersonField::Given, "Marie")
+                .with(PersonField::Surname, "DURAND"),
         ];
-        Proposal { source, act, url: String::new(), conflicts: Conflicts::default(), locations: Vec::new() }
+        Proposal { source, vital_record, url: String::new(), conflicts: Conflicts::default(), locations: Vec::new() }
     }
 
     fn new_source() -> SourceChoice {
@@ -1054,24 +1066,24 @@ mod tests {
 
         // Same words as the tree's, another spelling and date: the tree's form, a new dated fact.
         let mut p = birth(SourceChoice::Existing("S1".into()));
-        p.act.participants[1].set(PersonField::Occupation, "Beamter der Staatseisenbahngesellschaft");
-        p.act.date = "5 APR 1875".into();
+        p.vital_record.participants[1].set(PersonField::Occupation, "Beamter der Staatseisenbahngesellschaft");
+        p.vital_record.date = "5 APR 1875".into();
         p.complete(&g);
-        let f = &p.act.participants[1].facts[0];
+        let f = &p.vital_record.participants[1].facts[0];
         assert_eq!(f.value, "Beamter der Staatseisenbahn-Gesellschaft");
         assert_eq!(row(&p), Change::Added);
         assert!(occupations(&p).contains(&"Beamter der Staatseisenbahn-Gesellschaft, 5 APR 1875".to_string()));
 
         // Same date and words: already in the tree, only cited.
         let mut p = birth(SourceChoice::Existing("S1".into()));
-        p.act.participants[1].set(PersonField::Occupation, "tisserand");
+        p.vital_record.participants[1].set(PersonField::Occupation, "tisserand");
         p.complete(&g);
         assert_eq!(row(&p), Change::Same);
         assert_eq!(occupations(&p).len(), 2);
 
         // Another occupation the same day contradicts it.
         let mut p = birth(SourceChoice::Existing("S1".into()));
-        p.act.participants[1].set(PersonField::Occupation, "Laboureur");
+        p.vital_record.participants[1].set(PersonField::Occupation, "Laboureur");
         p.complete(&g);
         assert_eq!(row(&p), Change::Differs);
     }
@@ -1087,7 +1099,7 @@ mod tests {
         let mut g = ged();
         g.get_mut("I3").unwrap().insert_child(Node::with_value("OCCU", "Employé de la Compagnie des chemins de fer"));
         let mut p = birth(SourceChoice::Existing("S1".into()));
-        p.act.participants[1].set(PersonField::Occupation, "Employé des chemins de fer");
+        p.vital_record.participants[1].set(PersonField::Occupation, "Employé des chemins de fer");
         p.complete(&g);
         let row = p.compare(&g).into_iter().find(|r| matches!(r.field, Field::Fact { .. })).unwrap();
         assert_eq!(row.close, vec!["Employé de la Compagnie des chemins de fer".to_string()]);
@@ -1102,10 +1114,10 @@ mod tests {
 
     #[test]
     fn contradicting_date_is_settled_by_the_choice() {
-        use crate::act::Conflict;
+        use crate::vital_record::Conflict;
         let g = ged();
         let mut p = birth(SourceChoice::Existing("S1".into()));
-        p.act.date = "4 APR 1812".into();
+        p.vital_record.date = "4 APR 1812".into();
         p.complete(&g);
         assert_eq!(p.compare(&g)[0].change, Change::Differs);
         let births = |c: Conflict| {
@@ -1132,13 +1144,13 @@ mod tests {
     fn coherent_proposal_compares_and_applies() {
         let g = ged();
         let mut p = birth(new_source());
-        p.act.place = "rennes".into();
-        p.act.date = "@#DFRENCH R@ 14 GERM 10".into();
+        p.vital_record.place = "rennes".into();
+        p.vital_record.date = "@#DFRENCH R@ 14 GERM 10".into();
         p.complete(&g);
-        assert_eq!(p.act.date, "FRENCH_R 14 GERM 10");
-        p.act.date = "4 APR 1802".into();
-        assert_eq!(p.act.place, "Rennes");
-        assert_eq!(p.act.participants[0].get(PersonField::Given), "Jean");
+        assert_eq!(p.vital_record.date, "FRENCH_R 14 GERM 10");
+        p.vital_record.date = "4 APR 1802".into();
+        assert_eq!(p.vital_record.place, "Rennes");
+        assert_eq!(p.vital_record.participants[0].get(PersonField::Given), "Jean");
         p.check(&g).unwrap();
         let rows = p.compare(&g);
         assert_eq!(rows[0].field, Field::Date);
@@ -1172,8 +1184,9 @@ mod tests {
         let g = ged();
         // Pierre BLANC, father of Jean, proposed as a new person: he is already in the tree.
         let mut p = birth(new_source());
-        p.act.participants[1] =
-            Participant::new(ActRole::Father).with(PersonField::Given, "Pierre").with(PersonField::Surname, "BLANC");
+        p.vital_record.participants[1] = Participant::new(VitalRecordRole::Father)
+            .with(PersonField::Given, "Pierre")
+            .with(PersonField::Surname, "BLANC");
         let dups = p.duplicates(&g);
         assert_eq!(dups.len(), 1, "{dups:?}");
         assert_eq!(dups[0].0, 1);
@@ -1182,12 +1195,13 @@ mod tests {
         assert!(father.similar[0].contains("Pierre BLANC"), "{father:?}");
         // Marie DURAND has no one like her; a mention is never checked.
         assert!(!dups.iter().any(|(i, _)| *i == 2));
-        p.act.participants[1].choice = PersonChoice::Mention;
+        p.vital_record.participants[1].choice = PersonChoice::Mention;
         assert!(p.duplicates(&g).is_empty());
         // A namesake ruled out by the dates is not a duplicate: Louis BLANC (1800–1870) is not a
         // father in 1802.
-        p.act.participants[1] =
-            Participant::new(ActRole::Father).with(PersonField::Given, "Louis").with(PersonField::Surname, "BLANC");
+        p.vital_record.participants[1] = Participant::new(VitalRecordRole::Father)
+            .with(PersonField::Given, "Louis")
+            .with(PersonField::Surname, "BLANC");
         assert!(p.duplicates(&g).is_empty(), "{:?}", p.duplicates(&g));
     }
 
@@ -1195,16 +1209,16 @@ mod tests {
     fn every_fact_written_is_a_row_of_the_review() {
         let g = ged();
         let mut p = birth(new_source());
-        p.act.event = "BAPM".into();
+        p.vital_record.event = "BAPM".into();
         // Jean (I2) is born ABT 1802 in the tree: the baptism gives the exact date. The mother,
         // new, is a weaver aged 25.
-        let mut b = crate::act::Fact::new("BIRT");
+        let mut b = crate::vital_record::Fact::new("BIRT");
         b.date = "2 APR 1802".into();
-        p.act.participants[0].facts.push(b);
-        p.act.participants[2].set(PersonField::Occupation, "tisserande");
-        p.act.participants[2].set(PersonField::Age, "25");
+        p.vital_record.participants[0].facts.push(b);
+        p.vital_record.participants[2].set(PersonField::Occupation, "tisserande");
+        p.vital_record.participants[2].set(PersonField::Age, "25");
         p.complete(&g);
-        let mother = &p.act.participants[2];
+        let mother = &p.vital_record.participants[2];
         assert_eq!(mother.get(PersonField::Occupation), "", "the deduced occupation became a fact");
         let tags: Vec<(&str, &str)> = mother.facts.iter().map(|f| (f.tag.as_str(), f.date.as_str())).collect();
         assert_eq!(tags, [("OCCU", "4 APR 1802"), ("BIRT", "EST 1777")]);
@@ -1220,11 +1234,11 @@ mod tests {
         assert_eq!(m.path_val(&["BIRT", "DATE"]), Some("EST 1777"));
         assert_eq!(copy.get("I2").unwrap().path_val(&["BIRT", "DATE"]), Some("2 APR 1802"));
         // Back in record entry: the deduced facts return to their fields.
-        let mut act = p.act.clone();
-        act.fold_deduced_facts();
-        assert_eq!(act.participants[2].get(PersonField::Occupation), "tisserande");
-        assert!(act.participants[2].facts.is_empty() && act.estimate_births);
-        assert_eq!(act.participants[0].facts.len(), 1, "the baptism's birth date stays a fact");
+        let mut vital_record = p.vital_record.clone();
+        vital_record.fold_deduced_facts();
+        assert_eq!(vital_record.participants[2].get(PersonField::Occupation), "tisserande");
+        assert!(vital_record.participants[2].facts.is_empty() && vital_record.estimate_births);
+        assert_eq!(vital_record.participants[0].facts.len(), 1, "the baptism's birth date stays a fact");
     }
 
     #[test]
@@ -1240,12 +1254,12 @@ mod tests {
         s.repository = None;
         // Another father than the tree's.
         let mut p = birth(SourceChoice::New(s));
-        p.act.participants[1] = Participant::new(ActRole::Father).with(PersonField::Given, "Paul");
+        p.vital_record.participants[1] = Participant::new(VitalRecordRole::Father).with(PersonField::Given, "Paul");
         let e = p.check(&g).unwrap_err();
         assert!(e.contains("Pierre BLANC"), "{e}");
         // Impossible date (record entry check).
         let mut p = birth(new_source());
-        p.act.date = "31 FEB 1802".into();
+        p.vital_record.date = "31 FEB 1802".into();
         assert!(p.check(&g).is_err());
     }
 
@@ -1253,13 +1267,13 @@ mod tests {
     fn custom_event_keeps_its_type() {
         let g = ged();
         let mut p = birth(new_source());
-        p.act.event = "EVEN".into();
-        p.act.date = "1822".into();
-        p.act.participants.truncate(1);
+        p.vital_record.event = "EVEN".into();
+        p.vital_record.date = "1822".into();
+        p.vital_record.participants.truncate(1);
         p.complete(&g);
         // EVEN without a type is refused, with the reason.
         assert!(p.check(&g).is_err());
-        p.act.event_type = "Military service".into();
+        p.vital_record.event_type = "Military service".into();
         p.check(&g).unwrap();
         let mut g2 = g.clone();
         p.apply(&mut g2).unwrap();
@@ -1269,7 +1283,7 @@ mod tests {
     }
 
     #[test]
-    fn act_page_becomes_a_web_link_of_the_source() {
+    fn vital_record_page_becomes_a_web_link_of_the_source() {
         let g = ged();
         let mut p = birth(new_source());
         p.url = "https://archives.ille-et-vilaine.fr/ark:/12345/v45".into();
@@ -1286,16 +1300,16 @@ mod tests {
         let source = after.get(&res.touched[0]).unwrap().xref.clone().unwrap();
         let links = after.web_links(&source);
         assert_eq!(links.len(), 1);
-        assert_eq!(links[0].title.as_deref(), Some(format!("{}, vue 45", p.act.auto_title()).as_str()));
+        assert_eq!(links[0].title.as_deref(), Some(format!("{}, vue 45", p.vital_record.auto_title()).as_str()));
         p.url = "not a url".into();
         assert!(p.check(&g).unwrap_err().starts_with("url:"));
     }
 
     #[test]
-    fn act_image_and_web_page_stay_two_media() {
+    fn vital_record_image_and_web_page_stay_two_media() {
         let g = ged();
         let mut p = birth(new_source());
-        p.act.media = MediaChoice::NewFiles(vec!["/tmp/cache/acte p2.jpg".into()]);
+        p.vital_record.media = MediaChoice::NewFiles(vec!["/tmp/cache/acte p2.jpg".into()]);
         p.url = "https://archives.marne.fr/ark:/86869/r6w32ml0z8k7/36f5".into();
         let mut after = g.clone();
         let res = p.apply(&mut after).unwrap();
@@ -1308,11 +1322,11 @@ mod tests {
         assert_eq!(links.len(), 1);
         assert!(matches!(&links[0].kind, crate::WebLinkKind::Media(m) if *m != image));
         assert_eq!(after.images_of(&source).len(), 1);
-        // Read back, the act's image is the image, never the web page.
-        let act = after.acts(&source).into_iter().next().unwrap();
-        assert_eq!(act.media, MediaChoice::Existing(image));
-        // And a web page cannot be chosen as an act's image.
-        let mut wrong = act.clone();
+        // Read back, the record's image is the image, never the web page.
+        let vital_record = after.vital_records(&source).into_iter().next().unwrap();
+        assert_eq!(vital_record.media, MediaChoice::Existing(image));
+        // And a web page cannot be chosen as an record's image.
+        let mut wrong = vital_record.clone();
         let crate::WebLinkKind::Media(web) = &links[0].kind else { unreachable!() };
         wrong.media = MediaChoice::Existing(web.clone());
         assert!(wrong.validate(&after).is_err());
@@ -1335,8 +1349,8 @@ mod tests {
     fn street_addresses_stay_apart_from_the_place() {
         let g = ged();
         let mut p = birth(SourceChoice::Existing("S1".into()));
-        p.act.address = "12, rue Saint-Malo".into();
-        p.act.participants[2].facts.push(crate::act::Fact {
+        p.vital_record.address = "12, rue Saint-Malo".into();
+        p.vital_record.participants[2].facts.push(crate::vital_record::Fact {
             tag: "RESI".into(),
             date: "4 APR 1802".into(),
             place: "Rennes".into(),
@@ -1367,9 +1381,10 @@ mod tests {
         assert!(g2.places().iter().all(|pl| !pl.name.contains("rue")));
 
         // Read back from the source: the record and the residence keep their addresses.
-        let act = g2.acts("S1").into_iter().find(|a| a.event == "BIRT" && a.page == "vue 45").unwrap();
-        assert_eq!(act.address, "12, rue Saint-Malo");
-        let facts: Vec<&crate::act::Fact> = act.participants.iter().flat_map(|p| &p.facts).collect();
+        let vital_record =
+            g2.vital_records("S1").into_iter().find(|a| a.event == "BIRT" && a.page == "vue 45").unwrap();
+        assert_eq!(vital_record.address, "12, rue Saint-Malo");
+        let facts: Vec<&crate::vital_record::Fact> = vital_record.participants.iter().flat_map(|p| &p.facts).collect();
         assert!(facts.iter().any(|f| f.tag == "RESI" && f.address == "3, rue de la Monnaie"), "{facts:?}");
     }
 
@@ -1416,7 +1431,7 @@ mod tests {
     fn locations_go_to_new_places_only() {
         let mut g = ged();
         let mut p = birth(SourceChoice::Existing("S1".into()));
-        p.act.place = "Agneaux, Manche, France".into();
+        p.vital_record.place = "Agneaux, Manche, France".into();
         let osm = ("1234".to_string(), "https://www.openstreetmap.org/relation/".to_string());
         p.locations = vec![Location {
             place: "Agneaux, Manche, France".into(),
@@ -1444,7 +1459,7 @@ mod tests {
         let mut q = p.clone();
         q.locations[0].latitude = 120.0;
         assert!(q.check(&g).unwrap_err().contains("latitude"));
-        // Already located in the tree: never moved by an act.
+        // Already located in the tree: never moved by an record.
         g.update_place("Rennes", "Rennes", "N48.11", "W1.68");
         let mut q = birth(SourceChoice::Existing("S1".into()));
         q.locations = vec![Location {
@@ -1467,16 +1482,16 @@ mod tests {
             .replace("2 PLAC Rennes\n", "2 PLAC Rennes, Ille-et-Vilaine, France\n");
         let g = Gedcom::parse(&text).unwrap();
         let mut p = birth(SourceChoice::Existing("S1".into()));
-        p.act.place = "Hérault, France".into();
+        p.vital_record.place = "Hérault, France".into();
         p.complete(&g);
         let err = p.check(&g).unwrap_err();
         assert!(err.contains("does not follow the tree's place format"), "{err}");
         assert!(err.contains("`Commune, Département, Pays`"), "{err}");
         assert!(err.contains("`Rennes, Ille-et-Vilaine, France`"), "{err}");
-        p.act.place = ", Hérault, France".into();
+        p.vital_record.place = ", Hérault, France".into();
         p.check(&g).unwrap();
         // The tree's own places are left as they are.
-        p.act.place = "Rennes, Ille-et-Vilaine, France".into();
+        p.vital_record.place = "Rennes, Ille-et-Vilaine, France".into();
         p.check(&g).unwrap();
     }
 
@@ -1484,7 +1499,7 @@ mod tests {
     fn residence_and_birthplace_can_be_located() {
         let g = ged();
         let mut p = birth(SourceChoice::Existing("S1".into()));
-        p.act.participants[2].set(PersonField::Residence, "Agneaux");
+        p.vital_record.participants[2].set(PersonField::Residence, "Agneaux");
         p.locations = vec![Location {
             place: "Agneaux".into(),
             latitude: 49.1,
@@ -1499,9 +1514,9 @@ mod tests {
         // chose it.
         let mut g = g;
         g.update_place("Rennes", "Rennes", "N48.11", "W1.68");
-        p.locations[0].reason = "the act names the parish".into();
+        p.locations[0].reason = "the record names the parish".into();
         let detail = &p.chain(&g).places[0].detail;
         assert!(detail.starts_with("118 km from Rennes: Birth of Jean BLANC, 1802"), "{detail}");
-        assert!(detail.ends_with(" · the act names the parish"), "{detail}");
+        assert!(detail.ends_with(" · the record names the parish"), "{detail}");
     }
 }

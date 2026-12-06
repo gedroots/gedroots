@@ -89,7 +89,7 @@ pub enum Doing {
     ReadsPerson(String),
     /// Searches the tree's sources.
     SearchesSources(String),
-    /// Looks for who the people of an act are.
+    /// Looks for who the people of a record are.
     MatchesPeople,
     /// Locates a place.
     LocatesPlace(String),
@@ -99,8 +99,8 @@ pub enum Doing {
         kind: NoteKind,
         text: String,
     },
-    /// Proposes an act, a correction or a chapter.
-    ProposesAct,
+    /// Proposes a record, a correction or a chapter.
+    ProposesVitalRecord,
     ProposesChange,
     ProposesChapter,
     /// Reads the Data Quality issues.

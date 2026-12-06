@@ -8,9 +8,9 @@
 //! What it does for genealogy:
 //! - the reuse conditions that archive viewers ask to accept are accepted for the user (Antonin,
 //!   2026-12-04), silently; captchas and sign-ins stay the user's;
-//! - **Enter Record…** takes the act's image from the viewer, at full size when the viewer serves
+//! - **Enter Record…** takes the record's image from the viewer, at full size when the viewer serves
 //!   IIIF, and opens Record Entry in the tree's window with it; the page's address becomes the
-//!   act's web link when the record is saved.
+//!   record's web link when the record is saved.
 //!
 //! Without an embedded engine (Linux without the `webkit` feature, or a Wayland session, where a
 //! web view cannot sit inside a window that GTK did not create), the links open in the system's
@@ -111,7 +111,7 @@ enum PageEvent {
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 enum Message {
-    /// The act's image (base64), or why there is none.
+    /// The record's image (base64), or why there is none.
     Capture {
         ok: bool,
         #[serde(default)]

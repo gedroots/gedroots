@@ -579,7 +579,7 @@ fn picture_base(i: Img) -> Img {
 /// veiled, and the zoom level.
 fn minimap(zoom: &Zoom, path: &Path, natural: (f32, f32), f: Frame) -> Option<AnyElement> {
     let (vw, vh) = zoom.0.borrow().view_size();
-    // Smaller in a narrow panel (act editor), never more than a fraction of the view.
+    // Smaller in a narrow panel (record editor), never more than a fraction of the view.
     let (max_w, max_h) = (MINI_W.min(vw * 0.4), MINI_H.min(vh * 0.3));
     if max_w < MINI_MIN || max_h < MINI_MIN {
         return None;

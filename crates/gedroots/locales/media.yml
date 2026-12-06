@@ -147,7 +147,7 @@ common.cancel:
 gallery.search:
   en: Title, file name, person…
   fr: Titre, nom de fichier, personne…
-gallery.new_act:
+gallery.new_vital_record:
   en: New Record…
   fr: Nouvel acte…
 gallery.import:
@@ -210,10 +210,10 @@ gallery.off_template:
 gallery.import_more:
   en: Import…
   fr: Importer…
-gallery.new_act_caps:
+gallery.new_vital_record_caps:
   en: New Record
   fr: Nouvel acte
-gallery.enter_act:
+gallery.enter_vital_record:
   en: Enter a Record from Images…
   fr: Saisir un acte avec des images…
 gallery.attached_to:
@@ -282,7 +282,7 @@ gallery.files:
 gallery.no_naming:
   en: "Media organization not set: names and folders unchanged"
   fr: "Rangement des médias non réglé : noms et dossiers inchangés"
-gallery.enter_act_go:
+gallery.enter_vital_record_go:
   en: Enter Record
   fr: "Saisir l'acte"
 gallery.naming_settings:

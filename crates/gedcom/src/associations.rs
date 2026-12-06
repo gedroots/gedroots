@@ -5,10 +5,10 @@
 //! `3 ROLE WITN`). A person's timeline shows both sides: the associates of their own events, and
 //! the events of other people they attended ([`Gedcom::attended_events`]).
 
-use crate::act::association_role;
 use crate::document::Gedcom;
 use crate::model::{Event, event_label};
 use crate::node::Node;
+use crate::vital_record::association_role;
 
 /// A person associated with an event, with their role in words.
 #[derive(Debug, Clone, PartialEq, Eq)]

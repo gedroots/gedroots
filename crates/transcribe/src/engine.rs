@@ -58,7 +58,7 @@ pub struct Progress {
 }
 
 /// The loaded model. Loading takes a few seconds and about 1.5 GB of memory:
-/// load it once and keep it while transcriptions are likely (the act editor is
+/// load it once and keep it while transcriptions are likely (the record editor is
 /// open). It is used from a single thread.
 pub struct Engine {
     model: LlamaModel,

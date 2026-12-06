@@ -68,7 +68,7 @@ fn an_edit_that_fixes_the_date_is_accepted_and_applied() {
         address: None,
         cause: None,
     };
-    let c = change(&g, "death_before_birth", Action::Edit(vec![edit]), "The act says 1869");
+    let c = change(&g, "death_before_birth", Action::Edit(vec![edit]), "The record says 1869");
     let checked = c.check(&g, &rerun).unwrap();
     assert!(checked.new.is_empty() && checked.resolves == Some(true));
     let rows = c.rows(&g);
@@ -101,12 +101,12 @@ fn a_change_that_leaves_its_issue_says_so() {
 #[test]
 fn hiding_keeps_the_reason_under_the_tag() {
     let g = ged();
-    let c = change(&g, "death_before_birth", Action::Hide, "Checked: two different acts");
+    let c = change(&g, "death_before_birth", Action::Hide, "Checked: two different records");
     c.check(&g, &rerun).unwrap();
     let mut g2 = g.clone();
     c.apply(&mut g2).unwrap();
     let text = g2.to_gedcom_string();
-    assert!(text.contains("1 _GR_IGNORE death_before_birth\n2 NOTE Checked: two different acts\n"), "{text}");
+    assert!(text.contains("1 _GR_IGNORE death_before_birth\n2 NOTE Checked: two different records\n"), "{text}");
     assert!(text.contains("_GR_IGNORE https://"));
 }
 
@@ -118,7 +118,7 @@ fn automatic_fix_sex_and_citation() {
     c.check(&g, &rerun).unwrap();
     // A wife recorded as a man.
     let sex = Edit::SetSex { person: "I2".into(), sex: "f".into() };
-    let c = change(&g, "wife_not_female", Action::Edit(vec![sex]), "Marie, wife in the marriage act");
+    let c = change(&g, "wife_not_female", Action::Edit(vec![sex]), "Marie, wife in the marriage record");
     c.check(&g, &rerun).unwrap();
     // Marie's birth without a source: cite an existing source only.
     let cite = |s: &str| Edit::CiteSource {
@@ -136,7 +136,7 @@ fn automatic_fix_sex_and_citation() {
         issue_id: Some(ids[i].clone()),
         action: Action::Edit(vec![cite("S9")]),
         pair: None,
-        reason: "Birth act found".into(),
+        reason: "Birth record found".into(),
         evidence: Evidence::default(),
     };
     assert!(c.check(&g, &rerun).unwrap_err().contains("no source S9"));
@@ -177,7 +177,7 @@ fn a_correction_without_an_issue_renames_a_person() {
         issue_id: None,
         action: Action::Edit(edits),
         pair: None,
-        reason: "The marriage act names him Jean Pierre".into(),
+        reason: "The marriage record names him Jean Pierre".into(),
         evidence,
     };
     let rename = Edit::SetName { person: "I1".into(), index: 0, given: Some("Jean Pierre".into()), surname: None };
@@ -447,19 +447,19 @@ fn a_correction_sets_an_adoption() {
 #[test]
 fn a_correction_adds_and_changes_notes() {
     let g = Gedcom::parse(FAMILY).unwrap();
-    let add = Edit::AddNote { record: "I3".into(), event: Some(3), text: "Two acts disagree on the date".into() };
+    let add = Edit::AddNote { record: "I3".into(), event: Some(3), text: "Two records disagree on the date".into() };
     let person = Edit::AddNote { record: "I3".into(), event: None, text: "Called Pierrot".into() };
     let mut g2 = g.clone();
     correction(vec![add, person]).apply(&mut g2).unwrap();
     let sheet = g2.person_sheet("I3").unwrap();
-    assert_eq!(sheet.events.iter().find(|e| e.tag == "DEAT").unwrap().notes, ["Two acts disagree on the date"]);
+    assert_eq!(sheet.events.iter().find(|e| e.tag == "DEAT").unwrap().notes, ["Two records disagree on the date"]);
     assert_eq!(sheet.notes, ["Called Pierrot"]);
-    let set = Edit::SetNote { record: "I3".into(), event: Some(3), note: 0, text: "Acts agree: 1880".into() };
+    let set = Edit::SetNote { record: "I3".into(), event: Some(3), note: 0, text: "Records agree: 1880".into() };
     let remove = Edit::SetNote { record: "I3".into(), event: None, note: 0, text: String::new() };
     let mut g3 = g2.clone();
     correction(vec![set, remove]).apply(&mut g3).unwrap();
     let sheet = g3.person_sheet("I3").unwrap();
-    assert_eq!(sheet.events.iter().find(|e| e.tag == "DEAT").unwrap().notes, ["Acts agree: 1880"]);
+    assert_eq!(sheet.events.iter().find(|e| e.tag == "DEAT").unwrap().notes, ["Records agree: 1880"]);
     assert!(sheet.notes.is_empty());
     let missing = Edit::SetNote { record: "I3".into(), event: None, note: 3, text: "x".into() };
     assert!(correction(vec![missing]).check(&g2, &rerun).unwrap_err().contains("note(s)"));

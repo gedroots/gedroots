@@ -365,7 +365,7 @@ impl Workspace {
             Some(_) => t!("books.saved"),
             None => t!("books.created"),
         };
-        self.act_editor = None;
+        self.vital_record_editor = None;
         self.review.open = false;
         if self.view == View::Books {
             self.rebuild_rows(cx);

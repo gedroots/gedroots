@@ -76,7 +76,7 @@ pub struct EditParams {
     /// For `set_repository`: the call number of the register at the repository (`CALN`).
     pub call_number: Option<String>,
     /// For `attach_media`: the image or PDF you downloaded (absolute path); GEDRoots copies it
-    /// and files it like the image of an act. For `set_media_file`: the new path, relative to the
+    /// and files it like the image of a record. For `set_media_file`: the new path, relative to the
     /// tree's folder.
     pub file: Option<String>,
     /// For `attach_media` with a PDF of several pages: the page to keep (from 1).
@@ -92,7 +92,7 @@ pub struct EditParams {
     pub choices: Option<std::collections::BTreeMap<String, String>>,
     /// Existing source id (`search_sources`).
     pub source: Option<String>,
-    /// Reference in the source (page, act number, view).
+    /// Reference in the source (page, record number, view).
     pub page: Option<String>,
     /// For `cite_source`: how much the source supports the event, as GEDCOM 7 `QUAY` (3 primary
     /// evidence, 2 secondary, 1 questionable, 0 unreliable or estimated).
@@ -132,7 +132,7 @@ pub struct EditParams {
     /// For `add_associate`: `WITN`, `GODP`, `OFFICIATOR`, `CLERGY`, `NGHBR`, `FRIEND`, `PARENT` or
     /// `OTHER`.
     pub role: Option<String>,
-    /// For `add_associate`: the rest of the role, as the act says it (“godmother”, “uncle of the
+    /// For `add_associate`: the rest of the role, as the record says it (“godmother”, “uncle of the
     /// bride”); required for `OTHER`.
     pub phrase: Option<String>,
     /// For `attach_media` and `detach_media`: an existing media id (`media` in `person_sheet`).
@@ -318,7 +318,7 @@ fn edit(p: &EditParams, images: bool) -> Result<Edit, String> {
             event: p.event,
             media: id(&p.media),
             file: match p.file.as_deref().map(str::trim).filter(|f| !f.is_empty()) {
-                // A downloaded file goes through the same import as an act's image: copied to the
+                // A downloaded file goes through the same import as an record's image: copied to the
                 // app's cache (a PDF page extracted), shown in To Review, filed when saved.
                 Some(f) if Path::new(f).is_absolute() => {
                     let prepared =
@@ -433,7 +433,7 @@ mod tests {
         let p = params(serde_json::json!({
             "issue": "death_before_birth:I1",
             "edits": [{"kind": "set_event", "record": "@I1@", "event": 3, "date": "12 MAR 1869"}],
-            "reason": "The act says 1869",
+            "reason": "The record says 1869",
             "evidence": {"source": "S1", "page": "view 14"}
         }));
         let r = to_request(&p, &g).unwrap();
@@ -464,7 +464,7 @@ mod tests {
         let merge = params(serde_json::json!({
             "issue": "possible_duplicate:I10",
             "edits": [{"kind": "merge_people", "choices": {"birt": "@I11@"}}],
-            "reason": "Same witness of two acts a year apart"
+            "reason": "Same witness of two records a year apart"
         }));
         let r = to_request(&merge, &g).unwrap();
         assert_eq!((r.action, r.pair), (Action::Merge(vec![("BIRT".into(), "I11".into())]), None));
@@ -490,7 +490,7 @@ mod tests {
         let g = Gedcom::default();
         let p = params(serde_json::json!({
             "edits": [{"kind": "set_name", "record": "I27", "given": "Johann"}],
-            "reason": "The marriage act of 1850 names the groom Johann",
+            "reason": "The marriage record of 1850 names the groom Johann",
             "evidence": {"url": "https://example.org/register/51", "quote": "Johann Hörmann"},
             "replaces": "P4"
         }));
@@ -517,7 +517,7 @@ mod tests {
         image::RgbImage::new(4, 4).save(&file).unwrap();
         let p = params(serde_json::json!({
             "edits": [{"kind": "attach_media", "record": "S1", "file": file.to_string_lossy()}],
-            "reason": "The whole page of the act",
+            "reason": "The whole page of the record",
             "evidence": {"url": "https://example.org/view/87"}
         }));
         let r = to_request(&p, &g).unwrap();

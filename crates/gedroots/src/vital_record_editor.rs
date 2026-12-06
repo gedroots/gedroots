@@ -4,7 +4,7 @@
 //! family links follow from their role.
 //!
 //! The editor works on a copy of the document; the actual write is done by the workspace when it
-//! receives [`ActEditorEvent::Save`].
+//! receives [`VitalRecordEditorEvent::Save`].
 
 use crate::date_field::DateField;
 use crate::editor::{PickerState, choice, choice_with_search};
@@ -27,10 +27,10 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Instant;
 
-pub enum ActEditorEvent {
+pub enum VitalRecordEditorEvent {
     /// Write the record; `next`: move on to the next record of the same register.
     Save {
-        act: Box<Act>,
+        vital_record: Box<VitalRecord>,
         next: bool,
     },
     Close,
@@ -77,7 +77,7 @@ struct FactRow {
 }
 
 struct PersonRow {
-    role: ActRole,
+    role: VitalRecordRole,
     of: usize,
     inputs: Vec<(PersonField, Entity<InputState>)>,
     facts: Vec<FactRow>,
@@ -105,11 +105,11 @@ struct Transcribing {
     area: bool,
 }
 
-pub struct ActEditor {
+pub struct VitalRecordEditor {
     ged: Gedcom,
     base_dir: Option<PathBuf>,
     /// The open record: source, original version, note kept as is.
-    base: Act,
+    base: VitalRecord,
     event: Entity<PickerState>,
     event_type: Entity<InputState>,
     date: Entity<DateField>,
@@ -149,7 +149,7 @@ pub struct ActEditor {
     _subs: Vec<Subscription>,
 }
 
-impl EventEmitter<ActEditorEvent> for ActEditor {}
+impl EventEmitter<VitalRecordEditorEvent> for VitalRecordEditor {}
 
 /// Likely individuals offered directly in a person's menu (the others are in “Other Person…”).
 const MENU_MATCHES: usize = 3;
@@ -158,11 +158,11 @@ const MENU_MATCHES: usize = 3;
 const NO_QUALITY: &str = "-";
 
 fn quality_labels() -> [String; 4] {
-    [0, 1, 2, 3].map(gedcom::act::quality_name)
+    [0, 1, 2, 3].map(gedcom::vital_record::quality_name)
 }
 
-/// Individual events offered (family events come from [`gedcom::act::FAMILY_ACT_EVENTS`]).
-const INDIVIDUAL_ACT_EVENTS: &[&str] = &[
+/// Individual events offered (family events come from [`gedcom::record::FAMILY_VITAL_RECORD_EVENTS`]).
+const INDIVIDUAL_VITAL_RECORD_EVENTS: &[&str] = &[
     "BIRT", "BAPM", "DEAT", "BURI", "CREM", "CENS", "CONF", "FCOM", "ADOP", "NATU", "EMIG", "IMMI", "EDUC", "GRAD",
     "RETI", "WILL", "PROB",
 ];
@@ -184,33 +184,40 @@ fn parse_event(v: &str) -> (String, String, bool) {
 }
 
 /// Value of the event list for a record.
-fn event_value(act: &Act, custom: &[EventType]) -> String {
-    if act.event == "EVEN" {
-        let fam = if act.family_even { "FAM:" } else { "" };
-        let known = custom.iter().any(|t| t.family == act.family_even && t.ty == act.event_type.trim());
-        return if known { format!("{fam}EVEN:{}", act.event_type.trim()) } else { format!("{fam}EVEN") };
+fn event_value(vital_record: &VitalRecord, custom: &[EventType]) -> String {
+    if vital_record.event == "EVEN" {
+        let fam = if vital_record.family_even { "FAM:" } else { "" };
+        let known =
+            custom.iter().any(|t| t.family == vital_record.family_even && t.ty == vital_record.event_type.trim());
+        return if known { format!("{fam}EVEN:{}", vital_record.event_type.trim()) } else { format!("{fam}EVEN") };
     }
-    act.event.clone()
+    vital_record.event.clone()
 }
 
-impl ActEditor {
-    pub fn new(ged: Gedcom, ged_path: Option<PathBuf>, act: Act, window: &mut Window, cx: &mut Context<Self>) -> Self {
+impl VitalRecordEditor {
+    pub fn new(
+        ged: Gedcom,
+        ged_path: Option<PathBuf>,
+        vital_record: VitalRecord,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         // Events: individual, family, custom types of the file, then “Other…”.
         let custom = ged.event_types();
-        let mut options: Vec<(String, String)> = INDIVIDUAL_ACT_EVENTS
+        let mut options: Vec<(String, String)> = INDIVIDUAL_VITAL_RECORD_EVENTS
             .iter()
-            .chain(gedcom::act::FAMILY_ACT_EVENTS.iter().filter(|t| **t != "MARS"))
+            .chain(gedcom::vital_record::FAMILY_VITAL_RECORD_EVENTS.iter().filter(|t| **t != "MARS"))
             .map(|t| (t.to_string(), event_name(t)))
             .collect();
         for t in &custom {
             let fam = if t.family { "FAM:" } else { "" };
             options.push((format!("{fam}EVEN:{}", t.ty), t.label.clone()));
         }
-        options.push(("EVEN".into(), t!("act.other_event").into()));
-        options.push(("FAM:EVEN".into(), t!("act.other_family_event").into()));
-        let current = event_value(&act, &custom);
+        options.push(("EVEN".into(), t!("vital_record.other_event").into()));
+        options.push(("FAM:EVEN".into(), t!("vital_record.other_family_event").into()));
+        let current = event_value(&vital_record, &custom);
         if !options.iter().any(|(v, _)| *v == current) {
-            options.insert(0, (current.clone(), act.event_label()));
+            options.insert(0, (current.clone(), vital_record.event_label()));
         }
         let opts: Vec<(&str, &str)> = options.iter().map(|(v, l)| (v.as_str(), l.as_str())).collect();
         let event = choice_with_search(&opts, &current, true, window, cx);
@@ -219,21 +226,25 @@ impl ActEditor {
             cx.new(|cx| InputState::new(window, cx).placeholder(ph).default_value(v))
         };
         let custom_type =
-            if current == "EVEN" || current == "FAM:EVEN" { act.event_type.clone() } else { String::new() };
-        let event_type = mk(cx, window, &t!("act.type_placeholder"), &custom_type);
-        let page = mk(cx, window, &t!("act.page_placeholder"), &act.page);
-        let place = mk(cx, window, &t!("event_dialog.town"), &place_label(&act.place));
-        let address = mk(cx, window, &t!("event_dialog.address"), &act.address);
+            if current == "EVEN" || current == "FAM:EVEN" { vital_record.event_type.clone() } else { String::new() };
+        let event_type = mk(cx, window, &t!("vital_record.type_placeholder"), &custom_type);
+        let page = mk(cx, window, &t!("vital_record.page_placeholder"), &vital_record.page);
+        let place = mk(cx, window, &t!("event_dialog.town"), &place_label(&vital_record.place));
+        let address = mk(cx, window, &t!("event_dialog.address"), &vital_record.address);
         // Narrow columns (4-column grid): example without “e.g.” so it is not truncated.
         let short = |value: &str, phrase: &str, window: &mut Window, cx: &mut Context<Self>| {
             cx.new(|cx| {
-                DateField::new(value, phrase, window, cx).with_placeholder(t!("act.date_placeholder"), window, cx)
+                DateField::new(value, phrase, window, cx).with_placeholder(
+                    t!("vital_record.date_placeholder"),
+                    window,
+                    cx,
+                )
             })
         };
-        let date = short(&act.date, &act.date_phrase, window, cx);
-        let record_date = short(&act.record_date, &act.record_date_phrase, window, cx);
+        let date = short(&vital_record.date, &vital_record.date_phrase, window, cx);
+        let record_date = short(&vital_record.record_date, &vital_record.record_date_phrase, window, cx);
         let transcription = {
-            let t = act.transcription.clone();
+            let t = vital_record.transcription.clone();
             cx.new(|cx| {
                 EditorState::new(window, cx)
                     .line_number(false)
@@ -248,18 +259,18 @@ impl ActEditor {
             let values = ["0", "1", "2", "3"];
             let mut opts: Vec<(&str, &str)> = vec![(NO_QUALITY, "—")];
             opts.extend(values.iter().zip(labels.iter()).map(|(v, l)| (*v, l.as_ref())));
-            let current = act.quality.map(|q| q.to_string()).unwrap_or_else(|| NO_QUALITY.into());
+            let current = vital_record.quality.map(|q| q.to_string()).unwrap_or_else(|| NO_QUALITY.into());
             choice(&opts, &current, window, cx)
         };
         let mut this = Self {
             ged,
             base_dir: ged_path.and_then(|p| p.parent().map(Path::to_path_buf)),
-            quality: act.quality,
-            media: act.media.clone(),
+            quality: vital_record.quality,
+            media: vital_record.media.clone(),
             media_page: 0,
             quality_picker,
-            estimate_births: act.estimate_births,
-            base: act.clone(),
+            estimate_births: vital_record.estimate_births,
+            base: vital_record.clone(),
             event,
             event_type,
             date,
@@ -328,7 +339,7 @@ impl ActEditor {
             }
         });
         this._subs.push(sub);
-        this.set_rows(act.participants, window, cx);
+        this.set_rows(vital_record.participants, window, cx);
         this
     }
 
@@ -344,7 +355,7 @@ impl ActEditor {
                 InputEvent::Focus => {
                     this.place_focus = (kind == Kind::Place).then(|| input.entity_id());
                     if kind == Kind::Place {
-                        cx.emit(ActEditorEvent::PlaceInput { input: input.clone(), changed: false });
+                        cx.emit(VitalRecordEditorEvent::PlaceInput { input: input.clone(), changed: false });
                     }
                 }
                 InputEvent::Change => {
@@ -353,7 +364,7 @@ impl ActEditor {
                     match kind {
                         Kind::Place => {
                             this.place_focus = Some(input.entity_id());
-                            cx.emit(ActEditorEvent::PlaceInput { input: input.clone(), changed: true });
+                            cx.emit(VitalRecordEditorEvent::PlaceInput { input: input.clone(), changed: true });
                         }
                         Kind::Name => this.refresh_suggestions(cx),
                         Kind::Plain => {}
@@ -377,17 +388,17 @@ impl ActEditor {
 
     /// Rebuilds the people's rows (the fields depend on the role and the event).
     fn set_rows(&mut self, people: Vec<Participant>, window: &mut Window, cx: &mut Context<Self>) {
-        let mut act = self.collect(cx);
-        act.participants = people;
+        let mut vital_record = self.collect(cx);
+        vital_record.participants = people;
         self.rows.clear();
-        for i in 0..act.participants.len() {
-            let p = act.participants[i].clone();
+        for i in 0..vital_record.participants.len() {
+            let p = vital_record.participants[i].clone();
             let mut inputs = Vec::new();
             let mut subs = Vec::new();
             let mut sex = None;
-            for f in act.fields_of(i) {
+            for f in vital_record.fields_of(i) {
                 if f == PersonField::Sex {
-                    if act.imposed_sex(i).is_none() {
+                    if vital_record.imposed_sex(i).is_none() {
                         sex = Some(p.get(PersonField::Sex).to_string());
                     }
                     continue;
@@ -408,7 +419,11 @@ impl ActEditor {
             let mut facts = Vec::new();
             for f in &p.facts {
                 let date = cx.new(|cx| {
-                    DateField::new(&f.date, "", window, cx).with_placeholder(t!("act.date_placeholder"), window, cx)
+                    DateField::new(&f.date, "", window, cx).with_placeholder(
+                        t!("vital_record.date_placeholder"),
+                        window,
+                        cx,
+                    )
                 });
                 let (ph, v, kind) = if f.has_value() {
                     (f.label(), f.value.clone(), Kind::Plain)
@@ -461,7 +476,7 @@ impl ActEditor {
     }
 
     /// Builds the record from the fields.
-    fn collect(&self, cx: &App) -> Act {
+    fn collect(&self, cx: &App) -> VitalRecord {
         let v = |e: &Entity<InputState>| e.read(cx).value().trim().to_string();
         let mut a = self.base.clone();
         (a.event, a.event_type, a.family_even) = self.event(cx);
@@ -520,21 +535,22 @@ impl ActEditor {
     }
 
     fn refresh_suggestions(&mut self, cx: &mut Context<Self>) {
-        let act = self.collect(cx);
+        let vital_record = self.collect(cx);
         for (i, r) in self.rows.iter_mut().enumerate() {
-            r.suggestions = if r.choice == PersonChoice::Create { act.suggestions(&self.ged, i) } else { Vec::new() };
+            r.suggestions =
+                if r.choice == PersonChoice::Create { vital_record.suggestions(&self.ged, i) } else { Vec::new() };
         }
     }
 
     fn event_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let act = self.collect(cx);
-        let mut people = act.participants.clone();
+        let vital_record = self.collect(cx);
+        let mut people = vital_record.participants.clone();
         if people.iter().all(|p| p.is_blank() && p.choice == PersonChoice::Create) {
             // Nothing entered: the people expected for this new event.
-            people = act.default_participants();
-        } else if act.is_family() {
-            while people.iter().filter(|p| p.role == ActRole::Principal).count() < 2 {
-                people.insert(1, Participant::new(ActRole::Principal));
+            people = vital_record.default_participants();
+        } else if vital_record.is_family() {
+            while people.iter().filter(|p| p.role == VitalRecordRole::Principal).count() < 2 {
+                people.insert(1, Participant::new(VitalRecordRole::Principal));
             }
         }
         self.set_rows(people, window, cx);
@@ -542,11 +558,13 @@ impl ActEditor {
         cx.notify();
     }
 
-    fn add_person(&mut self, role: ActRole, window: &mut Window, cx: &mut Context<Self>) {
+    fn add_person(&mut self, role: VitalRecordRole, window: &mut Window, cx: &mut Context<Self>) {
         let mut people = self.collect(cx).participants;
         // One more principal person goes after the other principal people.
         let at = match role {
-            ActRole::Principal => people.iter().rposition(|p| p.role == ActRole::Principal).map_or(0, |i| i + 1),
+            VitalRecordRole::Principal => {
+                people.iter().rposition(|p| p.role == VitalRecordRole::Principal).map_or(0, |i| i + 1)
+            }
             _ => people.len(),
         };
         people.insert(at, Participant::new(role));
@@ -592,7 +610,7 @@ impl ActEditor {
             && let Some(ind) = self.ged.individual(x)
         {
             // Surname and given names typed in each other's field: put them back in place.
-            if gedcom::act::names_swapped(p, &ind) {
+            if gedcom::vital_record::names_swapped(p, &ind) {
                 let (s, g) = (p.get(PersonField::Surname).to_string(), p.get(PersonField::Given).to_string());
                 p.set(PersonField::Surname, g);
                 p.set(PersonField::Given, s);
@@ -624,7 +642,7 @@ impl ActEditor {
             .get(idx)
             .map(|r| r.suggestions.iter().map(|s| (s.xref.clone(), s.reason.clone())).collect())
             .unwrap_or_default();
-        cx.emit(ActEditorEvent::PickPerson { idx, suggestions });
+        cx.emit(VitalRecordEditorEvent::PickPerson { idx, suggestions });
     }
 
     fn set_of(&mut self, idx: usize, of: usize, cx: &mut Context<Self>) {
@@ -641,7 +659,7 @@ impl ActEditor {
             files: true,
             directories: false,
             multiple: true,
-            prompt: Some(t!("act.image").into()),
+            prompt: Some(t!("vital_record.image").into()),
         });
         cx.spawn_in(window, async move |this, cx| {
             if let Ok(Ok(Some(paths))) = rx.await {
@@ -668,7 +686,7 @@ impl ActEditor {
             let mime = mime_for(&p.to_string_lossy());
             mime.starts_with("image/") || mime == "application/pdf"
         });
-        self.error = (!rejected.is_empty()).then(|| t!("act.only_images").into());
+        self.error = (!rejected.is_empty()).then(|| t!("vital_record.only_images").into());
         let files: Vec<String> = ok.into_iter().map(|p| self.file_value(p)).collect();
         if !files.is_empty() {
             let mut all = match (&self.media, append) {
@@ -723,7 +741,7 @@ impl ActEditor {
             return;
         }
         if !transcription::supported() {
-            self.transcribed = Some(Err(t!("act.transcribe_unsupported").into()));
+            self.transcribed = Some(Err(t!("vital_record.transcribe_unsupported").into()));
             cx.notify();
             return;
         }
@@ -809,7 +827,7 @@ impl ActEditor {
         let Some(running) = self.transcribing.take() else { return };
         let seconds = running.started.elapsed().as_secs();
         self.transcribed = match result {
-            Ok(text) if text.text.trim().is_empty() => Some(Err(t!("act.transcribe_nothing").into())),
+            Ok(text) if text.text.trim().is_empty() => Some(Err(t!("vital_record.transcribe_nothing").into())),
             Ok(text) => {
                 self.insert_transcription(text, names, window, cx);
                 if running.area {
@@ -818,8 +836,8 @@ impl ActEditor {
                 Some(Ok(seconds))
             }
             Err(transcription::Error::Cancelled) => None,
-            Err(transcription::Error::Unsupported) => Some(Err(t!("act.transcribe_unsupported").into())),
-            Err(e) => Some(Err(t!("act.transcribe_failed", error = e).into())),
+            Err(transcription::Error::Unsupported) => Some(Err(t!("vital_record.transcribe_unsupported").into())),
+            Err(e) => Some(Err(t!("vital_record.transcribe_failed", error = e).into())),
         };
         cx.notify();
     }
@@ -962,11 +980,11 @@ impl ActEditor {
     }
 
     fn save(&mut self, next: bool, cx: &mut Context<Self>) {
-        let act = self.collect(cx);
+        let vital_record = self.collect(cx);
         let dates = [&self.date, &self.record_date].map(|d| d.read(cx).value(cx));
-        let checked = dates.into_iter().try_for_each(|d| d.map(|_| ())).and_then(|_| act.validate(&self.ged));
+        let checked = dates.into_iter().try_for_each(|d| d.map(|_| ())).and_then(|_| vital_record.validate(&self.ged));
         match checked {
-            Ok(()) => cx.emit(ActEditorEvent::Save { act: Box::new(act), next }),
+            Ok(()) => cx.emit(VitalRecordEditorEvent::Save { vital_record: Box::new(vital_record), next }),
             Err(e) => {
                 self.error = Some(e.into());
                 cx.notify();
@@ -976,7 +994,7 @@ impl ActEditor {
 
     /// Called by the workspace after a successful save, to move on to the next record of the same
     /// register.
-    pub fn saved(&mut self, ged: Gedcom, result: &ActResult, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn saved(&mut self, ged: Gedcom, result: &VitalRecordResult, window: &mut Window, cx: &mut Context<Self>) {
         let mut n = self.collect(cx).next();
         if let MediaChoice::NewFiles(_) = n.media {
             n.media = result.media.clone().map(MediaChoice::Existing).unwrap_or_default();
@@ -1003,7 +1021,7 @@ impl ActEditor {
         cx.notify();
     }
 
-    /// Zoom of the act's image, for the View menu.
+    /// Zoom of the record's image, for the View menu.
     /// Guided tour: highlights the suggestion to link `xref`.
     pub fn set_tour_link(&mut self, xref: Option<String>, cx: &mut Context<Self>) {
         self.tour_link = xref;
@@ -1118,15 +1136,15 @@ fn inline_field(label: impl Into<SharedString>, input: &Entity<InputState>) -> D
 /// Menu item that runs `f` on the editor once the menu is closed.
 fn menu_action(
     label: impl Into<SharedString>,
-    me: &WeakEntity<ActEditor>,
-    f: impl Fn(&mut ActEditor, &mut Window, &mut Context<ActEditor>) + 'static,
+    me: &WeakEntity<VitalRecordEditor>,
+    f: impl Fn(&mut VitalRecordEditor, &mut Window, &mut Context<VitalRecordEditor>) + 'static,
 ) -> PopupMenuItem {
     PopupMenuItem::new(label).on_click(deferred(me, f))
 }
 
 fn deferred(
-    me: &WeakEntity<ActEditor>,
-    f: impl Fn(&mut ActEditor, &mut Window, &mut Context<ActEditor>) + 'static,
+    me: &WeakEntity<VitalRecordEditor>,
+    f: impl Fn(&mut VitalRecordEditor, &mut Window, &mut Context<VitalRecordEditor>) + 'static,
 ) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
     let me = me.clone();
     let f = Rc::new(f);
@@ -1144,7 +1162,7 @@ fn section(title: impl Into<SharedString>) -> Div {
     v_flex().gap_2().pt_3().border_t_1().border_color(theme::border()).child(caps(title))
 }
 
-impl ActEditor {
+impl VitalRecordEditor {
     /// Connects the workspace's place menu.
     pub fn set_place_menu(&mut self, menu: PlaceMenu) {
         self.place_menu = Some(menu);
@@ -1167,7 +1185,7 @@ impl ActEditor {
                 Source::new(s)
                     .media_xrefs()
                     .into_iter()
-                    // A web link of the source is not the act's image.
+                    // A web link of the source is not the record's image.
                     .filter_map(|m| {
                         self.ged
                             .get(m)
@@ -1193,7 +1211,7 @@ impl ActEditor {
         let label = match (&self.media, &file) {
             (MediaChoice::Existing(x), _) => self.ged.get(x).map(|n| Media::new(n).title()).unwrap_or_default(),
             (_, Some(p)) => name(p),
-            _ => t!("act.image").into(),
+            _ => t!("vital_record.image").into(),
         };
         let is_image = |p: &Path| mime_for(&p.to_string_lossy()).starts_with("image/");
         if !file.as_deref().is_some_and(|p| p.exists() && is_image(p)) {
@@ -1203,7 +1221,7 @@ impl ActEditor {
             Some(p) if p.exists() && is_image(p) => div()
                 .flex_1()
                 .min_h_0()
-                .child(self.zoom.view("act-image", p.clone()).select_area(t!("act.transcribe_area")))
+                .child(self.zoom.view("vital-record-image", p.clone()).select_area(t!("vital_record.transcribe_area")))
                 .into_any_element(),
             // PDF: no built-in preview, open it with the system's application.
             Some(p) if p.exists() => {
@@ -1231,7 +1249,7 @@ impl ActEditor {
                 .justify_center()
                 .p_4()
                 .text_color(theme::warn())
-                .child(t!("act.file_missing", path = p.display()))
+                .child(t!("vital_record.file_missing", path = p.display()))
                 .into_any_element(),
             None => v_flex()
                 .flex_1()
@@ -1239,7 +1257,7 @@ impl ActEditor {
                 .justify_center()
                 .p_4()
                 .text_color(theme::muted())
-                .child(t!("act.no_image"))
+                .child(t!("vital_record.no_image"))
                 .into_any_element(),
         };
         // While dragging from the Finder / Explorer: the drop zone shows itself; it is emphasized
@@ -1308,7 +1326,7 @@ impl ActEditor {
                         .drag_over::<ExternalPaths>(|d, _, _, _| d.bg(theme::accent_soft()))
                         .text_color(theme::accent())
                         .font_weight(FontWeight::MEDIUM)
-                        .child(t!("act.drop")),
+                        .child(t!("vital_record.drop")),
                 )
             })
     }
@@ -1326,12 +1344,12 @@ impl ActEditor {
         let header = h_flex()
             .gap_2()
             .items_center()
-            .child(div().flex_1().child(caps(t!("act.transcription"))))
+            .child(div().flex_1().child(caps(t!("vital_record.transcription"))))
             .child(
                 Button::new("auto-text")
                     .ghost()
                     .xsmall()
-                    .label(t!("act.summary"))
+                    .label(t!("vital_record.summary"))
                     .on_click(cx.listener(|this, _, w, cx| this.fill_transcription(w, cx))),
             )
             .child(
@@ -1339,8 +1357,8 @@ impl ActEditor {
                     .outline()
                     .xsmall()
                     .icon(IconName::ScanText)
-                    .label(t!("act.transcribe"))
-                    .tooltip(t!("act.transcribe_tooltip"))
+                    .label(t!("vital_record.transcribe"))
+                    .tooltip(t!("vital_record.transcribe_tooltip"))
                     .disabled(!can_read || running.is_some())
                     .on_click(cx.listener(|this, _, w, cx| this.transcribe_image(w, cx))),
             );
@@ -1360,8 +1378,10 @@ impl ActEditor {
                     .border_1()
                     .border_color(theme::border())
                     .bg(theme::panel())
-                    .child(div().font_weight(FontWeight::SEMIBOLD).child(t!("act.download_title")))
-                    .child(div().text_xs().text_color(theme::muted()).child(t!("act.download_body", size = size)))
+                    .child(div().font_weight(FontWeight::SEMIBOLD).child(t!("vital_record.download_title")))
+                    .child(
+                        div().text_xs().text_color(theme::muted()).child(t!("vital_record.download_body", size = size)),
+                    )
                     .child(
                         h_flex()
                             .gap_2()
@@ -1378,7 +1398,7 @@ impl ActEditor {
                                 Button::new("download-model")
                                     .small()
                                     .primary()
-                                    .label(t!("act.download"))
+                                    .label(t!("vital_record.download"))
                                     .on_click(cx.listener(|this, _, w, cx| this.start_transcription(w, cx))),
                             ),
                     ),
@@ -1388,16 +1408,16 @@ impl ActEditor {
             let (label, fraction) = match phase {
                 Phase::Downloading(done, total) => (
                     t!(
-                        "act.downloading",
+                        "vital_record.downloading",
                         done = format!("{:.0}", done as f64 / 1e6),
                         total = format!("{:.0}", total as f64 / 1e6)
                     )
                     .into_owned(),
                     Some(done as f32 / total.max(1) as f32),
                 ),
-                Phase::Loading => (t!("act.loading_model").into_owned(), None),
+                Phase::Loading => (t!("vital_record.loading_model").into_owned(), None),
                 Phase::Reading(strip, strips) => {
-                    let what = if area { t!("act.reading_area") } else { t!("act.reading_page") };
+                    let what = if area { t!("vital_record.reading_area") } else { t!("vital_record.reading_page") };
                     let label = format!("{what} {seconds} s");
                     (label, (strips > 1).then(|| strip as f32 / strips as f32))
                 }
@@ -1432,7 +1452,7 @@ impl ActEditor {
             && self.checks.is_empty()
         {
             let (text, color) = match done {
-                Ok(s) => (t!("act.transcribed", seconds = s).into_owned(), theme::muted()),
+                Ok(s) => (t!("vital_record.transcribed", seconds = s).into_owned(), theme::muted()),
                 Err(e) => (e.to_string(), theme::warn()),
             };
             out = out.child(div().text_xs().text_color(color).child(text));
@@ -1452,10 +1472,10 @@ impl ActEditor {
             .items_center()
             .child(div().size(px(8.)).rounded_full().bg(theme::warn()))
             .child(div().flex_1().text_xs().text_color(theme::muted()).child({
-                let mut line = crate::tn!("act.words_to_check", n).into_owned();
+                let mut line = crate::tn!("vital_record.words_to_check", n).into_owned();
                 if let Some(Ok(s)) = &self.transcribed {
                     line += " · ";
-                    line += &t!("act.transcribed", seconds = s);
+                    line += &t!("vital_record.transcribed", seconds = s);
                 }
                 line
             }))
@@ -1463,7 +1483,7 @@ impl ActEditor {
                 Button::new("next-check")
                     .ghost()
                     .xsmall()
-                    .label(t!("act.next_check"))
+                    .label(t!("vital_record.next_check"))
                     .on_click(cx.listener(|this, _, w, cx| this.next_check(w, cx))),
             );
         let mut out = v_flex().gap_2().child(count);
@@ -1482,9 +1502,9 @@ impl ActEditor {
         let mut row = h_flex().gap_1().flex_wrap().items_center();
         for (k, sug) in check.suggestions.iter().enumerate() {
             let detail = if sug.in_record {
-                t!("act.in_record").into_owned()
+                t!("vital_record.in_record").into_owned()
             } else {
-                crate::tn!("act.in_tree", sug.uses).into_owned()
+                crate::tn!("vital_record.in_tree", sug.uses).into_owned()
             };
             let name = sug.name.clone();
             row = row.child(
@@ -1505,7 +1525,7 @@ impl ActEditor {
                 Button::new("check-as-read")
                     .small()
                     .ghost()
-                    .label(t!("act.use_as_read", word = read.clone()))
+                    .label(t!("vital_record.use_as_read", word = read.clone()))
                     .on_click(cx.listener(move |this, _, w, cx| this.resolve_check(i, read.clone(), w, cx))),
             );
         }
@@ -1514,14 +1534,14 @@ impl ActEditor {
                 Button::new("check-keep")
                     .small()
                     .ghost()
-                    .label(t!("act.keep_word", word = word.clone()))
+                    .label(t!("vital_record.keep_word", word = word.clone()))
                     .on_click(cx.listener(move |this, _, _, cx| this.remove_check(i, cx))),
             )
             .child(
                 Button::new("check-ignore-all")
                     .small()
                     .ghost()
-                    .label(t!("act.ignore_all", word = word))
+                    .label(t!("vital_record.ignore_all", word = word))
                     .on_click(cx.listener(move |this, _, _, cx| this.ignore_all(i, cx))),
             );
         out = out.child(row);
@@ -1539,10 +1559,14 @@ impl ActEditor {
             }
             _ => None,
         };
-        Button::new("change-image").ghost().xsmall().label(t!("act.change_image")).dropdown_caret(true).dropdown_menu(
-            move |mut menu, _, _| {
+        Button::new("change-image")
+            .ghost()
+            .xsmall()
+            .label(t!("vital_record.change_image"))
+            .dropdown_caret(true)
+            .dropdown_menu(move |mut menu, _, _| {
                 if !candidates.is_empty() {
-                    menu = menu.label(t!("act.source_media"));
+                    menu = menu.label(t!("vital_record.source_media"));
                 }
                 for (x, title) in candidates.clone() {
                     let on = media == MediaChoice::Existing(x.clone());
@@ -1560,26 +1584,27 @@ impl ActEditor {
                     menu = menu.separator();
                 }
                 menu = menu
-                    .item(menu_action(t!("act.other_media"), &me, |_, _, cx| cx.emit(ActEditorEvent::PickMedia)))
-                    .item(menu_action(t!("act.other_file"), &me, |this, w, cx| this.pick_file(w, cx)));
+                    .item(menu_action(t!("vital_record.other_media"), &me, |_, _, cx| {
+                        cx.emit(VitalRecordEditorEvent::PickMedia)
+                    }))
+                    .item(menu_action(t!("vital_record.other_file"), &me, |this, w, cx| this.pick_file(w, cx)));
                 if media != MediaChoice::None {
-                    menu = menu.item(menu_action(t!("act.without_image"), &me, |this, _, cx| {
+                    menu = menu.item(menu_action(t!("vital_record.without_image"), &me, |this, _, cx| {
                         this.set_media(MediaChoice::None, cx)
                     }));
                 }
                 menu
-            },
-        )
+            })
     }
 
-    fn render_act(&self, act: &Act, cx: &mut Context<Self>) -> Div {
+    fn render_vital_record(&self, vital_record: &VitalRecord, cx: &mut Context<Self>) -> Div {
         let place_hints = self.place_suggestions(&self.place, cx);
         let (tag, _, _) = parse_event(&self.event.read(cx).selected_value().cloned().unwrap_or_default());
-        let free_type = tag == "EVEN" && act.event == "EVEN" && {
+        let free_type = tag == "EVEN" && vital_record.event == "EVEN" && {
             let v = self.event.read(cx).selected_value().cloned().unwrap_or_default();
             v == "EVEN" || v == "FAM:EVEN"
         };
-        section(t!("act.section"))
+        section(t!("vital_record.section"))
             .border_t_0()
             .pt_0()
             .child(
@@ -1592,7 +1617,7 @@ impl ActEditor {
                             .gap_1()
                             .min_w_0()
                             .col_span(if free_type { 1 } else { 2 })
-                            .child(caps(t!("act.event")))
+                            .child(caps(t!("vital_record.event")))
                             .child(
                                 Select::new(&self.event)
                                     .small()
@@ -1605,16 +1630,16 @@ impl ActEditor {
                     .child(date_cell(t!("event_dialog.date"), &self.date).col_span(2))
                     .child(field(t!("editor.place"), &self.place).col_span(2))
                     .child(field(t!("editor.address"), &self.address).col_span(2))
-                    .child(date_cell(t!("act.record_date"), &self.record_date).col_span(2))
+                    .child(date_cell(t!("vital_record.record_date"), &self.record_date).col_span(2))
                     .child(
                         v_flex()
                             .gap_1()
                             .min_w_0()
                             .col_span(GRID / 2)
-                            .child(caps(t!("act.quality")))
+                            .child(caps(t!("vital_record.quality")))
                             .child(Select::new(&self.quality_picker).small()),
                     )
-                    .child(field(t!("act.reference"), &self.page).col_span(GRID)),
+                    .child(field(t!("vital_record.reference"), &self.page).col_span(GRID)),
             )
             .when_some(place_hints, |d, h| d.child(h))
     }
@@ -1630,7 +1655,7 @@ impl ActEditor {
     ) -> impl Fn(PopupMenu, &mut Window, &mut Context<PopupMenu>) -> PopupMenu + 'static {
         let me = cx.entity().downgrade();
         let choice = row.choice.clone();
-        let principal = row.role == ActRole::Principal;
+        let principal = row.role == VitalRecordRole::Principal;
         let matches: Vec<(String, String, String, String)> = row
             .suggestions
             .iter()
@@ -1653,7 +1678,7 @@ impl ActEditor {
             );
             if !principal {
                 menu = menu.item(
-                    menu_action(t!("act.mention"), &me, move |this, w, cx| {
+                    menu_action(t!("vital_record.mention"), &me, move |this, w, cx| {
                         this.set_choice(idx, PersonChoice::Mention, w, cx)
                     })
                     .checked(choice == PersonChoice::Mention),
@@ -1661,7 +1686,7 @@ impl ActEditor {
             }
             menu = menu.separator();
             if !matches.is_empty() {
-                menu = menu.label(t!("act.matches_header"));
+                menu = menu.label(t!("vital_record.matches_header"));
             }
             for (xref, name, years, reason) in matches.clone() {
                 let x = xref.clone();
@@ -1682,11 +1707,13 @@ impl ActEditor {
             if let Some(name) = linked.clone() {
                 menu = menu.item(PopupMenuItem::new(name).checked(true));
             }
-            menu.item(menu_action(t!("act.other_person"), &me, move |this, _, cx| this.pick_person(idx, cx)))
+            menu.item(menu_action(t!("vital_record.other_person"), &me, move |this, _, cx| this.pick_person(idx, cx)))
                 .separator()
                 .item(
-                    PopupMenuItem::element(|_, _| div().text_color(theme::danger()).child(t!("act.remove_person")))
-                        .on_click(deferred(&me, move |this, w, cx| this.remove_person(idx, w, cx))),
+                    PopupMenuItem::element(|_, _| {
+                        div().text_color(theme::danger()).child(t!("vital_record.remove_person"))
+                    })
+                    .on_click(deferred(&me, move |this, w, cx| this.remove_person(idx, w, cx))),
                 )
         }
     }
@@ -1700,13 +1727,15 @@ impl ActEditor {
                 let name = self.ged.record_label(x);
                 (IconName::Link, theme::ok(), if years.is_empty() { name } else { format!("{name}  {years}") })
             }
-            PersonChoice::Mention => (IconName::Quote, theme::muted(), t!("act.mentioned").into_owned()),
+            PersonChoice::Mention => (IconName::Quote, theme::muted(), t!("vital_record.mentioned").into_owned()),
             PersonChoice::Create if row.suggestions.is_empty() => {
                 (IconName::UserPlus, theme::muted(), t!("cmd.new_individual").into_owned())
             }
-            PersonChoice::Create => {
-                (IconName::UserSearch, theme::warn(), crate::tn!("act.matches", row.suggestions.len()).into_owned())
-            }
+            PersonChoice::Create => (
+                IconName::UserSearch,
+                theme::warn(),
+                crate::tn!("vital_record.matches", row.suggestions.len()).into_owned(),
+            ),
         };
         // The tour points at the menu that holds the individual it expects.
         let ringed = self.tour_link.as_deref().is_some_and(|x| row.suggestions.iter().any(|s| s.xref == x));
@@ -1717,23 +1746,29 @@ impl ActEditor {
                 .icon(icon)
                 .label(label)
                 .dropdown_caret(true)
-                .tooltip(t!("act.status_tooltip"))
+                .tooltip(t!("vital_record.status_tooltip"))
                 .dropdown_menu(self.person_menu(idx, row, cx)),
         )
     }
 
     /// The person's role; for the father, mother or spouse of one of several principal people, a
     /// pop-up that says whose (“Father of the Groom”).
-    fn role_label(&self, act: &Act, idx: usize, row: &PersonRow, cx: &mut Context<Self>) -> AnyElement {
-        let label = act.role_label(idx);
-        let principals = act.principal_count();
+    fn role_label(
+        &self,
+        vital_record: &VitalRecord,
+        idx: usize,
+        row: &PersonRow,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let label = vital_record.role_label(idx);
+        let principals = vital_record.principal_count();
         if !(row.role.relative() && principals > 1) {
             return div().font_weight(FontWeight::SEMIBOLD).child(label).into_any_element();
         }
-        let names: Vec<String> = (0..principals).map(|k| act.principal_name(k)).collect();
+        let names: Vec<String> = (0..principals).map(|k| vital_record.principal_name(k)).collect();
         let of = row.of.min(principals - 1);
         let me = cx.entity().downgrade();
-        let current = format!("{label} {}", t!("act.of", name = names[of]));
+        let current = format!("{label} {}", t!("vital_record.of", name = names[of]));
         Button::new(SharedString::from(format!("of-{idx}")))
             .ghost()
             .xsmall()
@@ -1742,9 +1777,11 @@ impl ActEditor {
             .dropdown_menu(move |mut menu, _, _| {
                 for (k, name) in names.iter().enumerate() {
                     menu = menu.item(
-                        menu_action(format!("{label} {}", t!("act.of", name = name)), &me, move |this, _, cx| {
-                            this.set_of(idx, k, cx)
-                        })
+                        menu_action(
+                            format!("{label} {}", t!("vital_record.of", name = name)),
+                            &me,
+                            move |this, _, cx| this.set_of(idx, k, cx),
+                        )
                         .checked(k == of),
                     );
                 }
@@ -1769,7 +1806,7 @@ impl ActEditor {
             .ghost()
             .xsmall()
             .icon(IconName::Plus)
-            .tooltip(t!("act.add_fact"))
+            .tooltip(t!("vital_record.add_fact"))
             .dropdown_menu(move |mut menu, _, _| {
                 for (tag, ty, label) in &kinds {
                     let (tag, ty) = (tag.clone(), ty.clone());
@@ -1799,14 +1836,20 @@ impl ActEditor {
                         .ghost()
                         .xsmall()
                         .icon(IconName::Close)
-                        .tooltip(t!("act.remove_fact"))
+                        .tooltip(t!("vital_record.remove_fact"))
                         .on_click(cx.listener(move |this, _, w, cx| this.remove_fact(idx, k, w, cx))),
                 )
         });
-        Some(v_flex().gap_1().child(caps(t!("act.other_facts"))).children(rows).into_any_element())
+        Some(v_flex().gap_1().child(caps(t!("vital_record.other_facts"))).children(rows).into_any_element())
     }
 
-    fn render_person(&self, act: &Act, idx: usize, row: &PersonRow, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render_person(
+        &self,
+        vital_record: &VitalRecord,
+        idx: usize,
+        row: &PersonRow,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let place_hints: Vec<AnyElement> = row
             .inputs
             .iter()
@@ -1843,7 +1886,7 @@ impl ActEditor {
                 h_flex()
                     .gap_2()
                     .items_center()
-                    .child(self.role_label(act, idx, row, cx))
+                    .child(self.role_label(vital_record, idx, row, cx))
                     .child(self.status_button(idx, row, cx))
                     .child(div().flex_1())
                     .when_some(sex, |d, s| d.child(s))
@@ -1862,22 +1905,27 @@ impl ActEditor {
             .context_menu(self.person_menu(idx, row, cx))
     }
 
-    fn render_people(&self, act: &Act, cx: &mut Context<Self>) -> Div {
-        let rows: Vec<AnyElement> =
-            self.rows.iter().enumerate().map(|(i, r)| self.render_person(act, i, r, cx).into_any_element()).collect();
+    fn render_people(&self, vital_record: &VitalRecord, cx: &mut Context<Self>) -> Div {
+        let rows: Vec<AnyElement> = self
+            .rows
+            .iter()
+            .enumerate()
+            .map(|(i, r)| self.render_person(vital_record, i, r, cx).into_any_element())
+            .collect();
         // “+”: one more person, with their role.
-        let family = act.is_family();
-        let event = act.event.clone();
-        let next_principal = act.principal_count();
+        let family = vital_record.is_family();
+        let event = vital_record.event.clone();
+        let next_principal = vital_record.principal_count();
         let me = cx.entity().downgrade();
         let add = Button::new("add-person")
             .ghost()
             .xsmall()
             .icon(IconName::Plus)
-            .tooltip(t!("act.add_person"))
+            .tooltip(t!("vital_record.add_person"))
             .dropdown_menu(move |mut menu, _, _| {
-                for role in ActRole::ALL {
-                    let label = role.label(&event, family, if role == ActRole::Principal { next_principal } else { 0 });
+                for role in VitalRecordRole::ALL {
+                    let label =
+                        role.label(&event, family, if role == VitalRecordRole::Principal { next_principal } else { 0 });
                     menu = menu.item(menu_action(label, &me, move |this, w, cx| this.add_person(role, w, cx)));
                 }
                 menu
@@ -1887,13 +1935,13 @@ impl ActEditor {
             .pt_3()
             .border_t_1()
             .border_color(theme::border())
-            .child(h_flex().gap_1().items_center().child(caps(t!("act.people"))).child(add))
+            .child(h_flex().gap_1().items_center().child(caps(t!("vital_record.people"))).child(add))
             .children(rows)
             .when(self.rows.iter().any(|r| r.inputs.iter().any(|(f, _)| *f == PersonField::Age)), |d| {
                 d.child(
                     Checkbox::new("estimate")
                         .checked(self.estimate_births)
-                        .label(t!("act.estimate").into_owned())
+                        .label(t!("vital_record.estimate").into_owned())
                         .on_click(cx.listener(|this, checked: &bool, _, cx| {
                             this.estimate_births = *checked;
                             this.preview = None;
@@ -1908,15 +1956,15 @@ impl ActEditor {
         let to_decide =
             self.rows.iter().filter(|r| r.choice == PersonChoice::Create && !r.suggestions.is_empty()).count();
         let mentions = self.rows.iter().filter(|r| r.choice == PersonChoice::Mention).count();
-        let mut summary = crate::tn!("act.linked", linked).into_owned();
+        let mut summary = crate::tn!("vital_record.linked", linked).into_owned();
         if mentions > 0 {
-            summary += &crate::tn!("act.mentions", mentions);
+            summary += &crate::tn!("vital_record.mentions", mentions);
         }
         if to_decide > 0 {
-            summary += &t!("act.to_decide", n = to_decide);
+            summary += &t!("vital_record.to_decide", n = to_decide);
         }
         if self.saved_count > 0 {
-            summary += &crate::tn!("act.saved", self.saved_count);
+            summary += &crate::tn!("vital_record.saved", self.saved_count);
         }
         h_flex()
             .h(px(48.))
@@ -1933,7 +1981,7 @@ impl ActEditor {
             .when_some(self.error.clone(), |d, e| d.child(div().text_xs().text_color(theme::danger()).child(e)))
             .child(div().flex_1())
             .child(
-                Button::new("save-act")
+                Button::new("save-vital-record")
                     .small()
                     .label(t!("common.save"))
                     .on_click(cx.listener(|this, _, _, cx| this.save(false, cx))),
@@ -1942,13 +1990,13 @@ impl ActEditor {
                 Button::new("save-next")
                     .primary()
                     .small()
-                    .label(t!("act.save_next"))
+                    .label(t!("vital_record.save_next"))
                     .on_click(cx.listener(|this, _, _, cx| this.save(true, cx))),
             )
     }
 }
 
-impl Drop for ActEditor {
+impl Drop for VitalRecordEditor {
     /// A transcription still running is no longer wanted.
     fn drop(&mut self) {
         if let Some(t) = &self.transcribing {
@@ -1957,10 +2005,11 @@ impl Drop for ActEditor {
     }
 }
 
-impl Render for ActEditor {
+impl Render for VitalRecordEditor {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let act = self.collect(cx);
-        let title = if self.base.original.is_some() { act.title() } else { t!("act.new").into_owned() };
+        let vital_record = self.collect(cx);
+        let title =
+            if self.base.original.is_some() { vital_record.title() } else { t!("vital_record.new").into_owned() };
         let header = h_flex()
             .px_3()
             .h(px(40.))
@@ -1971,45 +2020,46 @@ impl Render for ActEditor {
             .border_color(theme::border())
             .bg(theme::panel())
             .child(
-                Button::new("close-act")
+                Button::new("close-vital-record")
                     .ghost()
                     .small()
                     .icon(IconName::ChevronLeft)
                     .label(self.ged.record_label(&self.base.source))
-                    .tooltip(t!("act.back"))
-                    .on_click(cx.listener(|_, _, _, cx| cx.emit(ActEditorEvent::Close))),
+                    .tooltip(t!("vital_record.back"))
+                    .on_click(cx.listener(|_, _, _, cx| cx.emit(VitalRecordEditorEvent::Close))),
             )
             .child(div().text_color(theme::muted()).child("›"))
             .child(div().font_weight(FontWeight::SEMIBOLD).child(title));
 
         let preview = self.preview.clone();
-        let form = div().id("act-scroll").flex_1().min_w_0().overflow_y_scroll().track_scroll(&self.scroll).child(
-            v_flex()
-                .p_4()
-                .gap_3()
-                .max_w(px(980.))
-                .child(self.render_act(&act, cx))
-                .child(self.render_people(&act, cx))
-                .child(self.render_transcription(cx))
-                .when_some(preview, |d, p| {
-                    d.child(
-                        section(t!("act.preview")).child(match p {
-                            Ok(text) => div()
-                                .font_family("monospace")
-                                .text_xs()
-                                .whitespace_normal()
-                                .children(text.lines().map(|l| div().child(l.to_string())).collect::<Vec<_>>())
-                                .into_any_element(),
-                            Err(e) => div().text_color(theme::danger()).child(e).into_any_element(),
-                        }),
-                    )
-                }),
-        );
+        let form =
+            div().id("vital-record-scroll").flex_1().min_w_0().overflow_y_scroll().track_scroll(&self.scroll).child(
+                v_flex()
+                    .p_4()
+                    .gap_3()
+                    .max_w(px(980.))
+                    .child(self.render_vital_record(&vital_record, cx))
+                    .child(self.render_people(&vital_record, cx))
+                    .child(self.render_transcription(cx))
+                    .when_some(preview, |d, p| {
+                        d.child(
+                            section(t!("vital_record.preview")).child(match p {
+                                Ok(text) => div()
+                                    .font_family("monospace")
+                                    .text_xs()
+                                    .whitespace_normal()
+                                    .children(text.lines().map(|l| div().child(l.to_string())).collect::<Vec<_>>())
+                                    .into_any_element(),
+                                Err(e) => div().text_color(theme::danger()).child(e).into_any_element(),
+                            }),
+                        )
+                    }),
+            );
 
         // Images or PDFs dropped anywhere on the editor become the record's image (the next ones
         // are added as pages).
         v_flex()
-            .id("act-editor")
+            .id("vital-record-editor")
             .flex_1()
             .min_w_0()
             .min_h_0()

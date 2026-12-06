@@ -44,7 +44,7 @@ pub(super) enum Advance {
     /// Linking Jacques in the record being entered.
     LinkFather,
     /// Saving the record being entered.
-    SaveAct,
+    SaveVitalRecord,
     /// Opening “To Review”.
     OpenReview,
     /// Saving or rejecting the proposal.
@@ -85,7 +85,7 @@ const ESSENTIALS: [Step; 4] = [
 const SOURCES: [Step; 5] = [
     Step {
         enter: Some(|ws, w, cx| {
-            ws.act_editor = None;
+            ws.vital_record_editor = None;
             ws.open_location(View::Sources, Some(crate::sample::REGISTER.into()), w, cx);
         }),
         ..step(Target::Top, || t!("tour.register_title").into(), || t!("tour.register_body").into(), Advance::Next)
@@ -94,13 +94,13 @@ const SOURCES: [Step; 5] = [
         enter: Some(|ws, w, cx| {
             ws.open_location(View::Sources, Some(crate::sample::REGISTER.into()), w, cx);
             ws.tab = CenterTab::Form;
-            ws.show_act_editor(crate::sample::birth_act(), w, cx);
+            ws.show_vital_record_editor(crate::sample::birth_vital_record(), w, cx);
         }),
         ..step(Target::Bottom, || t!("tour.record_title").into(), || t!("tour.record_body").into(), Advance::Next)
     },
     Step {
         enter: Some(|ws, _, cx| {
-            if let Some((e, _)) = &ws.act_editor {
+            if let Some((e, _)) = &ws.vital_record_editor {
                 e.update(cx, |e, cx| e.set_tour_link(Some(crate::sample::JACQUES.into()), cx));
             }
         }),
@@ -108,11 +108,16 @@ const SOURCES: [Step; 5] = [
     },
     Step {
         enter: Some(|ws, _, cx| {
-            if let Some((e, _)) = &ws.act_editor {
+            if let Some((e, _)) = &ws.vital_record_editor {
                 e.update(cx, |e, cx| e.set_tour_link(None, cx));
             }
         }),
-        ..step(Target::Bottom, || t!("tour.save_title").into(), || t!("tour.save_body").into(), Advance::SaveAct)
+        ..step(
+            Target::Bottom,
+            || t!("tour.save_title").into(),
+            || t!("tour.save_body").into(),
+            Advance::SaveVitalRecord,
+        )
     },
     Step {
         enter: Some(|ws, w, cx| {
@@ -126,7 +131,7 @@ const SOURCES: [Step; 5] = [
 const AGENTS: [Step; 5] = [
     Step {
         enter: Some(|ws, w, cx| {
-            ws.act_editor = None;
+            ws.vital_record_editor = None;
             ws.review.open = false;
             if ws.review.is_empty() {
                 let path = ws.doc.as_ref().and_then(|d| d.path.clone()).unwrap_or_default();
@@ -326,7 +331,7 @@ impl Workspace {
 
     pub(super) fn end_tour(&mut self, cx: &mut Context<Self>) {
         if let Some(t) = self.tour.take() {
-            if let Some((e, _)) = &self.act_editor {
+            if let Some((e, _)) = &self.vital_record_editor {
                 e.update(cx, |e, cx| e.set_tour_link(None, cx));
             }
             let _ = t;
@@ -352,7 +357,7 @@ impl Workspace {
     pub(super) fn check_tour(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(t) = &self.tour else { return };
         let linked = t.current().advance == Advance::LinkFather
-            && self.act_editor.as_ref().is_some_and(|(e, _)| e.read(cx).links(crate::sample::JACQUES));
+            && self.vital_record_editor.as_ref().is_some_and(|(e, _)| e.read(cx).links(crate::sample::JACQUES));
         if std::mem::take(&mut self.tour_pending) || linked {
             self.next_tour_step(window, cx);
         }

@@ -3,7 +3,7 @@
 GEDRoots can serve the [Model Context Protocol](https://modelcontextprotocol.io) so that an AI
 agent, such as Claude Code, reads the family tree open in the app and helps with research:
 which records are still missing, where and when to look for them. When the agent finds a record
-in the archives, it proposes it; the act waits in the app's **To Review** page until a person
+in the archives, it proposes it; the record waits in the app's **To Review** page until a person
 compares it with the tree and saves it.
 
 ## Connecting
@@ -29,7 +29,7 @@ in the machine's settings. The commands and blocks are built in `crates/gedroots
 The tools return structured JSON (`outputSchema`). GEDRoots shows one tree per window: every
 tool takes an optional `tree` (a name, file name or id, as `file_context` gives them in `trees`) and otherwise
 works on the tree of the window in front. A proposal goes to the To Review page of its own tree.
-All are read-only (`readOnlyHint`) except `propose_act`, `propose_change`, `propose_chapter` and
+All are read-only (`readOnlyHint`) except `propose_record`, `propose_change`, `propose_chapter` and
 `withdraw_proposal`, which write nothing either: they only add or take back a proposal to review;
 and `note_research`, which writes only the research log (see below), never the tree's data.
 
@@ -40,14 +40,14 @@ where another stopped (`resume_research`), with no memory of its own.
 | Tool | Returns |
 | --- | --- |
 | `file_context` | The trees open in GEDRoots (`trees`: name, file, id, number of people, families, sources and media, root person, the one in front first), then how the file is written: the description the user wrote (File Settings › General, `HEAD.NOTE`, word for word), language, place format, events, custom event types and occupations in use with their counts, media folders and naming, and the latest sources, people, families, media and repositories changed as raw GEDCOM (`examples`). Also served as the resource `gedroots://file/context` |
-| `search_people` | With `query`: people matching a search, as in the app's search box (advanced keywords, spellings found by sound). With `act`: for the people named in an act (role, names, sex, age, act date), the people of the tree who could be them, with the reason and whether the match is likely |
+| `search_people` | With `query`: people matching a search, as in the app's search box (advanced keywords, spellings found by sound). With `record`: for the people named in a record (role, names, sex, age, record date), the people of the tree who could be them, with the reason and whether the match is likely |
 | `person_sheet` | Events with their position in the record, date, place, street address (`ADDR`), age, cause, cited sources (`PAGE`), media, associates and notes; parents (and how, when not by birth), unions, children, the person's notes and media; Sosa number |
 | `resume_research` | Where the research stands, and the tree's language to write the log in: the leads in progress anywhere in the tree (planned, or with a clue or a handoff) with their whole log, the other leads to search for a focus (search syntax, default `sosa:1-63`), each with estimated years and why, places to search first and where to look, the proposals the user sent back asking for changes, the proposals waiting for review and what became of the others (saved, rejected with the user's reason, edited, withdrawn, replaced). With `person`: everything about that person |
 | `note_research` | Writes in a lead's log: `plan` (a lead about to be searched, with the reason; state `planned`), `search` (what was searched, whatever its result: `found`, `nothing`, `partial`; years, place, viewer page; `finished` when nothing is left), `clue` (a record that may be the one, with what speaks `for` and `against`: it stays in the Research page, never in the tree) or `handoff` (where the lead stands and the `next` search, when the agent stops) |
 | `quality_issues` | The Data Quality page's issues, filtered by category, kind or record and paged (`offset`, `limit`): message, records and places involved, whether the page fixes it in one click, whether it can be hidden, counts per category |
-| `search_sources` | Sources (register, repository, call number, number of acts) and repositories, to cite an existing one |
-| `locate_place` | For one place of an act: the tree's places of that name, the located places of the events of the act's people and their relatives (closest in time first), and the gazetteer's candidates (OpenStreetMap, through Photon, biased towards those places) in the file's place format, best fit first, each with its `fit`, its reasons (`why`) and its distance to the closest of those events; for the tree's places, whether they follow the format and their completed name |
-| `propose_act` | Adds an act to the To Review page: event, date, place, street address, source, reference, quality of the evidence (`QUAY`), transcription (plain text, only the act), people with their role, downloaded file, and the agent's remarks on the act (shown beside it, then kept as the note of its citation). Answers its id, what it will write and the temporary id of each new person; with `replaces`, corrects a waiting proposal |
+| `search_sources` | Sources (register, repository, call number, number of records) and repositories, to cite an existing one |
+| `locate_place` | For one place of a record: the tree's places of that name, the located places of the events of the record's people and their relatives (closest in time first), and the gazetteer's candidates (OpenStreetMap, through Photon, biased towards those places) in the file's place format, best fit first, each with its `fit`, its reasons (`why`) and its distance to the closest of those events; for the tree's places, whether they follow the format and their completed name |
+| `propose_record` | Adds a record to the To Review page: event, date, place, street address, source, reference, quality of the evidence (`QUAY`), transcription (plain text, only the record), people with their role, downloaded file, and the agent's remarks on the record (shown beside it, then kept as the note of its citation). Answers its id, what it will write and the temporary id of each new person; with `replaces`, corrects a waiting proposal |
 | `withdraw_proposal` | Takes back a waiting proposal |
 | `propose_change` | Adds typed edits to the To Review page, with the reason and the evidence: a correction read in a document, a change for a Data Quality issue (the page's own fix `apply_fix`, or `hide_issue` for a correct one), or a merge of two people or places. The answer says whether it resolves its issue and lists the issues it would create; `replaces` corrects a waiting one |
 | `read_book` | The tree's family books, or the chapters of one: each chapter is a generation, with its people (id, name, years, number, how much of a record the book gives them, facts known) and what the agent already wrote |
@@ -57,7 +57,7 @@ where another stopped (`resume_research`), with no memory of its own.
 Ids (`I12`, `F3`…) are only for passing between tools; the server's instructions ask the agent
 not to show them.
 
-How the file is written (one source per act or per register, source titles, name forms) is not
+How the file is written (one source per record or per register, source titles, name forms) is not
 checked: `file_context` shows it to the agent, and the user reviews each proposal. The file's
 description is where the user writes their own conventions, in plain words, for agents to follow.
 
@@ -68,15 +68,15 @@ Code they appear as slash commands once the server is connected.
 
 | Prompt | Arguments | Does |
 | --- | --- | --- |
-| `research` | `person`, `event`, `focus` (all optional) | The research loop: resumes with `resume_research`, plans a few leads, searches each in the browser at a human pace, notes every search and clue with `note_research`, proposes each act found right away, with the same method as `read_record`, notes a handoff on each lead left open, then sums up what was found, what was searched in vain and what to try next |
-| `read_record` | `file`, `person` (both optional) | Transcribes the act, checks it against the person's sheet, identifies each person with `search_people` (`act`), picks or describes the source with `search_sources`, then calls `propose_act` and fixes it if refused |
+| `research` | `person`, `event`, `focus` (all optional) | The research loop: resumes with `resume_research`, plans a few leads, searches each in the browser at a human pace, notes every search and clue with `note_research`, proposes each record found right away, with the same method as `read_record`, notes a handoff on each lead left open, then sums up what was found, what was searched in vain and what to try next |
+| `read_record` | `file`, `person` (both optional) | Transcribes the record, checks it against the person's sheet, identifies each person with `search_people` (`record`), picks or describes the source with `search_sources`, then calls `propose_record` and fixes it if refused |
 | `review_quality` | `category`, `person` (both optional) | Goes through the Data Quality issues with `quality_issues`, checks each one against the sheets and sources, then proposes a fix, an edit or hiding it with `propose_change` |
 | `write_book` | `book`, `chapter` (both optional) | Reads the book with `read_book`, then chapter by chapter reads the people's sheets, searches the historical context in reliable sources, and proposes the narratives, context and hypotheses with `propose_chapter` |
 
 ```text
 /mcp__gedroots__research "Jean MARCHAND" birth
 /mcp__gedroots__research --focus sosa:1-15
-/mcp__gedroots__read_record ~/Downloads/act.pdf
+/mcp__gedroots__read_record ~/Downloads/record.pdf
 ```
 
 Their text lives in `crates/gedroots/src/agent/prompts/`. They tell the agent never to bypass a
@@ -102,7 +102,7 @@ its record is cited. A baptism counts as a birth, a burial as a death.
   concerned and their descendants. The legal age at marriage of the country bounds a marriage.
   Civil and church registers and their indexes list the registers of the same town the
   file already cites (sources whose title or publication names the town, “St” read as “Saint”,
-  and acts filed in its registers: same call number cited twice or same series; one per call
+  and records filed in its registers: same call number cited twice or same series; one per call
   number and period:
   register, source, archive, call number, number of events, years), close in time, those of the
   same kind of event first.
@@ -115,7 +115,7 @@ the file, under the person (or the family for a marriage), with the agent's name
 `_GR_TASK` structure ([extensions](extensions.md#_gr_task); `crates/gedcom/src/research_log.rs`).
 It is written at once, not reviewed: it is the trace of the research, not data of the tree. Each
 change is one undo step, and the top bar says what the agent noted. A found record is still
-proposed with `propose_act` and reviewed.
+proposed with `propose_record` and reviewed.
 
 The same leads and log are on the app's Research page (sidebar): the list of the focus by
 state (in progress, to find, no result, ignored; the leads in progress show whatever the focus),
@@ -136,16 +136,16 @@ taskbar button on Windows when new ones arrive in the background, nothing on Lin
 
 ## Proposals and review
 
-`propose_act` takes the same model as record entry (Enter Record…, `crates/gedcom/src/act.rs`): an
+`propose_record` takes the same model as record entry (Enter Record…, `crates/gedcom/src/record.rs`): an
 event (any event without its own tag, such as military service, is `EVEN` with its
 `event_type`), the people with their standard GEDCOM 7 role and their `identity`, always given
-explicitly: `link` (an existing person, with `id`), `create` or `mention`, and the other facts the act
+explicitly: `link` (an existing person, with `id`), `create` or `mention`, and the other facts the record
 gives about each person (`facts`: a birth date in a baptism, a death in a marginal mention, an
-undated occupation…, each written with the act's citation), the reference (`PAGE`), the transcription and the source.
+undated occupation…, each written with the record's citation), the reference (`PAGE`), the transcription and the source.
 The agent also gives its confidence as `quality`, the standard GEDCOM 7 quality of the evidence
-(`QUAY` 0 to 3, the Quality pop-up of record entry), written on every citation of the act; a fact
-the act supports less than its event (a birth date in a death act) carries its own `quality`.
-Agents are asked to propose each act as soon as they have read it, even when unsure, with an
+(`QUAY` 0 to 3, the Quality pop-up of record entry), written on every citation of the record; a fact
+the record supports less than its event (a birth date in a death record) carries its own `quality`.
+Agents are asked to propose each record as soon as they have read it, even when unsure, with an
 honest quality and their doubts in `remarks`, rather than holding back what is not certain. Nothing raw goes
 into the file: GEDRoots writes the whole chain itself, repository → source → file → event →
 people (`crates/gedcom/src/proposal.rs`).
@@ -161,7 +161,7 @@ reason, which the agent reads to fix it:
 - a parent other than the one already in the tree is refused (link that person, or mention the
   other one);
 - a person to create must not resemble someone of the tree (same names, or a relative of a linked
-  person, with compatible dates; `Act::suggestions`, as in record entry): the refusal lists the
+  person, with compatible dates; `VitalRecord::suggestions`, as in record entry): the refusal lists the
   candidates, and the agent links one or lists in `not` those it checked and found to be someone
   else. The review page still shows “Resembles …” under such a person;
 - linked people must exist; dates must be valid, and are rewritten in
@@ -183,21 +183,21 @@ tools (`person_sheet`, `resume_research`, `note_research`) also take a temporary
 not in the tree yet and which proposal creates them. `search_people` falls back to names that
 sound alike (Carl finds Karl) when no name matches as written.
 
-The downloaded file takes the format of the acts already attached to the file's sources: the
-act's page of a PDF register becomes a JPEG image (rendered in pure Rust, on every platform) kept
-in the app's cache until the act is saved. The act's page in the archive's viewer (`url`) becomes a
+The downloaded file takes the format of the records already attached to the file's sources: the
+record's page of a PDF register becomes a JPEG image (rendered in pure Rust, on every platform) kept
+in the app's cache until the record is saved. The record's page in the archive's viewer (`url`) becomes a
 web link of the source, like the links added in the app: a media whose `FILE` is the address
 (`FORM text/html`), titled after the source and the reference. The image and the web link stay two
 separate media: the source shows the image and a link button, and a web link is never offered
-as an act's image. The `url` needs no `file`: an act proposed with only its link gets the web link,
-written when the act is saved.
+as a record's image. The `url` needs no `file`: a record proposed with only its link gets the web link,
+written when the record is saved.
 
 The **To Review** page (sidebar) shows, for each proposal,
-the act's image, its quality next to the agent's name (a questionable or unreliable proposal is
+the record's image, its quality next to the agent's name (a questionable or unreliable proposal is
 also flagged in the list), a comparison of what the tree holds and what is proposed (each person can be
 unchecked), the **Facts** it gives (each one can be unchecked; the occupations, residences and
-estimated births deduced from the act are listed there too, so nothing is written unseen; the
-answer of `propose_act` lists the same lines in `will_write`), the attachment (repository, source, file, web link, event), the agent's remarks (saved with the act as the note of its citation, shown under the source in the event's sheet), the transcription line by line and, on demand,
+estimated births deduced from the record are listed there too, so nothing is written unseen; the
+answer of `propose_record` lists the same lines in `will_write`), the attachment (repository, source, file, web link, event), the agent's remarks (saved with the record as the note of its citation, shown under the source in the event's sheet), the transcription line by line and, on demand,
 the exact GEDCOM lines that will change, computed on a copy of the file. **Save to Tree** (⌘↩)
 writes everything at once, as a single undo step, and stores the image next to the `.ged`,
 named by File Settings › Media; **Reject…** (⌘⌫) asks why, in a popover: **Reject** drops it
@@ -205,7 +205,7 @@ named by File Settings › Media; **Reject…** (⌘⌫) asks why, in a popover:
 change. The agent reads it in `news` at its next call, or in `resume_research`
 (`changes_requested`), and proposes it again with `replaces`; the correction comes back marked
 **Corrected**, with **Your Request** above it. Nothing is written in either case; **Edit in Record Entry…** opens it in
-the act editor. Every proposal (act, change, chapter) is also kept in the file as a `_GR_PROP`
+the record editor. Every proposal (record, change, chapter) is also kept in the file as a `_GR_PROP`
 record ([extensions](extensions.md#_gr_prop); `crates/gedcom/src/agent_proposals.rs`): while it
 waits, with the agent's request, queued again under the same id when the file opens (one that no
 longer fits the tree is withdrawn, with the reason); once decided, with its outcome. It is not part
@@ -218,10 +218,10 @@ latitude, longitude, the OpenStreetMap identifier, written as the place's `MAP` 
 the agent's reason for choosing it). The agent first calls `locate_place`, one place at a time
 (at most one request every 1.1 s, never in bulk). Homonyms are common, so each candidate comes
 scored, best first, with what speaks for and against it (`fit`: likely, possible or unlikely,
-and `why`): its distance to the places where the act's people and their relatives lived (the
+and `why`): its distance to the places where the record's people and their relatives lived (the
 closest in time weigh most), the jurisdictions the agent named (“Saint-Martin, Manche”), its
 level (a département is not a municipality) and its country. The score informs, the agent
-decides against what the act says, and the user sees in To Review how far the place is from the
+decides against what the record says, and the user sees in To Review how far the place is from the
 family's events and the agent's reason.
 
 Candidates come in the file's place format (`HEAD.PLAC.FORM`), each jurisdiction recognized by
@@ -229,7 +229,7 @@ its name in six languages, or by the tree's values when the name says nothing (p
 countries); an unknown one is left empty. A new place must follow that format, so that it
 splits into its jurisdictions like the others: a place written by hand in another one
 (“Hérault, Occitanie, France” in a file of six jurisdictions) is refused with the format and an
-example. The answer of `propose_act` lists the new places still without coordinates
+example. The answer of `propose_record` lists the new places still without coordinates
 (`unlocated_places`).
 
 A place of the tree without coordinates, or outside the format (Data Quality › Places), is
@@ -246,7 +246,7 @@ Hosts that draw [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overv
 small GEDRoots card under two tools; the others keep the text answer, which stays complete
 (`agent/apps.rs`, pages in `agent/apps/`).
 
-- **Proposal card** under `propose_act`: the act's image, its date and place, what saving it
+- **Proposal card** under `propose_record`: the record's image, its date and place, what saving it
   writes (contradictions with the tree first, with the tree's value), and its status. While the
   proposal waits, the card asks GEDRoots again every few seconds and follows the decision taken in
   the app (saved, rejected with the user's reason, changes requested, withdrawn). Its only button,
@@ -289,14 +289,14 @@ viewer page or a quote). Any edit may be proposed on any record, for a Data Qual
   `set_age` (`AGE`; on a family event, the age of one of the couple), `add_associate` and
   `remove_associate` (`ASSO` with its GEDCOM 7 `ROLE` and `PHRASE`);
 - **sources and places**: `cite_source`, `set_repository` (an existing repository, or one to
-  create, as in `propose_act`), `rename_place` (everywhere it is used, its coordinates kept),
+  create, as in `propose_record`), `rename_place` (everywhere it is used, its coordinates kept),
   `set_coordinates` (with the `osm` of the `locate_place` candidate, kept as the place's `EXID`);
 - **family links**: `link_relative`, `unlink_relative` (a child taken from a wrong father stays
   with the mother, in a family of their own, and the couple's union stays), `set_pedigree`
   (`FAMC.PEDI`);
 - **notes**: `add_note` and `set_note` (empty text removes it), on a record or one of its events;
 - **media**: `attach_media` (an existing media, or the file the agent downloaded, which goes
-  through the same import as an act's image: copied to the app's cache, a PDF page extracted,
+  through the same import as a record's image: copied to the app's cache, a PDF page extracted,
   shown beside the change in To Review, then named and filed according to File Settings › Media
   when the user saves it) and `detach_media` (the media stays in the file);
 - **structures an issue designates** (need that `issue`): `set_value`, `delete_structure`,
@@ -315,5 +315,5 @@ change to a copy first and answers whether it `resolves` its issue and which iss
 create; it refuses a change only when it cannot apply (an unknown record or source, coordinates out
 of range, a merge the engine rules out or without a choice for every conflict, no reason, a
 correction without evidence). A waiting change is corrected with `replaces` (its id) or withdrawn
-with `withdraw_proposal`. When `propose_act` links a person the act names otherwise, its
+with `withdraw_proposal`. When `propose_record` links a person the record names otherwise, its
 `will_write` says so and points to this correction.

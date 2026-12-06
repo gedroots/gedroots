@@ -405,24 +405,28 @@ impl Workspace {
             // File without media: nothing to open nor anywhere to write `_GR_IGNORE`.
             let record = !issue.xref.is_empty();
             let menu = if record || place_issue(&issue) {
-                menu.item(menus::act(&ws, t!("quality.open"), move |this, w, cx| this.open_issue(&a, w, cx)))
+                menu.item(menus::item_for(&ws, t!("quality.open"), move |this, w, cx| this.open_issue(&a, w, cx)))
             } else {
                 menu
             };
             let menu = if locatable(issue.code) && !issue.ignored {
-                menu.item(menus::act(&ws, t!("quality.locate"), move |this, w, cx| this.locate_file(d.clone(), w, cx)))
+                menu.item(menus::item_for(&ws, t!("quality.locate"), move |this, w, cx| {
+                    this.locate_file(d.clone(), w, cx)
+                }))
             } else {
                 menu
             };
             let menu = match quality::fix_of(issue.code).filter(|_| !issue.ignored) {
-                Some(f) => menu.item(menus::act(&ws, f.label, move |this, w, cx| this.fix_issue(b.clone(), w, cx))),
+                Some(f) => {
+                    menu.item(menus::item_for(&ws, f.label, move |this, w, cx| this.fix_issue(b.clone(), w, cx)))
+                }
                 None => menu,
             };
             let ignored = issue.ignored;
             if !record && issue.code != "possible_duplicate_place" {
                 return menu;
             }
-            menu.separator().item(menus::act(
+            menu.separator().item(menus::item_for(
                 &ws,
                 if ignored { t!("quality.unhide") } else { t!("quality.hide") },
                 move |this, w, cx| this.set_issue_ignored(c.clone(), !ignored, w, cx),

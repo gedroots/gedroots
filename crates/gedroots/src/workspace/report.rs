@@ -93,7 +93,7 @@ impl Workspace {
         };
         let g = &doc.ged;
         let open: Vec<&str> = [
-            (self.act_editor.is_some(), "record_entry"),
+            (self.vital_record_editor.is_some(), "record_entry"),
             (self.review.open, "to_review"),
             (self.gallery.is_some(), "media_gallery"),
             (self.add_dialog.is_some(), "add_dialog"),

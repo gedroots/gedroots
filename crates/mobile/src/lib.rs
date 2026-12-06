@@ -327,9 +327,9 @@ pub struct PlaceEvent {
     pub event: EventRef,
 }
 
-/// Events that cite a source at the same place in it (the same `PAGE`): one act.
+/// Events that cite a source at the same place in it (the same `PAGE`): one record.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
-pub struct SourceAct {
+pub struct SourceVitalRecord {
     /// Where in the source (“View 112”), empty when the citations don't say.
     pub page: String,
     pub events: Vec<PlaceEvent>,
@@ -343,7 +343,7 @@ pub struct SourceDetail {
     /// Web page of the source (the archives' viewer).
     pub url: Option<String>,
     pub media: Vec<MediaRow>,
-    pub acts: Vec<SourceAct>,
+    pub vital_records: Vec<SourceVitalRecord>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
@@ -879,34 +879,37 @@ impl Tree {
         rows
     }
 
-    /// A source with the acts read in it: the events citing it, grouped by page.
+    /// A source with the records read in it: the events citing it, grouped by page.
     pub fn source(&self, id: String) -> Option<SourceDetail> {
         let row = self.source_row(&id)?;
         let s = Source::new(self.ged.get(&id)?);
-        // Page, earliest date (to sort the acts), events.
-        let mut acts: Vec<(String, SortKey, Vec<PlaceEvent>)> = Vec::new();
+        // Page, earliest date (to sort the records), events.
+        let mut vital_records: Vec<(String, SortKey, Vec<PlaceEvent>)> = Vec::new();
         for (owner, index, e) in self.all_events() {
             for c in e.node.children_with("SOUR").filter(|c| c.pointer() == Some(id.as_str())) {
                 let page = c.child_val("PAGE").unwrap_or_default().trim().to_string();
                 let Some(ev) = self.place_event(owner, index, &e) else { continue };
                 let key = e.date().map(|d| d.sort_key()).unwrap_or((i32::MAX, 0, 0));
-                match acts.iter_mut().find(|a| !page.is_empty() && a.0 == page) {
+                match vital_records.iter_mut().find(|a| !page.is_empty() && a.0 == page) {
                     Some(a) => {
                         a.1 = a.1.min(key);
                         a.2.push(ev);
                     }
-                    None => acts.push((page, key, vec![ev])),
+                    None => vital_records.push((page, key, vec![ev])),
                 }
             }
         }
-        acts.sort_by_key(|a| a.1);
+        vital_records.sort_by_key(|a| a.1);
         Some(SourceDetail {
             row,
             author: s.author(),
             publication: s.publication(),
             url: s.url().map(str::to_string),
             media: self.media_rows(&s.media_xrefs(), Some(&id)),
-            acts: acts.into_iter().map(|(page, _, events)| SourceAct { page, events }).collect(),
+            vital_records: vital_records
+                .into_iter()
+                .map(|(page, _, events)| SourceVitalRecord { page, events })
+                .collect(),
         })
     }
 
@@ -1186,13 +1189,13 @@ mod tests {
     }
 
     #[test]
-    fn sources_acts_and_media() {
+    fn sources_vital_records_and_media() {
         let t = tree();
         assert_eq!(t.sources().len(), 1);
         let s = t.source("S1".into()).unwrap();
-        assert_eq!(s.acts.len(), 1);
-        assert_eq!(s.acts[0].page, "View 12");
-        assert_eq!(s.acts[0].events[0].people.len(), 2);
+        assert_eq!(s.vital_records.len(), 1);
+        assert_eq!(s.vital_records[0].page, "View 12");
+        assert_eq!(s.vital_records[0].events[0].people.len(), 2);
         assert_eq!(s.media.iter().map(|m| m.id.as_str()).collect::<Vec<_>>(), ["M1"]);
         let ids = |k| t.media(k).into_iter().map(|m| m.id).collect::<Vec<_>>();
         assert_eq!(ids(MediaKind::Documents), ["M1"]);

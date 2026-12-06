@@ -11,7 +11,7 @@
 //! The link (where the media is attached) and the groups come from [`gedcom::media_links`]; file
 //! organization from [`super::media_files`].
 
-use super::media_files::{free_name, planned_paths, store_act_media, store_imported};
+use super::media_files::{free_name, planned_paths, store_imported, store_vital_record_media};
 use super::settings::SettingsPage;
 use super::*;
 use crate::t;
@@ -96,7 +96,7 @@ fn display_path(p: &str) -> String {
 /// record or source image takes the source’s title.
 fn create_import_media(g: &mut Gedcom, files: &[String], one: bool, host: Option<&MediaHost>) -> Vec<String> {
     let source_title = match host {
-        Some(MediaHost::Act { source, key }) => Some(
+        Some(MediaHost::VitalRecord { source, key }) => Some(
             [g.record_label(source), key.page.trim().to_string()]
                 .into_iter()
                 .filter(|s| !s.is_empty())
@@ -139,15 +139,15 @@ fn host_label(g: &Gedcom, h: &MediaHost) -> String {
         MediaHost::Event { owner, ix } => {
             format!("{} · {}", g.event_title(owner, *ix).unwrap_or_default(), g.record_label(owner))
         }
-        MediaHost::Act { source, key } if key.page.is_empty() => g.record_label(source),
-        MediaHost::Act { source, key } => format!("{} · {}", g.record_label(source), key.page),
+        MediaHost::VitalRecord { source, key } if key.page.is_empty() => g.record_label(source),
+        MediaHost::VitalRecord { source, key } => format!("{} · {}", g.record_label(source), key.page),
     }
 }
 
 /// Record opened by a click on the link.
 fn host_record(h: &MediaHost) -> &str {
     match h {
-        MediaHost::Record(x) | MediaHost::Event { owner: x, .. } | MediaHost::Act { source: x, .. } => x,
+        MediaHost::Record(x) | MediaHost::Event { owner: x, .. } | MediaHost::VitalRecord { source: x, .. } => x,
     }
 }
 
@@ -225,7 +225,7 @@ impl Workspace {
         if let GalleryTarget::Record(x) = &gal.target
             && g.is_register(x)
         {
-            out.push((t!("gallery.new_act").into(), None));
+            out.push((t!("gallery.new_vital_record").into(), None));
         }
         out.extend(g.media_hosts(&gal.target).into_iter().map(|(l, h)| (l, Some(h))));
         out
@@ -253,7 +253,7 @@ impl Workspace {
             None => self.host_choices().into_iter().next().and_then(|(_, h)| h),
         };
         let one = files.len() > 1
-            && matches!(&host, Some(MediaHost::Act { .. }) | None)
+            && matches!(&host, Some(MediaHost::VitalRecord { .. }) | None)
             && !matches!(&host, Some(MediaHost::Record(_)));
         let mut d = ImportDraft {
             files,
@@ -338,8 +338,8 @@ impl Workspace {
             // Register: the record is entered with the images at hand (named when saved).
             let Some(GalleryTarget::Record(source)) = self.gallery.as_ref().map(|g| g.target.clone()) else { return };
             self.close_gallery(window, cx);
-            self.open_act(source, None, window, cx);
-            if let Some((editor, _)) = &self.act_editor {
+            self.open_vital_record(source, None, window, cx);
+            if let Some((editor, _)) = &self.vital_record_editor {
                 editor.update(cx, |e, cx| e.add_files(&d.files, false, cx));
             }
             return;
@@ -535,7 +535,7 @@ impl Workspace {
                     Pick::File(f) => {
                         let m = g.media_for_file(f);
                         g.link_media(&host, &m)?;
-                        note = store_act_media(g, base.as_deref(), &m);
+                        note = store_vital_record_media(g, base.as_deref(), &m);
                     }
                 }
             }
@@ -841,9 +841,9 @@ impl Workspace {
         if register {
             let entity = cx.entity().downgrade();
             list = list.child(
-                v_flex().gap_2().child(label_caps(t!("gallery.new_act_caps"))).child(
+                v_flex().gap_2().child(label_caps(t!("gallery.new_vital_record_caps"))).child(
                     h_flex()
-                        .id("gal-new-act")
+                        .id("gal-new-vital-record")
                         .h(px(56.))
                         .justify_center()
                         .gap_2()
@@ -864,7 +864,7 @@ impl Workspace {
                             let _ = entity.update(cx, |this, cx| this.gallery_import(files, Some(None), window, cx));
                         })
                         .child(icon(IconName::Plus))
-                        .child(t!("gallery.enter_act"))
+                        .child(t!("gallery.enter_vital_record"))
                         .on_click(cx.listener(|this, _, w, cx| this.choose_import(Some(None), w, cx))),
                 ),
             );
@@ -1143,19 +1143,19 @@ impl Workspace {
         id: &'static str,
         current: Option<&MediaHost>,
         on_pick: impl Fn(&mut Workspace, Option<MediaHost>, &mut Context<Workspace>) + 'static,
-        with_new_act: bool,
+        with_new_vital_record: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let g = &self.doc.as_ref().unwrap().ged;
         let choices: Vec<(String, Option<MediaHost>)> =
-            self.host_choices().into_iter().filter(|(_, h)| with_new_act || h.is_some()).collect();
+            self.host_choices().into_iter().filter(|(_, h)| with_new_vital_record || h.is_some()).collect();
         let label = match current {
             Some(h) => choices
                 .iter()
                 .find(|(_, c)| c.as_ref() == Some(h))
                 .map(|(l, _)| l.clone())
                 .unwrap_or_else(|| host_label(g, h)),
-            None => t!("gallery.new_act").into(),
+            None => t!("gallery.new_vital_record").into(),
         };
         if choices.len() <= 1 {
             return div().text_sm().child(label).into_any_element();
@@ -1258,7 +1258,7 @@ impl Workspace {
                 let c = *checked;
                 this.update_draft(|d| d.one_media = c, cx)
             }));
-        let new_act = d.host.is_none();
+        let new_vital_record = d.host.is_none();
         let doc = self.doc.as_ref().unwrap();
         v_flex()
             .id("gal-import-body")
@@ -1277,7 +1277,7 @@ impl Workspace {
                     cx,
                 ),
             ))
-            .when(!new_act, |el| {
+            .when(!new_vital_record, |el| {
                 el.child(row(
                     t!("gallery.files"),
                     h_flex().gap_4().items_center().child(mode).when(n > 1, |e| e.child(pages)).into_any_element(),
@@ -1317,7 +1317,7 @@ impl Workspace {
                                         .text_color(theme::muted())
                                         .child(old.clone()),
                                 )
-                                .when(!new_act, |e| {
+                                .when(!new_vital_record, |e| {
                                     e.child(icon(IconName::ArrowRight).text_color(theme::muted())).child(
                                         h_flex()
                                             .flex_1()
@@ -1331,14 +1331,14 @@ impl Workspace {
                         }),
                 ),
             )
-            .when(unnamed && !new_act && doc.path.is_some(), |el| {
+            .when(unnamed && !new_vital_record && doc.path.is_some(), |el| {
                 el.child(div().text_xs().text_color(theme::warn()).child(t!("gallery.no_naming")))
             })
             .into_any_element()
     }
 
     fn render_import_footer(&self, d: &ImportDraft, cx: &mut Context<Self>) -> AnyElement {
-        let new_act = d.host.is_none();
+        let new_vital_record = d.host.is_none();
         let cancel =
             Button::new("imp-cancel").small().label(t!("common.cancel")).on_click(cx.listener(|this, _, _, cx| {
                 if let Some(gal) = &mut this.gallery {
@@ -1349,7 +1349,7 @@ impl Workspace {
         let go = Button::new("imp-go")
             .small()
             .primary()
-            .label(if new_act { t!("gallery.enter_act_go") } else { t!("gallery.import") })
+            .label(if new_vital_record { t!("gallery.enter_vital_record_go") } else { t!("gallery.import") })
             .on_click(cx.listener(|this, _, w, cx| this.run_import(w, cx)));
         // Button order: action on the left on Windows, on the right elsewhere.
         let buttons = if cfg!(target_os = "windows") {

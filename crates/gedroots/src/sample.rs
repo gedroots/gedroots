@@ -3,12 +3,12 @@
 //! bundled files each time and cannot be saved.
 //!
 //! The guided tour uses it for its demos: a birth record to enter from its register
-//! ([`birth_act`]) and a death record proposed as if by an AI agent ([`demo_proposal`]). The
+//! ([`birth_vital_record`]) and a death record proposed as if by an AI agent ([`demo_proposal`]). The
 //! records and their images are invented too.
 
 use crate::agent::propose::Pending;
 use gedcom::proposal::{NewSource, Proposal, SourceChoice};
-use gedcom::{Act, ActRole, Gedcom, MediaChoice, Participant, PersonChoice, PersonField};
+use gedcom::{Gedcom, MediaChoice, Participant, PersonChoice, PersonField, VitalRecord, VitalRecordRole};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -46,7 +46,7 @@ pub fn open() -> Result<(Gedcom, PathBuf), String> {
     Ok((ged, path))
 }
 
-fn person(role: ActRole, choice: PersonChoice, values: &[(PersonField, &str)]) -> Participant {
+fn person(role: VitalRecordRole, choice: PersonChoice, values: &[(PersonField, &str)]) -> Participant {
     let mut p = Participant::new(role);
     for (f, v) in values {
         p.set(*f, *v);
@@ -57,37 +57,38 @@ fn person(role: ActRole, choice: PersonChoice, values: &[(PersonField, &str)]) -
 
 /// Émile's birth record, read from the register's image and entered for the tour: Émile and his
 /// mother are already linked; linking his father is left to the user.
-pub fn birth_act() -> Act {
+pub fn birth_vital_record() -> VitalRecord {
     use PersonField::*;
-    let mut act = Act::new(REGISTER, "BIRT");
-    act.date = "FRENCH_R 30 GERM 4".into();
-    act.place = "Agneaux, Manche, Normandie, France".into();
-    act.page = "Record 12, view 2".into();
-    act.media = MediaChoice::Existing(BIRTH_MEDIA.into());
-    act.transcription = "L'an quatre de la République française, le trente germinal, par devant nous officier \
+    let mut vital_record = VitalRecord::new(REGISTER, "BIRT");
+    vital_record.date = "FRENCH_R 30 GERM 4".into();
+    vital_record.place = "Agneaux, Manche, Normandie, France".into();
+    vital_record.page = "Record 12, view 2".into();
+    vital_record.media = MediaChoice::Existing(BIRTH_MEDIA.into());
+    vital_record.transcription =
+        "L'an quatre de la République française, le trente germinal, par devant nous officier \
         public de la commune d'Agneaux, est comparu Jacques Marchand, laboureur, âgé de trente-deux ans, lequel \
         nous a présenté un enfant mâle né ce jour de lui et de Marie Hébert son épouse, auquel il a donné le \
         prénom d'Émile."
-        .into();
-    act.participants = vec![
+            .into();
+    vital_record.participants = vec![
         person(
-            ActRole::Principal,
+            VitalRecordRole::Principal,
             PersonChoice::Link(EMILE.into()),
             &[(Surname, "MARCHAND"), (Given, "Émile"), (Sex, "M")],
         ),
         person(
-            ActRole::Father,
+            VitalRecordRole::Father,
             PersonChoice::Create,
             &[(Surname, "MARCHAND"), (Given, "Jacques"), (Age, "32"), (Occupation, "Ploughman")],
         ),
-        person(ActRole::Mother, PersonChoice::Link(MARIE.into()), &[(Surname, "HÉBERT"), (Given, "Marie")]),
+        person(VitalRecordRole::Mother, PersonChoice::Link(MARIE.into()), &[(Surname, "HÉBERT"), (Given, "Marie")]),
         person(
-            ActRole::Witness,
+            VitalRecordRole::Witness,
             PersonChoice::Mention,
             &[(Surname, "LE MOIGNE"), (Given, "Louis"), (Age, "40"), (Occupation, "Weaver")],
         ),
     ];
-    act
+    vital_record
 }
 
 /// Jacques' death record, as an AI agent would propose it: a new source for the deaths register,
@@ -99,27 +100,32 @@ pub fn demo_proposal(ged_path: &Path) -> Result<Pending, String> {
     let file = "Records/death-jacques-marchand.jpg";
     let image = ged_path.with_file_name(file);
     std::fs::write(&image, DEATH_IMAGE).map_err(|e| format!("{} : {e}", image.display()))?;
-    let mut act = Act::new("", "DEAT");
-    act.date = "12 MAR 1831".into();
-    act.place = "Agneaux, Manche, Normandie, France".into();
-    act.page = "Record 7".into();
-    act.transcription = "L'an mil huit cent trente-et-un, le douze mars, à dix heures du matin, par devant nous \
+    let mut vital_record = VitalRecord::new("", "DEAT");
+    vital_record.date = "12 MAR 1831".into();
+    vital_record.place = "Agneaux, Manche, Normandie, France".into();
+    vital_record.page = "Record 7".into();
+    vital_record.transcription =
+        "L'an mil huit cent trente-et-un, le douze mars, à dix heures du matin, par devant nous \
         maire de la commune d'Agneaux, sont comparus Émile Marchand, tisserand, âgé de trente-quatre ans, fils \
         du défunt, et Louis Le Moigne, voisin, âgé de soixante-quinze ans, lesquels nous ont déclaré que Jacques \
         Marchand, laboureur, âgé de soixante-sept ans, époux de Marie Hébert, est décédé ce jour en son domicile."
-        .into();
-    act.participants = vec![
+            .into();
+    vital_record.participants = vec![
         person(
-            ActRole::Principal,
+            VitalRecordRole::Principal,
             PersonChoice::Link(JACQUES.into()),
             &[(Surname, "MARCHAND"), (Given, "Jacques"), (Age, "67"), (Occupation, "Ploughman")],
         ),
         person(
-            ActRole::Declarant,
+            VitalRecordRole::Declarant,
             PersonChoice::Link(EMILE.into()),
             &[(Surname, "MARCHAND"), (Given, "Émile"), (Age, "34"), (Occupation, "Weaver"), (Kinship, "son")],
         ),
-        person(ActRole::Neighbor, PersonChoice::Mention, &[(Surname, "LE MOIGNE"), (Given, "Louis"), (Age, "75")]),
+        person(
+            VitalRecordRole::Neighbor,
+            PersonChoice::Mention,
+            &[(Surname, "LE MOIGNE"), (Given, "Louis"), (Age, "75")],
+        ),
     ];
     let source = SourceChoice::New(NewSource {
         register: "Agneaux, deaths 1831".into(),
@@ -128,8 +134,8 @@ pub fn demo_proposal(ged_path: &Path) -> Result<Pending, String> {
         ..Default::default()
     });
     let mut proposal =
-        Proposal { source, act, url: String::new(), conflicts: Default::default(), locations: Vec::new() };
-    proposal.act.media = MediaChoice::NewFiles(vec![file.into()]);
+        Proposal { source, vital_record, url: String::new(), conflicts: Default::default(), locations: Vec::new() };
+    proposal.vital_record.media = MediaChoice::NewFiles(vec![file.into()]);
     Ok(Pending {
         proposal,
         original: None,
@@ -182,9 +188,9 @@ mod tests {
     #[test]
     fn birth_record_cites_the_register_for_three_people() {
         let (mut g, _) = open().unwrap();
-        let mut act = birth_act();
-        act.participants[1].choice = PersonChoice::Link(JACQUES.into());
-        act.save(&mut g).unwrap();
+        let mut vital_record = birth_vital_record();
+        vital_record.participants[1].choice = PersonChoice::Link(JACQUES.into());
+        vital_record.save(&mut g).unwrap();
         for x in [EMILE, JACQUES, MARIE] {
             assert!(gedcom::node_to_string(g.get(x).unwrap()).contains(&format!("SOUR @{REGISTER}@")), "{x} cites S1");
         }

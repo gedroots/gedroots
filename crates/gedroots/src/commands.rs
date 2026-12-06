@@ -479,8 +479,8 @@ pub mod label {
     pub fn center_tree() -> SharedString {
         t!("cmd.center_tree").into()
     }
-    pub fn enter_act() -> SharedString {
-        t!("cmd.enter_act").into()
+    pub fn enter_vital_record() -> SharedString {
+        t!("cmd.enter_vital_record").into()
     }
     pub fn attach_media_to() -> SharedString {
         t!("cmd.attach_media_to").into()
@@ -819,8 +819,8 @@ fn palette_only() -> Vec<(SharedString, Vec<Item>)> {
         (
             t!("menu.source").into(),
             vec![
-                a(label::enter_act(), EnterRecord),
-                a(t!("act.transcribe"), TranscribeImage),
+                a(label::enter_vital_record(), EnterRecord),
+                a(t!("vital_record.transcribe"), TranscribeImage),
                 a(label::new_source(), NewSource),
                 a(label::new_repository(), NewRepository),
                 a(label::new_note(), NewNote),

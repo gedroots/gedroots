@@ -46,7 +46,7 @@ impl Workspace {
         let root = g.and_then(|g| g.root());
         let can_undo = doc.is_some_and(|d| !d.history.is_empty());
         let can_redo = doc.is_some_and(|d| !d.future.is_empty());
-        let individuals = has_doc && self.view == View::Individuals && self.act_editor.is_none();
+        let individuals = has_doc && self.view == View::Individuals && self.vital_record_editor.is_none();
         let attachable = matches!(sel_kind, Some(RecordKind::Individual | RecordKind::Family | RecordKind::Source));
         let web_linkable = sel.as_ref().is_some_and(|x| g.is_some_and(|g| g.can_have_web_links(x)));
 
@@ -86,7 +86,7 @@ impl Workspace {
         let d = d.when(self.changed_since_opened(), |d| {
             on!(d, cx, RevertToOpened, |this, w, cx| this.revert_to_opened(w, cx))
         });
-        let d = on!(d, cx, EnterRecord, |this, w, cx| this.enter_act(w, cx));
+        let d = on!(d, cx, EnterRecord, |this, w, cx| this.enter_vital_record(w, cx));
         let d = on!(d, cx, FocusSearch, |this, w, cx| this.filter.update(cx, |f, cx| f.focus(w, cx)));
         let d = on!(d, cx, ClearSearch, |this, w, cx| this.set_query(String::new(), w, cx));
 
@@ -97,7 +97,7 @@ impl Workspace {
         let d = on!(d, cx, NewSource, |this, w, cx| {
             this.create_in(View::Sources, w, cx);
             if let Some(s) = this.selected.clone() {
-                this.open_act(s, None, w, cx);
+                this.open_vital_record(s, None, w, cx);
             }
         });
         let d = on!(d, cx, NewMedia, |this, w, cx| this.create_in(View::Media, w, cx));
@@ -251,19 +251,19 @@ impl Workspace {
                 })
             })
             // Record entry: what the record will write.
-            .when(self.act_editor.is_some(), |d| {
+            .when(self.vital_record_editor.is_some(), |d| {
                 let d = on!(d, cx, ToggleRecordPreview, |this, _w, cx| {
-                    if let Some((editor, _)) = &this.act_editor {
+                    if let Some((editor, _)) = &this.vital_record_editor {
                         editor.update(cx, |e, cx| e.toggle_preview(cx));
                     }
                 });
                 on!(d, cx, TranscribeImage, |this, w, cx| {
-                    if let Some((editor, _)) = &this.act_editor {
+                    if let Some((editor, _)) = &this.vital_record_editor {
                         editor.update(cx, |e, cx| e.transcribe_image(w, cx));
                     }
                 })
             })
-            // Zoom of the large image shown (act, proposal to review, media).
+            // Zoom of the large image shown (record, proposal to review, media).
             .when(self.active_zoom(cx).is_some(), |d| {
                 let d = on!(d, cx, ZoomIn, |this, w, cx| this.with_zoom(w, cx, |z| z.zoom_in()));
                 let d = on!(d, cx, ZoomOut, |this, w, cx| this.with_zoom(w, cx, |z| z.zoom_out()));
@@ -363,10 +363,10 @@ impl Workspace {
     }
 
     /// (Existing) image of the displayed page of a media.
-    /// Zoom of the large image shown, if any: the act's in the act editor, the proposal's on the
+    /// Zoom of the large image shown, if any: the record's in the record editor, the proposal's on the
     /// review page, otherwise the displayed media's.
     fn active_zoom(&self, cx: &App) -> Option<crate::viewer::Zoom> {
-        let z = if let Some((editor, _)) = &self.act_editor {
+        let z = if let Some((editor, _)) = &self.vital_record_editor {
             editor.read(cx).zoom().clone()
         } else if self.review.open {
             self.review.zoom.clone()
@@ -448,7 +448,7 @@ impl Workspace {
             View::Sources => {
                 self.create_in(View::Sources, window, cx);
                 if let Some(s) = self.selected.clone() {
-                    self.open_act(s, None, window, cx);
+                    self.open_vital_record(s, None, window, cx);
                 }
             }
             View::Books => self.new_book(window, cx),
@@ -459,7 +459,7 @@ impl Workspace {
 
     /// Switches lists, leaving record entry if needed.
     pub(super) fn show_view(&mut self, view: View, window: &mut Window, cx: &mut Context<Self>) {
-        self.act_editor = None;
+        self.vital_record_editor = None;
         self.review.open = false;
         self.set_view(view, window, cx);
         cx.notify();

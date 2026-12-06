@@ -67,7 +67,7 @@ impl Workspace {
         };
         let associates = g.event_associates(&d.owner, d.ix);
         // Each cited source with its reference and the note of the citation (people only mentioned
-        // in the act, remarks on its reading).
+        // in the record, remarks on its reading).
         let sources: Vec<(String, Option<String>, Vec<String>)> = node
             .children_with("SOUR")
             .filter_map(|s| {
