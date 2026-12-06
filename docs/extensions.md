@@ -237,7 +237,7 @@ tag).
 0 @I263@ INDI
 1 NAME Antoine /GIRAUDON/
 1 _GR_IGNORE marriage_too_young
-2 NOTE The marriage act gives her age as 14, with her parents' consent
+2 NOTE The marriage record gives her age as 14, with her parents' consent
 ```
 
 Hidden issues are listed in **GEDRoots › File Settings…**, where they can be shown again (the tag
@@ -386,7 +386,7 @@ MyHeritage…): the marked link moves to the top of the media and the tag is rem
 
 ## Source records (no extension)
 
-A record (a civil or church act) is entered in its source's page ("+" next to **Records**,
+A record (civil or church) is entered in its source's page ("+" next to **Records**,
 or **Enter Record…**, `⌘E` / `Ctrl+E`). There is no template: you pick the event, then the
 people with their GEDCOM 7 role. Saving writes only standard structures:
 
@@ -499,7 +499,7 @@ themselves are computed, not stored.
     - `TEXT <text>`: a search: what was searched (archive, register or index, years, names
       tried); a clue: the record found; a handoff: where the lead stands;
     - `_GR_RES <result>`, for a search: `FOUND`, `NONE` or `PARTIAL` (part of what was looked
-      for, such as an index entry without the act);
+      for, such as an index entry without the record);
     - `_GR_SPAN <years>`: years searched (`1853`, `FROM 1853 TO 1862`);
     - `PLAC <place>`, `WWW <url>` (page of the archive's viewer), `NOTE <text>`;
     - `_GR_FOR <text>`, `_GR_AGNST <text>`, for a clue: what speaks for it being this person, and
@@ -563,7 +563,7 @@ to remember it.
 - **Where**: a record at level 0, with an identifier (`@GRP3@`). One per proposal.
 - **Value**: the proposal's id, as the agents know it (`P3`).
 - **Substructures**:
-  - `_GR_KIND <kind>`: `ACT`, `CHANGE` or `CHAPTER` (`_GR_KIND`, `_GR_RES` and `_GR_AGENT` are
+  - `_GR_KIND <kind>`: `VITAL_RECORD`, `CHANGE` or `CHAPTER` (`_GR_KIND`, `_GR_RES` and `_GR_AGENT` are
     the research log's tags, declared with its URI);
   - `DATE <date>` with `TIME <time>` (UTC): when it was sent;
   - `TEXT <text>`: what it is, in one line;

@@ -48,7 +48,7 @@ struct PersonLink: Hashable {
     init(id: String) { self.id = id }
 }
 
-/// A source: title, repository and call number, web link, images, then the acts read in it, by
+/// A source: title, repository and call number, web link, images, then the records read in it, by
 /// page, each with its events.
 struct SourceView: View {
     let model: TreeModel
@@ -92,11 +92,11 @@ struct SourceView: View {
                             .listRowBackground(Color.clear)
                     }
                 }
-                if !s.acts.isEmpty {
-                    Section("Acts") {
-                        ForEach(Array(s.acts.enumerated()), id: \.offset) { _, act in
-                            ForEach(act.events, id: \.event.id) { e in
-                                Button { openEvent = e.event } label: { ActLabel(event: e, page: act.page) }
+                if !s.vitalRecords.isEmpty {
+                    Section("Records") {
+                        ForEach(Array(s.vitalRecords.enumerated()), id: \.offset) { _, record in
+                            ForEach(record.events, id: \.event.id) { e in
+                                Button { openEvent = e.event } label: { RecordLabel(event: e, page: record.page) }
                             }
                         }
                     }
@@ -118,7 +118,7 @@ struct SourceView: View {
 }
 
 /// An event read in a source: what, when and on which page, then who.
-struct ActLabel: View {
+struct RecordLabel: View {
     let event: PlaceEvent
     let page: String
     var body: some View {

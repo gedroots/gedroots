@@ -892,7 +892,7 @@ mod tests {
         let before_agent = s.versions().unwrap().pop().unwrap();
         g.get_mut("I00003").unwrap().set_child_val("SEX", "F");
         g.get_mut("I00002").unwrap().set_child_val("NOTE", "agent");
-        let agent = s.record_at(&g, Kind::Agent, Some("Act saved"), Some("Claude"), 3_000_000).unwrap().unwrap();
+        let agent = s.record_at(&g, Kind::Agent, Some("Record saved"), Some("Claude"), 3_000_000).unwrap().unwrap();
         // Unchanged versions do not count; the first one is a change from nothing.
         let h = s.record_history("I00003").unwrap();
         assert_eq!(h.len(), 3);

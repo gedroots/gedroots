@@ -48,7 +48,7 @@ the system's list of preferred languages, and falls back to English:
 
    ```rust
    use crate::t;
-   menu.item(act(&ws, t!("cmd.add_event"), …))
+   menu.item(item_for(&ws, t!("cmd.add_event"), …))
    ```
 
 3. Values go in named placeholders, never by concatenation, so each language can order the

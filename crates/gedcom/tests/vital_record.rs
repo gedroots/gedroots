@@ -7,7 +7,7 @@ fn french() {
     rust_i18n::set_locale("fr");
 }
 
-fn person(role: ActRole, surname: &str, given: &str) -> Participant {
+fn person(role: VitalRecordRole, surname: &str, given: &str) -> Participant {
     Participant::new(role).with(PersonField::Surname, surname).with(PersonField::Given, given)
 }
 
@@ -17,22 +17,22 @@ fn new_source(g: &mut Gedcom) -> String {
 }
 
 #[test]
-fn birth_act_links_existing_and_creates_new() {
+fn birth_vital_record_links_existing_and_creates_new() {
     french();
     let mut g = Gedcom::parse(SAMPLE).unwrap();
-    let mut e = Act::new("S00001", "BIRT");
+    let mut e = VitalRecord::new("S00001", "BIRT");
     e.date = "3 FEB 1914".into();
     e.place = ", Saint-Lô, 50000, Manche, Normandie, France".into();
     e.page = "Acte n° 27, vue 12".into();
     e.transcription = "L'an mil neuf cent quatorze…".into();
     e.media = MediaChoice::NewFiles(vec!["Actes/naissance_1914_27.jpg".into()]);
     e.participants = vec![
-        person(ActRole::Principal, "", "Louise").with(PersonField::Sex, "F"),
-        person(ActRole::Father, "MARCHAND", "Émile")
+        person(VitalRecordRole::Principal, "", "Louise").with(PersonField::Sex, "F"),
+        person(VitalRecordRole::Father, "MARCHAND", "Émile")
             .with(PersonField::Age, "40 ans")
             .with(PersonField::Occupation, "Cultivateur"),
-        person(ActRole::Mother, "ROUSSEL", "Jeanne"),
-        person(ActRole::Witness, "LEFEBVRE", "François").with(PersonField::Kinship, "voisin"),
+        person(VitalRecordRole::Mother, "ROUSSEL", "Jeanne"),
+        person(VitalRecordRole::Witness, "LEFEBVRE", "François").with(PersonField::Kinship, "voisin"),
     ];
 
     // The existing father and mother are suggested.
@@ -44,7 +44,7 @@ fn birth_act_links_existing_and_creates_new() {
     assert_eq!(s[0].xref, "I00003");
     // Without a typed name, the mother is inferred from the linked father.
     let mut blank = e.clone();
-    blank.participants[2] = Participant::new(ActRole::Mother);
+    blank.participants[2] = Participant::new(VitalRecordRole::Mother);
     let s = blank.suggestions(&g, 2);
     assert_eq!(s[0].xref, "I00003", "{s:?}");
     assert!(s[0].reason.contains("conjoint"));
@@ -98,27 +98,27 @@ fn birth_act_links_existing_and_creates_new() {
 }
 
 #[test]
-fn source_lists_its_acts_from_citations() {
+fn source_lists_its_vital_records_from_citations() {
     french();
     let mut g = Gedcom::parse(SAMPLE).unwrap();
     // Paul's existing citation (“Acte n° 112, vue 37”) is already a record.
-    let acts = g.acts("S00001");
-    assert_eq!(acts.len(), 1);
-    assert_eq!(acts[0].event, "BIRT");
-    assert_eq!(acts[0].page, "Acte n° 112, vue 37");
-    assert_eq!(acts[0].participants[0].choice, PersonChoice::Link("I00001".into()));
-    assert_eq!(acts[0].title(), "Naissance · Paul Émile MARCHAND");
+    let vital_records = g.vital_records("S00001");
+    assert_eq!(vital_records.len(), 1);
+    assert_eq!(vital_records[0].event, "BIRT");
+    assert_eq!(vital_records[0].page, "Acte n° 112, vue 37");
+    assert_eq!(vital_records[0].participants[0].choice, PersonChoice::Link("I00001".into()));
+    assert_eq!(vital_records[0].title(), "Naissance · Paul Émile MARCHAND");
 
-    let mut e = Act::new("S00001", "BIRT");
+    let mut e = VitalRecord::new("S00001", "BIRT");
     e.date = "3 FEB 1914".into();
     e.page = "Acte n° 27".into();
     e.participants = vec![
-        person(ActRole::Principal, "MARCHAND", "Louise").with(PersonField::Sex, "F"),
-        person(ActRole::Father, "MARCHAND", "Émile")
+        person(VitalRecordRole::Principal, "MARCHAND", "Louise").with(PersonField::Sex, "F"),
+        person(VitalRecordRole::Father, "MARCHAND", "Émile")
             .with(PersonField::Age, "40")
             .with(PersonField::Occupation, "Cultivateur"),
-        person(ActRole::Godmother, "LEFEBVRE", "Marie").with(PersonField::Kinship, "tante"),
-        person(ActRole::Witness, "DUPONT", "Jean").with(PersonField::Age, "32 ans"),
+        person(VitalRecordRole::Godmother, "LEFEBVRE", "Marie").with(PersonField::Kinship, "tante"),
+        person(VitalRecordRole::Witness, "DUPONT", "Jean").with(PersonField::Age, "32 ans"),
     ];
     e.participants[1].choice = PersonChoice::Link("I00002".into());
     e.participants[3].choice = PersonChoice::Mention;
@@ -126,16 +126,19 @@ fn source_lists_its_acts_from_citations() {
     e.quality = Some(3);
     e.save(&mut g).unwrap();
 
-    let acts = g.acts("S00001");
-    assert_eq!(acts.len(), 2, "{acts:#?}");
-    let a = acts.iter().find(|a| a.page == "Acte n° 27").unwrap();
+    let vital_records = g.vital_records("S00001");
+    assert_eq!(vital_records.len(), 2, "{vital_records:#?}");
+    let a = vital_records.iter().find(|a| a.page == "Acte n° 27").unwrap();
     assert_eq!(a.event, "BIRT");
     assert_eq!(a.date, "3 FEB 1914");
     assert_eq!(a.record_date, "", "même date que l'événement");
     assert_eq!(a.transcription, "Texte");
     assert_eq!(a.quality, Some(3));
-    let roles: Vec<ActRole> = a.participants.iter().map(|p| p.role).collect();
-    assert_eq!(roles, vec![ActRole::Principal, ActRole::Father, ActRole::Godmother, ActRole::Witness]);
+    let roles: Vec<VitalRecordRole> = a.participants.iter().map(|p| p.role).collect();
+    assert_eq!(
+        roles,
+        vec![VitalRecordRole::Principal, VitalRecordRole::Father, VitalRecordRole::Godmother, VitalRecordRole::Witness]
+    );
     let father = &a.participants[1];
     assert_eq!(father.choice, PersonChoice::Link("I00002".into()));
     assert_eq!(father.get(PersonField::Occupation), "Cultivateur");
@@ -151,26 +154,26 @@ fn source_lists_its_acts_from_citations() {
 }
 
 #[test]
-fn reopened_act_is_replaced_not_duplicated() {
+fn reopened_vital_record_is_replaced_not_duplicated() {
     french();
     let mut g = Gedcom::parse(SAMPLE).unwrap();
     let s = new_source(&mut g);
-    let mut e = Act::new(&s, "DEAT");
+    let mut e = VitalRecord::new(&s, "DEAT");
     e.date = "1950".into();
     e.place = "Caen".into();
     e.participants = vec![
-        person(ActRole::Principal, "MARTIN", "Jules")
+        person(VitalRecordRole::Principal, "MARTIN", "Jules")
             .with(PersonField::Sex, "M")
             .with(PersonField::Occupation, "Maçon"),
-        person(ActRole::Declarant, "MARTIN", "Pierre").with(PersonField::Kinship, "fils"),
+        person(VitalRecordRole::Declarant, "MARTIN", "Pierre").with(PersonField::Kinship, "fils"),
     ];
     let res = e.save(&mut g).unwrap();
     let jules = res.persons[0].clone().unwrap();
     let pierre = res.persons[1].clone().unwrap();
     assert_eq!(g.record_label(&s), "Acte de décès de Jules MARTIN", "titre automatique d'une nouvelle source");
 
-    let mut a = g.acts(&s).pop().unwrap();
-    assert_eq!(a.participants[1].role, ActRole::Declarant);
+    let mut a = g.vital_records(&s).pop().unwrap();
+    assert_eq!(a.participants[1].role, VitalRecordRole::Declarant);
     assert_eq!(a.participants[1].get(PersonField::Kinship), "fils");
     // Correction: precise date, another occupation, without an informant.
     a.date = "12 MAR 1950".into();
@@ -189,9 +192,9 @@ fn reopened_act_is_replaced_not_duplicated() {
     // The removed informant keeps their record, without a citation of the record.
     let p = g.get(&pierre).unwrap();
     assert!(!p.children.iter().any(|c| c.tag == "SOUR"));
-    assert_eq!(g.acts(&s).len(), 1);
+    assert_eq!(g.vital_records(&s).len(), 1);
     // Events keep their place in the person's page.
-    let mut a = g.acts("S00001").remove(0);
+    let mut a = g.vital_records("S00001").remove(0);
     a.date = "15 MAR 1912".into();
     a.save(&mut g).unwrap();
     let paul: Vec<&str> = g.get("I00001").unwrap().children.iter().map(|c| c.tag.as_str()).collect();
@@ -200,17 +203,17 @@ fn reopened_act_is_replaced_not_duplicated() {
 }
 
 #[test]
-fn removing_an_act_keeps_other_data() {
+fn removing_an_vital_record_keeps_other_data() {
     french();
     let mut g = Gedcom::parse(SAMPLE).unwrap();
     // Deleting Paul's record removes the citation, not the birth.
-    let key = g.acts("S00001")[0].original.clone().unwrap();
-    g.remove_act("S00001", &key);
+    let key = g.vital_records("S00001")[0].original.clone().unwrap();
+    g.remove_vital_record("S00001", &key);
     let birt = g.get("I00001").unwrap().child("BIRT").unwrap();
     assert!(birt.child("SOUR").is_none());
     assert_eq!(birt.child_val("DATE"), Some("14 MAR 1912"));
     assert!(birt.child("PLAC").is_some());
-    assert!(g.acts("S00001").is_empty());
+    assert!(g.vital_records("S00001").is_empty());
     // The individual and their family stay.
     assert_eq!(g.individual("I00001").unwrap().famc(), vec!["F00001"]);
 }
@@ -220,21 +223,21 @@ fn marriage_creates_family_and_parents() {
     french();
     let mut g = Gedcom::parse(SAMPLE).unwrap();
     let s = new_source(&mut g);
-    let mut e = Act::new(&s, "MARR");
+    let mut e = VitalRecord::new(&s, "MARR");
     assert_eq!(e.participants.len(), 6, "époux, épouse et leurs parents");
     e.date = "12 SEP 1936".into();
     e.page = "Acte n° 40".into();
     e.participants = vec![
-        person(ActRole::Principal, "MARCHAND", "Paul Émile")
+        person(VitalRecordRole::Principal, "MARCHAND", "Paul Émile")
             .with(PersonField::Age, "24")
             .with(PersonField::Occupation, "Instituteur"),
-        person(ActRole::Principal, "DUVAL", "Marie")
+        person(VitalRecordRole::Principal, "DUVAL", "Marie")
             .with(PersonField::Age, "21 ans")
             .with(PersonField::Birthplace, "Caen"),
-        person(ActRole::Father, "MARCHAND", "Émile"),
-        person(ActRole::Father, "DUVAL", "Henri").of(1),
-        person(ActRole::Mother, "LEROY", "Anne").of(1),
-        person(ActRole::Witness, "LEFEBVRE", "François"),
+        person(VitalRecordRole::Father, "MARCHAND", "Émile"),
+        person(VitalRecordRole::Father, "DUVAL", "Henri").of(1),
+        person(VitalRecordRole::Mother, "LEROY", "Anne").of(1),
+        person(VitalRecordRole::Witness, "LEFEBVRE", "François"),
     ];
     assert_eq!(e.role_label(1), "Épouse");
     let s0 = e.suggestions(&g, 0);
@@ -271,30 +274,32 @@ fn marriage_creates_family_and_parents() {
     assert_eq!(cite.path_val(&["EVEN", "ROLE", "PHRASE"]), Some("Père de l'épouse"));
 
     // Read back: the spouses, then each one's parents.
-    let a = g.acts(&s).pop().unwrap();
+    let a = g.vital_records(&s).pop().unwrap();
     assert!(a.is_family());
     assert_eq!(a.participants[0].choice, PersonChoice::Link("I00001".into()));
     assert_eq!(a.participants[1].get(PersonField::Age), "21 ans");
     let henri_row = a.participants.iter().find(|p| p.choice == PersonChoice::Link(henri.clone())).unwrap();
-    assert_eq!((henri_row.role, henri_row.of), (ActRole::Father, 1));
+    assert_eq!((henri_row.role, henri_row.of), (VitalRecordRole::Father, 1));
     let emile = a.participants.iter().find(|p| p.choice == PersonChoice::Link("I00002".into())).unwrap();
-    assert_eq!((emile.role, emile.of), (ActRole::Father, 0));
+    assert_eq!((emile.role, emile.of), (VitalRecordRole::Father, 0));
 }
 
 #[test]
 fn census_builds_household() {
     french();
     let mut g = Gedcom::parse(SAMPLE).unwrap();
-    let mut e = Act::new("S00001", "CENS");
+    let mut e = VitalRecord::new("S00001", "CENS");
     e.date = "1921".into();
     e.participants = vec![
-        person(ActRole::Principal, "MARTIN", "Jules").with(PersonField::Sex, "M").with(PersonField::Age, "45"),
-        person(ActRole::Principal, "DURAND", "Rose").with(PersonField::Sex, "F").with(PersonField::Kinship, "épouse"),
-        person(ActRole::Principal, "MARTIN", "Lucien")
+        person(VitalRecordRole::Principal, "MARTIN", "Jules").with(PersonField::Sex, "M").with(PersonField::Age, "45"),
+        person(VitalRecordRole::Principal, "DURAND", "Rose")
+            .with(PersonField::Sex, "F")
+            .with(PersonField::Kinship, "épouse"),
+        person(VitalRecordRole::Principal, "MARTIN", "Lucien")
             .with(PersonField::Sex, "M")
             .with(PersonField::Kinship, "fils")
             .with(PersonField::Age, "12"),
-        person(ActRole::Principal, "MARTIN", "Paul").with(PersonField::Kinship, "petit-fils"),
+        person(VitalRecordRole::Principal, "MARTIN", "Paul").with(PersonField::Kinship, "petit-fils"),
     ];
     assert_eq!(e.role_label(0), "Chef de ménage");
     assert_eq!(e.role_label(2), "Membre du ménage");
@@ -320,12 +325,12 @@ fn any_event_and_custom_types() {
     french();
     let mut g = Gedcom::parse(SAMPLE).unwrap();
     let s = new_source(&mut g);
-    let mut e = Act::new(&s, "EVEN");
+    let mut e = VitalRecord::new(&s, "EVEN");
     e.event_type = "Registre matricule".into();
     e.page = "Classe 1932, matricule n° 412".into();
-    e.participants = vec![person(ActRole::Principal, "GUYOT", "Rémi").with(PersonField::Sex, "M")];
+    e.participants = vec![person(VitalRecordRole::Principal, "GUYOT", "Rémi").with(PersonField::Sex, "M")];
     e.save(&mut g).unwrap();
-    let a = g.acts(&s).pop().unwrap();
+    let a = g.vital_records(&s).pop().unwrap();
     assert_eq!(a.event, "EVEN");
     assert_eq!(a.event_type, "Registre matricule");
     assert_eq!(a.title(), "Registre matricule · Rémi GUYOT");
@@ -336,9 +341,9 @@ fn any_event_and_custom_types() {
 fn single_parent_joins_their_only_family() {
     french();
     let mut g = Gedcom::parse(SAMPLE).unwrap();
-    let mut e = Act::new("S00001", "BIRT");
+    let mut e = VitalRecord::new("S00001", "BIRT");
     e.date = "1915".into();
-    e.participants[0] = person(ActRole::Principal, "", "Louis");
+    e.participants[0] = person(VitalRecordRole::Principal, "", "Louis");
     e.participants[1].choice = PersonChoice::Link("I00002".into());
     let res = e.save(&mut g).unwrap();
     assert!(res.families_created.is_empty());
@@ -351,9 +356,9 @@ fn existing_citation_is_completed_not_duplicated() {
     french();
     let mut g = Gedcom::parse(SAMPLE).unwrap();
     // Paul already has a birth citing S00001 (“Acte n° 112, vue 37”): it is completed.
-    let mut e = Act::new("S00001", "BIRT");
+    let mut e = VitalRecord::new("S00001", "BIRT");
     e.page = "Acte n° 112, vue 37".into();
-    e.participants = vec![person(ActRole::Principal, "MARCHAND", "Paul")];
+    e.participants = vec![person(VitalRecordRole::Principal, "MARCHAND", "Paul")];
     e.participants[0].choice = PersonChoice::Link("I00001".into());
     e.save(&mut g).unwrap();
     let birt = g.get("I00001").unwrap().child("BIRT").unwrap();
@@ -366,50 +371,50 @@ fn existing_citation_is_completed_not_duplicated() {
 fn validation_errors() {
     french();
     let g = Gedcom::parse(SAMPLE).unwrap();
-    let e = Act::new("S00001", "BIRT");
+    let e = VitalRecord::new("S00001", "BIRT");
     assert!(e.validate(&g).is_err(), "acte vide");
     let mut e = e;
-    e.participants[0] = person(ActRole::Principal, "X", "Y");
+    e.participants[0] = person(VitalRecordRole::Principal, "X", "Y");
     e.date = "n'importe quoi".into();
     assert!(e.validate(&g).unwrap_err().contains("date"));
     e.date = "1900".into();
     assert!(e.validate(&g).is_ok());
     e.participants[0].choice = PersonChoice::Mention;
     assert!(e.validate(&g).is_err());
-    let mut m = Act::new("S00001", "MARR");
-    m.participants[0] = person(ActRole::Principal, "A", "B");
+    let mut m = VitalRecord::new("S00001", "MARR");
+    m.participants[0] = person(VitalRecordRole::Principal, "A", "B");
     assert!(m.validate(&g).unwrap_err().contains("époux"));
-    let mut t = Act::new("S00001", "EVEN");
-    t.participants[0] = person(ActRole::Principal, "A", "B");
+    let mut t = VitalRecord::new("S00001", "EVEN");
+    t.participants[0] = person(VitalRecordRole::Principal, "A", "B");
     assert!(t.validate(&g).unwrap_err().contains("type"));
 }
 
 #[test]
-fn next_act_increments_reference() {
+fn next_vital_record_increments_reference() {
     french();
-    let mut e = Act::new("S00001", "BIRT");
+    let mut e = VitalRecord::new("S00001", "BIRT");
     e.page = "Acte n° 112, vue 37".into();
     e.place = "Saint-Lô".into();
     let n = e.next();
     assert_eq!(n.page, "Acte n° 113, vue 37");
     assert_eq!(n.place, "Saint-Lô");
     assert!(n.participants.iter().all(|p| p.is_blank()));
-    assert_eq!(act::increment_first_number("f° 009"), "f° 010");
-    assert_eq!(act::increment_first_number("sans numéro"), "sans numéro");
+    assert_eq!(vital_record::increment_first_number("f° 009"), "f° 010");
+    assert_eq!(vital_record::increment_first_number("sans numéro"), "sans numéro");
 }
 
 #[test]
 fn ages() {
     french();
-    assert_eq!(act::gedcom_age("32 ans").as_deref(), Some("32y"));
-    assert_eq!(act::gedcom_age("6 mois").as_deref(), Some("6m"));
-    assert_eq!(act::parse_age_years("6 mois"), Some(0));
-    assert_eq!(act::parse_age_years("81"), Some(81));
-    assert_eq!(act::parse_age_years(""), None);
+    assert_eq!(vital_record::gedcom_age("32 ans").as_deref(), Some("32y"));
+    assert_eq!(vital_record::gedcom_age("6 mois").as_deref(), Some("6m"));
+    assert_eq!(vital_record::parse_age_years("6 mois"), Some(0));
+    assert_eq!(vital_record::parse_age_years("81"), Some(81));
+    assert_eq!(vital_record::parse_age_years(""), None);
 }
 
 #[test]
-fn act_with_several_files_makes_one_paged_media_named_by_template() {
+fn vital_record_with_several_files_makes_one_paged_media_named_by_template() {
     french();
     let mut g = Gedcom::parse(SAMPLE).unwrap();
     g.set_media_naming(&MediaNaming {
@@ -420,10 +425,10 @@ fn act_with_several_files_makes_one_paged_media_named_by_template() {
             template: "{type:1}_{surname}_{given}".into(),
         }],
     });
-    let mut e = Act::new("S00001", "BIRT");
+    let mut e = VitalRecord::new("S00001", "BIRT");
     e.date = "3 FEB 1914".into();
     e.media = MediaChoice::NewFiles(vec!["/tmp/scan 1.JPG".into(), "/tmp/scan 2.pdf".into()]);
-    e.participants = vec![person(ActRole::Principal, "MARCHAND", "Louise").with(PersonField::Sex, "F")];
+    e.participants = vec![person(VitalRecordRole::Principal, "MARCHAND", "Louise").with(PersonField::Sex, "F")];
     let res = e.save(&mut g).unwrap();
     let m = res.media.clone().unwrap();
     let files = Media::new(g.get(&m).unwrap()).files();
@@ -441,19 +446,19 @@ fn act_with_several_files_makes_one_paged_media_named_by_template() {
 fn swapped_surname_and_given_names_still_match() {
     french();
     let g = Gedcom::parse(SAMPLE).unwrap();
-    let mut e = Act::new("S00001", "BIRT");
+    let mut e = VitalRecord::new("S00001", "BIRT");
     e.date = "3 FEB 1914".into();
     e.participants = vec![
-        person(ActRole::Principal, "", "Louise"),
+        person(VitalRecordRole::Principal, "", "Louise"),
         // “Émile” typed as the surname, “Marchand” as the given names.
-        person(ActRole::Father, "Émile", "Marchand"),
+        person(VitalRecordRole::Father, "Émile", "Marchand"),
     ];
     let s = e.suggestions(&g, 1);
     assert_eq!(s.first().map(|s| s.xref.as_str()), Some("I00002"), "{s:?}");
     assert!(s[0].reason.contains("nom et prénom inversés"), "{s:?}");
     let father = g.individual("I00002").unwrap();
-    assert!(act::names_swapped(&e.participants[1], &father));
-    assert!(!act::names_swapped(&person(ActRole::Father, "MARCHAND", "Émile"), &father));
+    assert!(vital_record::names_swapped(&e.participants[1], &father));
+    assert!(!vital_record::names_swapped(&person(VitalRecordRole::Father, "MARCHAND", "Émile"), &father));
 }
 
 #[test]
@@ -461,7 +466,7 @@ fn other_facts_are_written_with_the_citation_and_reread() {
     french();
     let mut g = Gedcom::parse(SAMPLE).unwrap();
     let s = new_source(&mut g);
-    let mut e = Act::new(&s, "BAPM");
+    let mut e = VitalRecord::new(&s, "BAPM");
     e.date = "22 APR 1796".into();
     e.place = "Agneaux".into();
     e.page = "f° 12".into();
@@ -473,11 +478,11 @@ fn other_facts_are_written_with_the_citation_and_reread() {
     death.place = "Saint-Lô".into();
     let mut trade = Fact::new("OCCU");
     trade.value = "Tisserand".into();
-    let mut child = person(ActRole::Principal, "MARCHAND", "Émile").with(PersonField::Sex, "M");
+    let mut child = person(VitalRecordRole::Principal, "MARCHAND", "Émile").with(PersonField::Sex, "M");
     child.facts = vec![birth.clone(), death.clone(), trade.clone()];
     e.participants = vec![
         child,
-        person(ActRole::Father, "MARCHAND", "Jacques")
+        person(VitalRecordRole::Father, "MARCHAND", "Jacques")
             .with(PersonField::Age, "32 ans")
             .with(PersonField::Occupation, "Laboureur"),
     ];
@@ -493,7 +498,7 @@ fn other_facts_are_written_with_the_citation_and_reread() {
     assert_eq!((occu.val(), occu.child_val("DATE")), ("Tisserand", None), "an undated occupation stays undated");
 
     // Reopened: the facts come back on the person, the father's occupation in its field.
-    let a = g.acts(&s).pop().unwrap();
+    let a = g.vital_records(&s).pop().unwrap();
     assert_eq!(a.event, "BAPM");
     assert_eq!(a.participants[0].facts, vec![birth, death, trade], "{:?}", a.participants[0]);
     assert_eq!(a.participants[1].get(PersonField::Occupation), "Laboureur");
@@ -503,7 +508,7 @@ fn other_facts_are_written_with_the_citation_and_reread() {
     let n = g.get(&emile).unwrap();
     assert_eq!(n.children_with("DEAT").count(), 1);
     assert_eq!(n.children_with("OCCU").count(), 1);
-    assert_eq!(g.acts(&s).pop().unwrap().participants[0].facts.len(), 3);
+    assert_eq!(g.vital_records(&s).pop().unwrap().participants[0].facts.len(), 3);
 }
 
 #[test]
@@ -511,7 +516,7 @@ fn quality_is_written_on_the_citations_and_reread_per_fact() {
     french();
     let mut g = Gedcom::parse(SAMPLE).unwrap();
     let s = new_source(&mut g);
-    let mut e = Act::new(&s, "DEAT");
+    let mut e = VitalRecord::new(&s, "DEAT");
     e.date = "12 MAR 1870".into();
     e.place = "Saint-Lô".into();
     e.quality = Some(3);
@@ -521,7 +526,7 @@ fn quality_is_written_on_the_citations_and_reread_per_fact() {
     birth.quality = Some(2);
     let mut trade = Fact::new("OCCU");
     trade.value = "Tisserand".into();
-    let mut p = person(ActRole::Principal, "MARCHAND", "Émile").with(PersonField::Sex, "M");
+    let mut p = person(VitalRecordRole::Principal, "MARCHAND", "Émile").with(PersonField::Sex, "M");
     p.facts = vec![birth.clone(), trade.clone()];
     e.participants = vec![p];
     let res = e.save(&mut g).unwrap();
@@ -533,8 +538,8 @@ fn quality_is_written_on_the_citations_and_reread_per_fact() {
     assert_eq!(quay("BIRT").as_deref(), Some("2"));
     assert_eq!(quay("OCCU").as_deref(), Some("3"), "a fact without its own quality takes the record's");
 
-    let a = g.acts(&s).pop().unwrap();
+    let a = g.vital_records(&s).pop().unwrap();
     assert_eq!(a.quality, Some(3));
     assert_eq!(a.participants[0].facts, vec![birth, trade], "{:?}", a.participants[0]);
-    assert_eq!(act::quality_label(Some(2)), "Qualité : Indirecte");
+    assert_eq!(vital_record::quality_label(Some(2)), "Qualité : Indirecte");
 }

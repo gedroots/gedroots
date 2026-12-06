@@ -1,147 +1,147 @@
 _version: 2
-# Record entry (crates/gedroots/src/act_editor.rs).
-act.other_event:
+# Record entry (crates/gedroots/src/vital_record_editor.rs).
+vital_record.other_event:
   en: Other Event…
   fr: Autre événement…
-act.other_family_event:
+vital_record.other_family_event:
   en: Other Family Event…
   fr: Autre événement familial…
-act.type_placeholder:
+vital_record.type_placeholder:
   en: e.g. Military register
   fr: ex. Registre matricule
-act.page_placeholder:
+vital_record.page_placeholder:
   en: Record no. 27, image 12
   fr: Acte n° 27, vue 12
-act.date_placeholder:
+vital_record.date_placeholder:
   en: 3 March 1912
   fr: 3 mars 1912
-act.image:
+vital_record.image:
   en: Record Image
   fr: "Image de l'acte"
-act.only_images:
+vital_record.only_images:
   en: Only images and PDFs can be attached to a record
   fr: Seuls les images et les PDF peuvent être joints à un acte
-act.file_missing:
+vital_record.file_missing:
   en: "File not found: %{path}"
   fr: "Fichier introuvable : %{path}"
-act.no_image:
+vital_record.no_image:
   en: No Image
   fr: Aucune image
-act.other_file:
+vital_record.other_file:
   en: Other File…
   fr: Autre fichier…
-act.without_image:
+vital_record.without_image:
   en: No Image
   fr: Sans image
-act.drop:
+vital_record.drop:
   en: Drop the record’s images or PDFs here
   fr: "Déposer les images ou PDF de l'acte"
-act.section:
+vital_record.section:
   en: Record
   fr: Acte
-act.event:
+vital_record.event:
   en: Event
   fr: Événement
-act.record_date:
+vital_record.record_date:
   en: Record Date
   fr: "Date de l'acte"
-act.reference:
+vital_record.reference:
   en: Reference
   fr: Référence
-act.quality:
+vital_record.quality:
   en: Quality
   fr: Qualité
-act.mentioned:
+vital_record.mentioned:
   en: Mentioned
   fr: Mentionné
-act.matches.one:
+vital_record.matches.one:
   en: "%{n} possible match"
   fr: "%{n} correspondance possible"
-act.matches.other:
+vital_record.matches.other:
   en: "%{n} possible matches"
   fr: "%{n} correspondances possibles"
-act.of:
+vital_record.of:
   en: "of %{name}"
   fr: "de %{name}"
-act.remove_person:
+vital_record.remove_person:
   en: Remove from Record
   fr: "Retirer de l'acte"
-act.mention:
+vital_record.mention:
   en: Mention Without Creating
   fr: Mentionner sans créer
-act.add_person:
+vital_record.add_person:
   en: Add a Person
   fr: Ajouter une personne
-act.add_fact:
+vital_record.add_fact:
   en: Add a Fact
   fr: Ajouter un fait
-act.remove_fact:
+vital_record.remove_fact:
   en: Remove the Fact
   fr: Retirer le fait
-act.other_facts:
+vital_record.other_facts:
   en: Other Facts
   fr: Autres faits
-act.people:
+vital_record.people:
   en: People
   fr: Personnes
-act.estimate:
+vital_record.estimate:
   en: Birth estimated from the stated age
   fr: "Naissance estimée d'après l'âge déclaré"
-act.linked.one:
+vital_record.linked.one:
   en: "%{n} linked"
   fr: "%{n} lié"
-act.linked.other:
+vital_record.linked.other:
   en: "%{n} linked"
   fr: "%{n} liés"
-act.mentions.one:
+vital_record.mentions.one:
   en: " · %{n} mention"
   fr: " · %{n} mention"
-act.mentions.other:
+vital_record.mentions.other:
   en: " · %{n} mentions"
   fr: " · %{n} mentions"
-act.to_decide:
+vital_record.to_decide:
   en: " · %{n} to decide"
   fr: " · %{n} à décider"
-act.saved.one:
+vital_record.saved.one:
   en: " · %{n} record saved"
   fr: " · %{n} acte enregistré"
-act.saved.other:
+vital_record.saved.other:
   en: " · %{n} records saved"
   fr: " · %{n} actes enregistrés"
-act.preview:
+vital_record.preview:
   en: GEDCOM Preview
   fr: Aperçu GEDCOM
-act.save_next:
+vital_record.save_next:
   en: Save and Next Record
   fr: Enregistrer et acte suivant
-act.new:
+vital_record.new:
   en: New Record
   fr: Nouvel acte
-act.back:
+vital_record.back:
   en: Back to the Source
   fr: Retour à la fiche de la source
-act.transcription:
+vital_record.transcription:
   en: Transcription
   fr: Transcription
-act.summary:
+vital_record.summary:
   en: Generate a Summary
   fr: Générer un résumé
-act.matches_header:
+vital_record.matches_header:
   en: Possible Matches
   fr: Correspondances possibles
-act.other_person:
+vital_record.other_person:
   en: Other Person…
   fr: Autre personne…
-act.status_tooltip:
+vital_record.status_tooltip:
   en: Create, Mention or Link This Person
   fr: Créer, mentionner ou lier cette personne
-act.change_image:
+vital_record.change_image:
   en: Change Image
   fr: Changer l’image
-act.source_media:
+vital_record.source_media:
   en: Source Media
   fr: Médias de la source
-act.other_media:
+vital_record.other_media:
   en: Other Media…
   fr: Autre média…
 paste.file_name:

@@ -1,8 +1,8 @@
 //! Cards shown in the agent's chat (MCP Apps, extension `io.modelcontextprotocol/ui`): hosts that
-//! support it (Claude, Cursor, VS Code…) draw a small page of GEDRoots under `propose_act` and
+//! support it (Claude, Cursor, VS Code…) draw a small page of GEDRoots under `propose_record` and
 //! `read_visualization`; the others keep the text answer, which stays complete.
 //!
-//! - **Proposal card**: the act's image, what saving it will write (contradictions first) and
+//! - **Proposal card**: the record's image, what saving it will write (contradictions first) and
 //!   where it stands; it follows the decision taken in GEDRoots (saved, rejected…). Its only
 //!   action opens the proposal in To Review: reviewing stays in the app, in one place.
 //! - **Visualization card**: the drawing itself, in the host's light or dark theme.
@@ -134,7 +134,7 @@ pub struct ProposalCard {
     pub status: String,
     pub status_label: String,
     pub title: String,
-    /// Date and place of the act.
+    /// Date and place of the record.
     pub meta: String,
     /// What saving it writes, contradictions first, at most [`ROWS`].
     pub rows: Vec<Row>,
@@ -144,7 +144,7 @@ pub struct ProposalCard {
     /// The user's reason, when they rejected it or asked for changes.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub note: String,
-    /// The act's image, small (`data:` URL), while it waits.
+    /// The record's image, small (`data:` URL), while it waits.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub image: Option<String>,
     pub image_alt: String,
@@ -184,7 +184,7 @@ pub struct Opened {
     pub shown: bool,
 }
 
-/// The act's image as a small JPEG `data:` URL (the cards load nothing from outside).
+/// The record's image as a small JPEG `data:` URL (the cards load nothing from outside).
 pub fn thumbnail(path: &std::path::Path) -> Option<String> {
     use base64::Engine;
     let img = image::open(path).ok()?.thumbnail(320, 480).to_rgb8();

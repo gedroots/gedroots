@@ -1,6 +1,6 @@
 _version: 2
 # Error messages and other texts of the library (crates/gedcom/src).
-error.act_not_found:
+error.vital_record_not_found:
   en: "record not found"
   fr: "acte introuvable"
 error.address_not_found:

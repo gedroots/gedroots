@@ -90,10 +90,10 @@ ws.gedcom_applied:
 ws.gedcom_invalid:
   en: "Invalid GEDCOM: %{error}"
   fr: "GEDCOM invalide : %{error}"
-ws.act_deleted:
+ws.vital_record_deleted:
   en: "Record deleted: %{title}"
   fr: "Acte supprimé : %{title}"
-ws.acts_count:
+ws.vital_records_count:
   en: "Records · %{n}"
   fr: "Actes · %{n}"
 ws.flag_no_media:

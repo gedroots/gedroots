@@ -93,7 +93,7 @@ fn split(word: &str) -> Option<(String, &str)> {
 enum Crit {
     Id(String),
     /// Source: record type (tag or label, normalized).
-    ActType(String),
+    VitalRecordType(String),
     Repository(String),
     /// Source / media: `with:` (true) or `without:` (false) media.
     HasMedia(bool),
@@ -144,7 +144,7 @@ fn parse_crit(scope: Scope, key: &str, val: &str) -> Option<Crit> {
     }
     let nonempty = |v: &str| (!v.is_empty()).then(|| sort_key(v));
     match (scope, key) {
-        (Scope::Sources, "type") => nonempty(val).map(Crit::ActType),
+        (Scope::Sources, "type") => nonempty(val).map(Crit::VitalRecordType),
         (Scope::Sources, "repository" | "repo") => nonempty(val).map(Crit::Repository),
         (Scope::Sources, "without" | "with") => {
             let on = key == "with";
@@ -526,7 +526,7 @@ impl Gedcom {
             }
         }
         q.crits.iter().all(|c| match c {
-            Crit::ActType(t) => content.events.iter().any(|e| {
+            Crit::VitalRecordType(t) => content.events.iter().any(|e| {
                 sort_key(e) == *t
                     || event_labels_everywhere(e).iter().any(|l| sort_key(l).starts_with(t.trim_end_matches('s')))
             }),
@@ -667,7 +667,7 @@ pub fn chip_label(scope: Scope, word: &str, g: Option<&Gedcom>) -> Option<String
     let c = parse_crit(scope, &k, v)?;
     Some(match c {
         Crit::Id(x) => format!("ID {x}"),
-        Crit::ActType(_) => t!("search.chip.act_type", kind = v.to_lowercase()).into(),
+        Crit::VitalRecordType(_) => t!("search.chip.vital_record_type", kind = v.to_lowercase()).into(),
         Crit::Repository(_) => t!("search.chip.repository", name = v).into(),
         Crit::HasMedia(true) => t!("search.chip.with_media").into(),
         Crit::HasMedia(false) => t!("search.chip.without_media").into(),
@@ -742,7 +742,7 @@ pub enum Group {
     Place,
     Name,
     Occupation,
-    ActType,
+    VitalRecordType,
     Repository,
     Jurisdiction,
     Event,
@@ -760,7 +760,7 @@ impl Group {
             Group::Place => t!("search.group.place"),
             Group::Name => t!("search.group.name"),
             Group::Occupation => t!("search.group.occupation"),
-            Group::ActType => t!("search.group.act_type"),
+            Group::VitalRecordType => t!("search.group.vital_record_type"),
             Group::Repository => t!("search.group.repository"),
             Group::Jurisdiction => t!("search.group.jurisdiction"),
             Group::Event => t!("search.group.event"),
@@ -934,8 +934,8 @@ impl Gedcom {
                     for v in top(kinds, 3) {
                         let lower = v.to_lowercase();
                         out.push(sugg(
-                            Group::ActType,
-                            t!("search.suggest.acts_of", kind = lower),
+                            Group::VitalRecordType,
+                            t!("search.suggest.vital_records_of", kind = lower),
                             criterion("type", &lower),
                         ));
                     }

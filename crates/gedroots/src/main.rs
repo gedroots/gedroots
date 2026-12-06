@@ -4,7 +4,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod about;
-mod act_editor;
 mod agent;
 mod archives;
 mod badge;
@@ -27,6 +26,7 @@ mod theme;
 mod updates;
 mod url_handler;
 mod viewer;
+mod vital_record_editor;
 mod windows;
 mod workspace;
 

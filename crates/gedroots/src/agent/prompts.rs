@@ -8,9 +8,9 @@ use rmcp::{prompt, prompt_router};
 use schemars::JsonSchema;
 use serde::Deserialize;
 
-/// How to read an act and propose it: in `read_record`, and in `research`, whose agent cannot read
+/// How to read a record and propose it: in `read_record`, and in `research`, whose agent cannot read
 /// another prompt.
-const READ_ACT: &str = include_str!("prompts/read_act.md");
+const READING: &str = include_str!("prompts/reading.md");
 const READ_RECORD: &str = include_str!("prompts/read_record.md");
 const RESEARCH: &str = include_str!("prompts/research.md");
 const REVIEW_QUALITY: &str = include_str!("prompts/review_quality.md");
@@ -31,7 +31,7 @@ pub struct ResearchArgs {
 pub struct ReadArgs {
     /// Path of the downloaded image or PDF.
     pub file: Option<String>,
-    /// Person the act is about.
+    /// Person the record is about.
     pub person: Option<String>,
 }
 
@@ -53,7 +53,7 @@ pub struct BookArgs {
 }
 
 fn text(template: &str, target: String) -> Vec<PromptMessage> {
-    let text = template.replace("{read_act}", READ_ACT.trim()).replace("{target}", target.trim());
+    let text = template.replace("{reading}", READING.trim()).replace("{target}", target.trim());
     vec![PromptMessage::new_text(Role::User, text)]
 }
 
@@ -86,7 +86,7 @@ impl GedrootsMcp {
 
     #[prompt(
         name = "read_record",
-        description = "Read a downloaded act (image or PDF), check it against the tree and propose it to GEDRoots for review."
+        description = "Read a downloaded record (image or PDF), check it against the tree and propose it to GEDRoots for review."
     )]
     async fn read_record(&self, Parameters(a): Parameters<ReadArgs>) -> Vec<PromptMessage> {
         let target = [some(&a.file).map(|f| format!("File: {f}")), some(&a.person).map(|p| format!("Person: {p}"))]
@@ -135,11 +135,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_research_prompt_carries_the_act_reading_method() {
+    fn the_research_prompt_carries_the_vital_record_reading_method() {
         for template in [RESEARCH, READ_RECORD] {
             let message = text(template, "Person: Jean MARCHAND".into());
             let body = serde_json::to_string(&message).unwrap();
-            assert!(!body.contains("{read_act}") && !body.contains("{target}"), "{body}");
+            assert!(!body.contains("{reading}") && !body.contains("{target}"), "{body}");
             assert!(body.contains("faithful transcription") && body.contains("search_people"), "{body}");
         }
     }

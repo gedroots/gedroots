@@ -1,6 +1,6 @@
 //! Context menus (right-click).
 //!
-//! Each menu acts on the clicked item, without having to select it first, and calls the same
+//! Each menu records on the clicked item, without having to select it first, and calls the same
 //! functions as the menu bar commands. Rules:
 //! - the right-click does not create commands: an action on the item itself also exists in the menu
 //!   bar, under the same label (`commands::label`);
@@ -49,7 +49,7 @@ impl<E: ContextMenuExt> WithMenu for E {}
 
 /// An entry acting on the workspace. The action is deferred: the menu closes first (and gives back
 /// the focus), then the window opened by the action (picker, event…) takes the focus.
-pub(super) fn act(
+pub(super) fn item_for(
     ws: &Ws,
     label: impl Into<SharedString>,
     f: impl Fn(&mut Workspace, &mut Window, &mut Context<Workspace>) + 'static,
@@ -75,7 +75,7 @@ fn read<R>(ws: &Ws, cx: &App, f: impl FnOnce(&Workspace, &Gedcom) -> R) -> Optio
 impl Workspace {
     /// Opens a record in the given tab.
     pub(super) fn open_in(&mut self, xref: String, tab: CenterTab, window: &mut Window, cx: &mut Context<Self>) {
-        self.act_editor = None;
+        self.vital_record_editor = None;
         self.goto(xref, window, cx);
         self.tab = tab;
         cx.notify();
@@ -101,16 +101,18 @@ impl Workspace {
     }
 
     /// Menu of a record entry, in its source’s record.
-    pub(super) fn act_menu(&self, source: &str, key: ActKey, cx: &Context<Self>) -> MenuBuilder {
+    pub(super) fn vital_record_menu(&self, source: &str, key: VitalRecordKey, cx: &Context<Self>) -> MenuBuilder {
         let ws = Self::ws(cx);
         let source = source.to_string();
         Rc::new(move |menu, _, _| {
             let (s1, k1, s2, k2) = (source.clone(), key.clone(), source.clone(), key.clone());
-            menu.item(act(&ws, t!("context.edit_act"), move |this, w, cx| {
-                this.open_act(s1.clone(), Some(k1.clone()), w, cx)
+            menu.item(item_for(&ws, t!("context.edit_vital_record"), move |this, w, cx| {
+                this.open_vital_record(s1.clone(), Some(k1.clone()), w, cx)
             }))
             .separator()
-            .item(act(&ws, t!("context.delete_act"), move |this, w, cx| this.delete_act(s2.clone(), k2.clone(), w, cx)))
+            .item(item_for(&ws, t!("context.delete_vital_record"), move |this, w, cx| {
+                this.delete_vital_record(s2.clone(), k2.clone(), w, cx)
+            }))
         })
     }
 
@@ -136,26 +138,30 @@ impl Workspace {
                 return menu;
             };
             let (o1, o2, o3) = (owner.clone(), owner.clone(), owner.clone());
-            menu.item(act(&ws, t!("context.edit_event"), move |this, w, cx| {
+            menu.item(item_for(&ws, t!("context.edit_event"), move |this, w, cx| {
                 this.open_event_dialog(o1.clone(), Some(ix), w, cx)
             }))
             .separator()
-            .item(act(&ws, label::media_gallery(), move |this, w, cx| {
+            .item(item_for(&ws, label::media_gallery(), move |this, w, cx| {
                 this.open_gallery(GalleryTarget::Event { owner: o3.clone(), ix }, w, cx)
             }))
             .separator()
             .when_some(place, |m, p| {
-                m.item(act(&ws, t!("context.show_place"), move |this, w, cx| this.goto_place(p.clone(), w, cx)))
+                m.item(item_for(&ws, t!("context.show_place"), move |this, w, cx| this.goto_place(p.clone(), w, cx)))
             })
             .map(|m| {
                 sources.into_iter().fold(m, |m, (s, title)| {
-                    m.item(act(&ws, t!("context.open_source", title = ellipsize(&title, 40)), move |this, w, cx| {
-                        this.goto(s.clone(), w, cx)
-                    }))
+                    m.item(item_for(
+                        &ws,
+                        t!("context.open_source", title = ellipsize(&title, 40)),
+                        move |this, w, cx| this.goto(s.clone(), w, cx),
+                    ))
                 })
             })
             .separator()
-            .item(act(&ws, t!("context.delete_event"), move |this, w, cx| this.delete_event(o2.clone(), ix, w, cx)))
+            .item(item_for(&ws, t!("context.delete_event"), move |this, w, cx| {
+                this.delete_event(o2.clone(), ix, w, cx)
+            }))
         })
     }
 
@@ -194,18 +200,18 @@ impl Workspace {
                 Some(RecordKind::SharedNote) => Some(label::new_note()),
                 _ => None,
             };
-            menu.when_some(new, |m, label| m.item(act(&ws, label, |this, w, cx| this.create_record(w, cx))))
+            menu.when_some(new, |m, label| m.item(item_for(&ws, label, |this, w, cx| this.create_record(w, cx))))
                 .when(view == View::Individuals && root, |m| {
-                    m.item(act(&ws, label::go_to_root(), |this, w, cx| this.goto_root(w, cx)))
+                    m.item(item_for(&ws, label::go_to_root(), |this, w, cx| this.goto_root(w, cx)))
                 })
                 .when(view == View::Sources, |m| {
-                    m.item(act(&ws, label::enter_act(), |this, w, cx| this.enter_act(w, cx)))
+                    m.item(item_for(&ws, label::enter_vital_record(), |this, w, cx| this.enter_vital_record(w, cx)))
                 })
                 .when(can_save, |m| {
-                    m.separator().item(act(&ws, label::save_search(), |this, w, cx| this.save_search(w, cx)))
+                    m.separator().item(item_for(&ws, label::save_search(), |this, w, cx| this.save_search(w, cx)))
                 })
                 .when(filtered, |m| {
-                    m.separator().item(act(&ws, label::clear_search(), |this, w, cx| {
+                    m.separator().item(item_for(&ws, label::clear_search(), |this, w, cx| {
                         this.only_flagged = false;
                         this.set_query(String::new(), w, cx)
                     }))
@@ -218,8 +224,8 @@ impl Workspace {
         let (ws, indi) = (Self::ws(cx), indi.to_string());
         Rc::new(move |menu, _, _| {
             let (a, b) = (indi.clone(), indi.clone());
-            menu.item(act(&ws, label::add_relative(), move |this, w, cx| this.add_relative(a.clone(), rel, w, cx)))
-                .item(act(&ws, format!("{}…", label::link_person()), move |this, w, cx| {
+            menu.item(item_for(&ws, label::add_relative(), move |this, w, cx| this.add_relative(a.clone(), rel, w, cx)))
+                .item(item_for(&ws, format!("{}…", label::link_person()), move |this, w, cx| {
                     this.open_picker(PickPurpose::Relative { indi: b.clone(), rel }, w, cx)
                 }))
         })
@@ -231,19 +237,19 @@ pub(super) fn place_menu(ws: Ws, name: String, from: From) -> MenuBuilder {
         let (n1, n2, n3, n4, n5) = (name.clone(), name.clone(), name.clone(), name.clone(), name.clone());
         let located = read(&ws, cx, |_, g| g.places().into_iter().any(|p| p.name == name && p.coords().is_some()));
         let label = if located == Some(true) { t!("cmd.complete_place") } else { t!("cmd.locate_place") };
-        menu.item(act(&ws, t!("context.show_on_map"), move |this, w, cx| {
+        menu.item(item_for(&ws, t!("context.show_on_map"), move |this, w, cx| {
             this.goto_place(n1.clone(), w, cx);
             this.tab = CenterTab::Map;
         }))
-        .item(act(&ws, t!("context.open_place"), move |this, w, cx| {
+        .item(item_for(&ws, t!("context.open_place"), move |this, w, cx| {
             this.goto_place(n2.clone(), w, cx);
             this.tab = CenterTab::Form;
         }))
-        .item(act(&ws, label, move |this, w, cx| this.start_complete(n5.clone(), w, cx)))
+        .item(item_for(&ws, label, move |this, w, cx| this.start_complete(n5.clone(), w, cx)))
         .separator()
-        .item(act(&ws, label::copy_name(), move |this, _, cx| this.copy_name(&n3, cx)))
+        .item(item_for(&ws, label::copy_name(), move |this, _, cx| this.copy_name(&n3, cx)))
         .when(matches!(from, From::List), |m| {
-            m.item(act(&ws, Deletable::Place.label(), move |this, w, cx| this.delete_from_menu(n4.clone(), w, cx)))
+            m.item(item_for(&ws, Deletable::Place.label(), move |this, w, cx| this.delete_from_menu(n4.clone(), w, cx)))
         })
     })
 }
@@ -278,12 +284,12 @@ fn tail(menu: PopupMenu, ws: &Ws, xref: &str, from: &From, cx: &App) -> PopupMen
         .and_then(Deletable::from_kind);
     menu.separator()
         .when(history, |m| {
-            m.item(act(ws, label::record_history(), move |this, w, cx| this.open_record_history(d.clone(), w, cx)))
+            m.item(item_for(ws, label::record_history(), move |this, w, cx| this.open_record_history(d.clone(), w, cx)))
         })
-        .item(act(ws, label::copy_name(), move |this, _, cx| this.copy_name(&c, cx)))
-        .item(act(ws, label::copy_id(), move |this, _, cx| this.copy_id(&a, cx)))
+        .item(item_for(ws, label::copy_name(), move |this, _, cx| this.copy_name(&c, cx)))
+        .item(item_for(ws, label::copy_id(), move |this, _, cx| this.copy_id(&a, cx)))
         .when_some(deletable.filter(|_| matches!(from, From::List | From::Tree)), |m, what| {
-            m.item(act(ws, what.label(), move |this, w, cx| this.delete_from_menu(b.clone(), w, cx)))
+            m.item(item_for(ws, what.label(), move |this, w, cx| this.delete_from_menu(b.clone(), w, cx)))
         })
 }
 
@@ -316,31 +322,31 @@ pub(super) fn person_menu(ws: Ws, x: String, from: From) -> MenuBuilder {
         let sites = read(&ws, cx, |_, g| g.search_sites()).unwrap_or_default();
         let (ws_sites, x_sites) = (ws.clone(), x.clone());
         let menu = menu
-            .item(act(&ws, label::center_tree(), move |this, w, cx| {
-                this.act_editor = None;
+            .item(item_for(&ws, label::center_tree(), move |this, w, cx| {
+                this.vital_record_editor = None;
                 this.goto(x1.clone(), w, cx);
                 this.center_chart_on(x1.clone(), w, cx)
             }))
-            .item(act(&ws, t!("context.open_details"), move |this, w, cx| {
+            .item(item_for(&ws, t!("context.open_details"), move |this, w, cx| {
                 this.open_in(x2.clone(), CenterTab::Form, w, cx)
             }))
             .separator()
             .submenu(label::add_relative(), window, cx, move |m, _, _| {
                 rels.iter().fold(m, |m, (rel, label, _)| {
                     let (x, rel) = (x3.clone(), *rel);
-                    m.item(act(&wa, label.clone(), move |this, w, cx| this.add_relative(x.clone(), rel, w, cx)))
+                    m.item(item_for(&wa, label.clone(), move |this, w, cx| this.add_relative(x.clone(), rel, w, cx)))
                 })
             })
             .submenu(label::link_person(), window, cx, move |m, _, _| {
                 rels2.iter().fold(m, |m, (rel, _, label)| {
                     let (indi, rel) = (x4.clone(), *rel);
-                    m.item(act(&wb, label.clone(), move |this, w, cx| {
+                    m.item(item_for(&wb, label.clone(), move |this, w, cx| {
                         this.open_picker(PickPurpose::Relative { indi: indi.clone(), rel }, w, cx)
                     }))
                 })
             })
-            .item(act(&ws, label::add_event(), move |this, w, cx| this.open_event_dialog(x5.clone(), None, w, cx)))
-            .item(act(&ws, label::media_gallery(), move |this, w, cx| {
+            .item(item_for(&ws, label::add_event(), move |this, w, cx| this.open_event_dialog(x5.clone(), None, w, cx)))
+            .item(item_for(&ws, label::media_gallery(), move |this, w, cx| {
                 this.open_gallery(GalleryTarget::Record(x6.clone()), w, cx)
             }));
         let menu = if sites.is_empty() {
@@ -349,23 +355,24 @@ pub(super) fn person_menu(ws: Ws, x: String, from: From) -> MenuBuilder {
             menu.submenu(label::search_web(), window, cx, move |m, _, _| {
                 sites.iter().enumerate().fold(m, |m, (index, site)| {
                     let x = x_sites.clone();
-                    m.item(act(&ws_sites, site.name.clone(), move |this, _, cx| this.search_web(index, &x, cx)))
+                    m.item(item_for(&ws_sites, site.name.clone(), move |this, _, cx| this.search_web(index, &x, cx)))
                 })
             })
         };
         let menu = menu
             .separator()
-            .item(act(&ws, t!("cmd.merge_with_person"), move |this, w, cx| {
+            .item(item_for(&ws, t!("cmd.merge_with_person"), move |this, w, cx| {
                 this.open_picker(PickPurpose::MergeWith { indi: x7.clone() }, w, cx)
             }))
-            .item(act(&ws, t!("cmd.find_duplicates"), move |this, _, cx| this.find_duplicates_of(&x8, cx)));
+            .item(item_for(&ws, t!("cmd.find_duplicates"), move |this, _, cx| this.find_duplicates_of(&x8, cx)));
         menu.when_some(
             match &from {
                 From::Relative(indi, fam, label) => Some((indi.clone(), fam.clone(), label.clone())),
                 _ => None,
             },
             |m, (indi, fam, label)| {
-                m.separator().item(act(&ws, label, move |this, w, cx| this.unlink(indi.clone(), fam.clone(), w, cx)))
+                m.separator()
+                    .item(item_for(&ws, label, move |this, w, cx| this.unlink(indi.clone(), fam.clone(), w, cx)))
             },
         )
         .map(|m| tail(m, &ws, &x, &from, cx))
@@ -376,7 +383,7 @@ pub(super) fn person_menu(ws: Ws, x: String, from: From) -> MenuBuilder {
 fn family_menu(ws: Ws, x: String, from: From) -> MenuBuilder {
     Rc::new(move |menu, _, cx| {
         let x1 = x.clone();
-        menu.item(act(&ws, t!("context.open_details"), move |this, w, cx| this.goto(x1.clone(), w, cx)))
+        menu.item(item_for(&ws, t!("context.open_details"), move |this, w, cx| this.goto(x1.clone(), w, cx)))
             .map(|m| tail(m, &ws, &x, &from, cx))
     })
 }
@@ -410,26 +417,26 @@ fn other_menu(ws: Ws, x: String, kind: RecordKind, from: From) -> MenuBuilder {
         };
         let (x6, x7) = (x.clone(), x.clone());
         let (x1, x2, x3, x4, x5) = (x.clone(), x.clone(), x.clone(), x.clone(), x.clone());
-        menu.item(act(&ws, t!("context.open_details"), move |this, w, cx| {
+        menu.item(item_for(&ws, t!("context.open_details"), move |this, w, cx| {
             this.open_in(x1.clone(), CenterTab::Form, w, cx)
         }))
         .when(kind == RecordKind::Source, |m| {
             m.separator()
-                .item(act(&ws, label::enter_act(), move |this, w, cx| {
+                .item(item_for(&ws, label::enter_vital_record(), move |this, w, cx| {
                     this.goto(x2.clone(), w, cx);
-                    this.enter_act(w, cx)
+                    this.enter_vital_record(w, cx)
                 }))
-                .item(act(&ws, label::media_gallery(), move |this, w, cx| {
+                .item(item_for(&ws, label::media_gallery(), move |this, w, cx| {
                     this.open_gallery(GalleryTarget::Record(x3.clone()), w, cx)
                 }))
         })
         .when(kind == RecordKind::Media, |m| {
             m.separator()
-                .item(act(&ws, label::attach_media_to(), move |this, w, cx| {
+                .item(item_for(&ws, label::attach_media_to(), move |this, w, cx| {
                     this.open_picker(PickPurpose::MediaTo { media: x4.clone() }, w, cx)
                 }))
                 .when(photo, |m| {
-                    m.item(act(&ws, label::tag_person(), move |this, w, cx| {
+                    m.item(item_for(&ws, label::tag_person(), move |this, w, cx| {
                         this.open_in(x5.clone(), CenterTab::Form, w, cx);
                         this.tag_person_on_photo(cx)
                     }))
@@ -437,20 +444,20 @@ fn other_menu(ws: Ws, x: String, kind: RecordKind, from: From) -> MenuBuilder {
                 .separator()
                 .when(marked.len() >= 2, |m| {
                     let list = marked.clone();
-                    m.item(act(&ws, label::merge_selected_media(), move |this, w, cx| {
+                    m.item(item_for(&ws, label::merge_selected_media(), move |this, w, cx| {
                         this.merge_media(list.clone(), w, cx)
                     }))
                 })
                 .when(marked.is_empty(), |m| {
-                    m.item(act(&ws, label::merge_with_media(), move |this, w, cx| {
+                    m.item(item_for(&ws, label::merge_with_media(), move |this, w, cx| {
                         this.open_picker(PickPurpose::MergeInto { media: x6.clone() }, w, cx)
                     }))
                 })
-                .item(act(&ws, label::add_pages(), move |this, w, cx| this.choose_pages(x7.clone(), w, cx)))
+                .item(item_for(&ws, label::add_pages(), move |this, w, cx| this.choose_pages(x7.clone(), w, cx)))
         })
         .when_some(portrait_of, |m, owner| {
             let media = x.clone();
-            m.separator().item(act(&ws, t!("context.set_portrait"), move |this, w, cx| {
+            m.separator().item(item_for(&ws, t!("context.set_portrait"), move |this, w, cx| {
                 let (owner, media) = (owner.clone(), media.clone());
                 this.mutate(w, cx, move |g| {
                     g.set_portrait(&owner, &media);
@@ -465,7 +472,7 @@ fn other_menu(ws: Ws, x: String, kind: RecordKind, from: From) -> MenuBuilder {
             },
             |m, (owner, ix)| {
                 let media = x.clone();
-                m.separator().item(act(&ws, t!("context.detach_event"), move |this, w, cx| {
+                m.separator().item(item_for(&ws, t!("context.detach_event"), move |this, w, cx| {
                     let (owner, media) = (owner.clone(), media.clone());
                     this.mutate(w, cx, move |g| {
                         let what = g.record_label(&media);
@@ -483,7 +490,7 @@ fn other_menu(ws: Ws, x: String, kind: RecordKind, from: From) -> MenuBuilder {
             },
             |m, owner| {
                 let media = x.clone();
-                m.separator().item(act(&ws, t!("context.detach"), move |this, w, cx| {
+                m.separator().item(item_for(&ws, t!("context.detach"), move |this, w, cx| {
                     let (owner, media) = (owner.clone(), media.clone());
                     this.mutate(w, cx, move |g| {
                         let (what, from) = (g.record_label(&media), g.record_label(&owner));

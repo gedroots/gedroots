@@ -306,7 +306,7 @@ fn an_agent_merge_is_checked_and_needs_a_choice_for_each_conflict() {
         issue_id: Some(ids[n].clone()),
         action: Action::Merge(choices.into_iter().map(|(a, b)| (a.to_string(), b.to_string())).collect()),
         pair: None,
-        reason: "Same witness of two acts seven months apart".into(),
+        reason: "Same witness of two records seven months apart".into(),
         evidence: Default::default(),
     };
     let rerun = |g: &Gedcom| quality::run(g);

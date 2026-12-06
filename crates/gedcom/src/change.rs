@@ -3,7 +3,7 @@
 //! change is a correction the agent read in a document (a given name misread, a date, a sex): the
 //! same typed edits, on any record, with the reason and the evidence the user checks.
 //!
-//! Like an act proposal ([`crate::proposal`]), a change is only a description: the app shows it
+//! Like an record proposal ([`crate::proposal`]), a change is only a description: the app shows it
 //! in To Review and applies it when the user saves it. Before it is queued, [`QualityChange::check`]
 //! applies it to a copy of the file and says whether its issue is gone and which issues it would
 //! create. Edits are typed (never raw GEDCOM); any of them may be proposed with or without an issue,
@@ -11,7 +11,6 @@
 //! places are merged (`Action::Merge`), from a possible duplicate or not, with the value to keep for
 //! each contradictory fact, which the user reviews in the merge window.
 
-use crate::act::quality_label;
 use crate::analysis::check::{IGNORE_TAG, Issue, code_label};
 use crate::date::Date;
 use crate::document::Gedcom;
@@ -24,6 +23,7 @@ use crate::place_merge::{PlacePlan, RowKind as PlaceRow};
 use crate::proposal::{Change, DiffLine, line_diff};
 use crate::quality::{self, Category, issue_ids};
 use crate::relations::Relation;
+use crate::vital_record::quality_label;
 use std::collections::HashMap;
 
 /// A typed edit of the records an issue is about.
@@ -406,7 +406,7 @@ impl QualityChange {
                 Err("latitude must be within ±90 and longitude within ±180 degrees".into())
             }
             Edit::CiteSource { source, .. } if g.get(source).is_none_or(|n| n.tag != "SOUR") => Err(format!(
-                "no source {source} in the tree: cite an existing one (`search_sources`), or propose the act with `propose_act`"
+                "no source {source} in the tree: cite an existing one (`search_sources`), or propose the record with `propose_record`"
             )),
             Edit::SetRepository { source, repository, new, .. } => {
                 if g.get(source).is_none_or(|n| n.tag != "SOUR") {
@@ -824,7 +824,7 @@ impl QualityChange {
                     None => ev.set_child_val("AGE", &age),
                     Some(t) => {
                         if ev.child(t).is_none() {
-                            // Before the citations, as an act writes it.
+                            // Before the citations, as an record writes it.
                             let at = ev.children.iter().position(|c| c.tag == "SOUR").unwrap_or(ev.children.len());
                             ev.children.insert(at, Node::new(t));
                         }
@@ -907,7 +907,7 @@ impl QualityChange {
                 if !page.trim().is_empty() {
                     cit.children.push(Node::with_value("PAGE", page.trim()));
                 }
-                crate::act::set_quality(&mut cit, *quality);
+                crate::vital_record::set_quality(&mut cit, *quality);
                 node.insert_child(cit);
                 Ok(())
             }
@@ -1312,7 +1312,7 @@ impl QualityChange {
                     Edit::AddAssociate { record, index, person, role, phrase } => {
                         let sex = g.individual(person).map(|i| i.sex().to_string()).unwrap_or_default();
                         let (role, detail) =
-                            crate::act::association_role(&role.trim().to_uppercase(), phrase.trim(), &sex);
+                            crate::vital_record::association_role(&role.trim().to_uppercase(), phrase.trim(), &sex);
                         let role = match detail {
                             Some(d) => format!("{role}, {d}"),
                             None => role,
@@ -1511,7 +1511,7 @@ fn age_value(s: &str) -> Option<String> {
             let digits = p.trim_end_matches(['y', 'm', 'w', 'd']);
             !digits.is_empty() && digits.len() + 1 == p.len() && digits.chars().all(|c| c.is_ascii_digit())
         });
-    if gedcom { Some(s.to_string()) } else { crate::act::gedcom_age(s) }
+    if gedcom { Some(s.to_string()) } else { crate::vital_record::gedcom_age(s) }
 }
 
 /// An event of a record, by its position.
