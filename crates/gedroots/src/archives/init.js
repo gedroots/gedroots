@@ -7,6 +7,18 @@
 (() => {
   if (window.top !== window || window.__gedroots) return;
   window.__gedroots = true;
+  // The tab shortcuts reach the page, not GEDRoots, while the page has the keyboard: sent on.
+  document.addEventListener('keydown', (e) => {
+    const mac = /Mac/.test(navigator.platform);
+    const mod = mac ? e.metaKey : e.ctrlKey;
+    let key = null;
+    if (mod && !e.altKey && !e.shiftKey && (e.key === 't' || e.key === 'w')) key = e.key;
+    else if (e.ctrlKey && e.key === 'Tab') key = e.shiftKey ? 'previous' : 'next';
+    if (!key || !window.ipc) return;
+    e.preventDefault();
+    e.stopPropagation();
+    window.ipc.postMessage(JSON.stringify({ kind: 'key', key }));
+  }, true);
   // The conditions' names, by language: French, English, German, Italian, Dutch, Spanish.
   const TERMS = new RegExp([
     'conditions\\s+(g[ée]n[ée]rales\\s+)?de\\s+r[ée]-?utilisation', 'r[ée]utilisation\\s+des\\s+(donn[ée]es|images|informations\\s+publiques)',
