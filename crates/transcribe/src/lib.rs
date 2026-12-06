@@ -5,7 +5,7 @@
 //! (CC BY-NC 4.0, see [`LIGHTON_OCR`]) run by llama.cpp. The
 //! model is downloaded once on first use ([`Model::download`]). Each word comes
 //! with the model's confidence: the doubtful ones (names, places) are the ones to
-//! check, and the act editor offers names from the tree for them.
+//! check, and the record editor offers names from the tree for them.
 //!
 //! ```no_run
 //! use std::sync::atomic::AtomicBool;
@@ -17,7 +17,7 @@
 //!     None => LIGHTON_OCR.download(&cancel, |done, total| eprintln!("{done}/{total}"))?,
 //! };
 //! let mut engine = Engine::load(&weights, &projector)?;
-//! let image = image::open("act.jpg").unwrap();
+//! let image = image::open("record.jpg").unwrap();
 //! let text = engine.transcribe(&image, None, &cancel, |_| {})?;
 //! for (word, _) in text.uncertain(gedroots_transcribe::CHECK_BELOW) {
 //!     println!("to check: {word}");
@@ -26,11 +26,13 @@
 //! ```
 
 mod engine;
+mod lexicon;
 mod model;
 mod text;
 pub mod tiles;
 
 pub use engine::{Candidates, Engine, Progress, Region, TREE_PRIOR};
+pub use lexicon::{Lexicon, distance, fold};
 pub use model::{LIGHTON_OCR, MODEL_DIR_ENV, Model, ModelFile, remove};
 pub use text::{Transcription, Word};
 

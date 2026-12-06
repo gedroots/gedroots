@@ -37,6 +37,8 @@ gedroots-sync = { path = "../sync" }
 # Family books: typesetting with Typst, embedded.
 gedroots-book = { path = "../book" }
 gedroots-viz = { path = "../viz" }
+# Transcribe Image in the record editor: a local model, downloaded on first use.
+gedroots-transcribe = { path = "../transcribe" }
 qrcode = { version = "0.14", default-features = false }
 tokio-util = "0.7.20"
 hayro = "0.8.0"

@@ -10,11 +10,14 @@ use crate::date_field::DateField;
 use crate::editor::{PickerState, choice, choice_with_search};
 use crate::t;
 use crate::theme;
+use crate::transcription::{self, Job, Phase, TreeNames};
 use gedcom::*;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonGroup, ButtonVariants};
 use gpui_kit::component::checkbox::Checkbox;
-use gpui_kit::component::input::{Input, InputEvent, InputState, Textarea, TextareaState};
+use gpui_kit::component::input::{
+    Editor, EditorState, Input, InputEvent, InputState, TextDecoration, TextDecorationCollection,
+};
 use gpui_kit::component::menu::{ContextMenuExt, DropdownMenu, PopupMenu, PopupMenuItem};
 use gpui_kit::component::select::{Select, SelectEvent};
 use gpui_kit::component::{Disableable, Selectable, Sizable, h_flex, v_flex};
@@ -22,6 +25,7 @@ use gpui_kit::prelude::FluentBuilder;
 use gpui_kit::*;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::time::Instant;
 
 pub enum VitalRecordEditorEvent {
     /// Write the record; `next`: move on to the next record of the same register.
@@ -84,6 +88,23 @@ struct PersonRow {
     _subs: Vec<Subscription>,
 }
 
+/// A word of a transcription to check: underlined in the field until the person decides.
+struct Check {
+    /// Its place in the field (follows the edits).
+    mark: TextDecorationCollection,
+    /// What the model read, when a name of the tree replaced it.
+    read_as: Option<String>,
+    suggestions: Vec<transcription::Suggestion>,
+}
+
+/// Transcribe Image in progress.
+struct Transcribing {
+    job: Job,
+    started: Instant,
+    /// Only the area drawn on the image.
+    area: bool,
+}
+
 pub struct VitalRecordEditor {
     ged: Gedcom,
     base_dir: Option<PathBuf>,
@@ -97,7 +118,16 @@ pub struct VitalRecordEditor {
     address: Entity<InputState>,
     page: Entity<InputState>,
     record_date: Entity<DateField>,
-    transcription: Entity<TextareaState>,
+    transcription: Entity<EditorState>,
+    /// Transcribe Image: the download to confirm, the reading in progress, its outcome, and the
+    /// words to check.
+    download_prompt: bool,
+    transcribing: Option<Transcribing>,
+    transcribed: Option<Result<u64, SharedString>>,
+    checks: Vec<Check>,
+    /// The word to check under the cursor at the last render (its suggestions are brought into
+    /// view when it changes).
+    shown_check: Option<usize>,
     quality: Option<u8>,
     /// Quality pop-up: “—”, then the four GEDCOM levels.
     quality_picker: Entity<PickerState>,
@@ -215,7 +245,14 @@ impl VitalRecordEditor {
         let record_date = short(&vital_record.record_date, &vital_record.record_date_phrase, window, cx);
         let transcription = {
             let t = vital_record.transcription.clone();
-            cx.new(|cx| TextareaState::new(window, cx).rows(4).default_value(t))
+            cx.new(|cx| {
+                EditorState::new(window, cx)
+                    .line_number(false)
+                    .folding(false)
+                    .auto_close(false)
+                    .smart_indent(false)
+                    .default_value(t)
+            })
         };
         let quality_picker = {
             let labels = quality_labels();
@@ -242,6 +279,11 @@ impl VitalRecordEditor {
             page,
             record_date,
             transcription,
+            download_prompt: false,
+            transcribing: None,
+            transcribed: None,
+            checks: Vec::new(),
+            shown_check: None,
             rows: Vec::new(),
             place_focus: None,
             place_menu: None,
@@ -271,6 +313,13 @@ impl VitalRecordEditor {
         let sub = cx.subscribe_in(&t, window, |this, _, ev: &InputEvent, _, cx| {
             if matches!(ev, InputEvent::Change) {
                 this.preview = None;
+                cx.notify();
+            }
+        });
+        this._subs.push(sub);
+        // The word under the cursor may be one to check.
+        let sub = cx.observe(&t, |this, _, cx| {
+            if !this.checks.is_empty() {
                 cx.notify();
             }
         });
@@ -675,6 +724,246 @@ impl VitalRecordEditor {
     fn fill_transcription(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let text = self.collect(cx).auto_text();
         self.transcription.update(cx, |t, cx| t.set_value(text, window, cx));
+        self.clear_checks(cx);
+    }
+
+    /// The image page shown, if it is a picture the model can read.
+    fn readable_image(&self) -> Option<PathBuf> {
+        let pages = self.media_pages();
+        let file = pages.get(self.media_page.min(pages.len().saturating_sub(1)))?.clone();
+        (file.exists() && mime_for(&file.to_string_lossy()).starts_with("image/")).then_some(file)
+    }
+
+    /// Transcribe Image: reads the area drawn on the image, or the page shown, into the
+    /// Transcription field (as a draft to correct). The first time, asks to download the model.
+    pub fn transcribe_image(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.transcribing.is_some() || self.readable_image().is_none() {
+            return;
+        }
+        if !transcription::supported() {
+            self.transcribed = Some(Err(t!("vital_record.transcribe_unsupported").into()));
+            cx.notify();
+            return;
+        }
+        if !transcription::installed() && !self.download_prompt {
+            self.download_prompt = true;
+            cx.notify();
+            return;
+        }
+        self.start_transcription(window, cx);
+    }
+
+    fn start_transcription(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(image) = self.readable_image() else { return };
+        self.download_prompt = false;
+        let region = self.zoom.area().map(|(x, y, width, height)| gedroots_transcribe::Region { x, y, width, height });
+        let names = TreeNames::new(&self.ged, self.record_names(cx));
+        let job = Job::default();
+        self.transcribing = Some(Transcribing { job: job.clone(), started: Instant::now(), area: region.is_some() });
+        self.transcribed = None;
+        let lexicon = names.lexicon();
+        let work = cx.background_spawn({
+            let job = job.clone();
+            async move { job.run(image, region, lexicon) }
+        });
+        // Progress: the elapsed time and the download move on their own.
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(std::time::Duration::from_millis(250)).await;
+                let running = this
+                    .update(cx, |this, cx| {
+                        cx.notify();
+                        this.transcribing.is_some()
+                    })
+                    .unwrap_or(false);
+                if !running {
+                    break;
+                }
+            }
+        })
+        .detach();
+        cx.spawn_in(window, async move |this, cx| {
+            let result = work.await;
+            let _ = this.update_in(cx, |this, window, cx| this.transcription_done(result, &names, window, cx));
+        })
+        .detach();
+        cx.notify();
+    }
+
+    fn cancel_transcription(&mut self, cx: &mut Context<Self>) {
+        if let Some(t) = self.transcribing.take() {
+            t.job.cancel();
+        }
+        cx.notify();
+    }
+
+    /// Names of the record's people as typed (and those of the individuals they are linked to).
+    fn record_names(&self, cx: &App) -> Vec<String> {
+        let mut names = Vec::new();
+        for p in self.collect(cx).participants {
+            for f in [PersonField::Surname, PersonField::Given] {
+                if !p.get(f).is_empty() {
+                    names.push(p.get(f).to_string());
+                }
+            }
+            if let PersonChoice::Link(x) = &p.choice
+                && let Some(n) = self.ged.get(x)
+            {
+                let person = Individual::new(n);
+                names.push(person.surname());
+                names.push(person.given());
+            }
+        }
+        names
+    }
+
+    fn transcription_done(
+        &mut self,
+        result: Result<gedroots_transcribe::Transcription, transcription::Error>,
+        names: &TreeNames,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(running) = self.transcribing.take() else { return };
+        let seconds = running.started.elapsed().as_secs();
+        self.transcribed = match result {
+            Ok(text) if text.text.trim().is_empty() => Some(Err(t!("vital_record.transcribe_nothing").into())),
+            Ok(text) => {
+                self.insert_transcription(text, names, window, cx);
+                if running.area {
+                    self.zoom.clear_area();
+                }
+                Some(Ok(seconds))
+            }
+            Err(transcription::Error::Cancelled) => None,
+            Err(transcription::Error::Unsupported) => Some(Err(t!("vital_record.transcribe_unsupported").into())),
+            Err(e) => Some(Err(t!("vital_record.transcribe_failed", error = e).into())),
+        };
+        cx.notify();
+    }
+
+    /// Puts the text read in the field: in place of an empty field, otherwise at the cursor on
+    /// lines of its own (one undo step), and underlines the words to check.
+    fn insert_transcription(
+        &mut self,
+        text: gedroots_transcribe::Transcription,
+        names: &TreeNames,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let read = text.text.trim_end().to_string();
+        let offset = self.transcription.update(cx, |s, cx| {
+            let value = s.value().to_string();
+            if value.trim().is_empty() {
+                s.replace_all(read.clone(), window, cx);
+                return 0;
+            }
+            let at = if s.focus_handle(cx).is_focused(window) { s.selected_range() } else { value.len()..value.len() };
+            let mut inserted = read.clone();
+            let mut offset = at.start;
+            if !value[..at.start].is_empty() && !value[..at.start].ends_with('\n') {
+                inserted.insert(0, '\n');
+                offset += 1;
+            }
+            if !value[at.end..].is_empty() && !value[at.end..].starts_with('\n') {
+                inserted.push('\n');
+            }
+            s.set_selected_range(at, cx);
+            s.replace(inserted, window, cx);
+            offset
+        });
+        let style = HighlightStyle {
+            underline: Some(UnderlineStyle { thickness: px(1.5), color: Some(theme::warn()), wavy: true }),
+            ..Default::default()
+        };
+        for word in &text.words {
+            let changed = word.read_as.as_ref().filter(|r| **r != text.text[word.range.clone()]);
+            if word.confidence >= transcription::CHECK_BELOW && changed.is_none() {
+                continue;
+            }
+            if word.range.end > read.len() {
+                continue;
+            }
+            // Underline the letters, not the punctuation around them.
+            let w = &text.text[word.range.clone()];
+            let lead = w.len() - w.trim_start_matches(|c: char| !c.is_alphanumeric()).len();
+            let core = w.trim_matches(|c: char| !c.is_alphanumeric());
+            // Short words (“de”, “la”) are not worth the person's attention.
+            if core.chars().count() < 3 {
+                continue;
+            }
+            let start = offset + word.range.start + lead;
+            let range = start..start + core.len();
+            let mark = self
+                .transcription
+                .update(cx, |s, cx| s.create_decorations_collection(vec![TextDecoration::new(range, style)], cx));
+            let mut suggestions = names.suggest(changed.map(String::as_str).unwrap_or(core));
+            suggestions.retain(|s| s.name != core);
+            self.checks.push(Check { mark, read_as: changed.cloned(), suggestions });
+        }
+    }
+
+    fn clear_checks(&mut self, cx: &mut Context<Self>) {
+        for c in self.checks.drain(..) {
+            c.mark.clear(cx);
+        }
+    }
+
+    /// Where a word to check is now, if it is still in the field.
+    fn check_range(&self, i: usize, cx: &App) -> Option<std::ops::Range<usize>> {
+        self.checks.get(i)?.mark.get_ranges(cx).into_iter().next()
+    }
+
+    /// The word to check under the cursor.
+    fn current_check(&self, cx: &App) -> Option<usize> {
+        let cursor = self.transcription.read(cx).cursor();
+        (0..self.checks.len()).find(|&i| self.check_range(i, cx).is_some_and(|r| r.start <= cursor && cursor <= r.end))
+    }
+
+    fn remove_check(&mut self, i: usize, cx: &mut Context<Self>) {
+        if i < self.checks.len() {
+            self.checks.remove(i).mark.clear(cx);
+        }
+        cx.notify();
+    }
+
+    /// Replaces the word to check `i` with `text` (one undo step) and forgets it.
+    fn resolve_check(&mut self, i: usize, text: String, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(r) = self.check_range(i, cx) {
+            self.transcription.update(cx, |s, cx| {
+                s.set_selected_range(r, cx);
+                s.replace(text, window, cx);
+                s.focus(window, cx);
+            });
+        }
+        self.remove_check(i, cx);
+    }
+
+    /// Ignore All: every word to check written like this one is kept as it is.
+    fn ignore_all(&mut self, i: usize, cx: &mut Context<Self>) {
+        let value = self.transcription.read(cx).value().to_string();
+        let Some(word) = self.check_range(i, cx).and_then(|r| value.get(r).map(str::to_owned)) else { return };
+        let same: Vec<usize> = (0..self.checks.len())
+            .filter(|&j| self.check_range(j, cx).and_then(|r| value.get(r)) == Some(word.as_str()))
+            .collect();
+        for j in same.into_iter().rev() {
+            self.checks.remove(j).mark.clear(cx);
+        }
+        cx.notify();
+    }
+
+    /// Next: selects the next word to check after the cursor (from the start after the last).
+    fn next_check(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let cursor = self.transcription.read(cx).selected_range().end;
+        let mut ranges: Vec<std::ops::Range<usize>> =
+            (0..self.checks.len()).filter_map(|i| self.check_range(i, cx)).collect();
+        ranges.sort_by_key(|r| r.start);
+        let Some(r) = ranges.iter().find(|r| r.start >= cursor).or(ranges.first()).cloned() else { return };
+        self.transcription.update(cx, |s, cx| {
+            s.focus(window, cx);
+            s.set_selected_range(r, cx);
+        });
+        cx.notify();
     }
 
     /// View › GEDCOM Preview: shows or hides what the record will write.
@@ -719,6 +1008,9 @@ impl VitalRecordEditor {
         self.date.update(cx, |s, cx| s.clear(window, cx));
         self.record_date.update(cx, |s, cx| s.clear(window, cx));
         self.transcription.update(cx, |s, cx| s.set_value("", window, cx));
+        self.clear_checks(cx);
+        self.transcribed = None;
+        self.zoom.clear_area();
         self.set_rows(n.participants, window, cx);
         self.error = None;
         // Back to the top of the form, cursor on the first person.
@@ -926,9 +1218,11 @@ impl VitalRecordEditor {
             self.zoom.clear();
         }
         let viewer: AnyElement = match &file {
-            Some(p) if p.exists() && is_image(p) => {
-                div().flex_1().min_h_0().child(self.zoom.view("vital-record-image", p.clone())).into_any_element()
-            }
+            Some(p) if p.exists() && is_image(p) => div()
+                .flex_1()
+                .min_h_0()
+                .child(self.zoom.view("vital-record-image", p.clone()).select_area(t!("vital_record.transcribe_area")))
+                .into_any_element(),
             // PDF: no built-in preview, open it with the system's application.
             Some(p) if p.exists() => {
                 let target = p.clone();
@@ -1035,6 +1329,226 @@ impl VitalRecordEditor {
                         .child(t!("vital_record.drop")),
                 )
             })
+    }
+
+    /// Transcription: the text of the record, Generate a Summary and Transcribe Image above it, the
+    /// download to confirm or the reading in progress, then the words to check.
+    fn render_transcription(&mut self, cx: &mut Context<Self>) -> Div {
+        // Words deleted from the field are no longer to check.
+        let gone: Vec<usize> = (0..self.checks.len()).filter(|&i| self.check_range(i, cx).is_none()).collect();
+        for i in gone.into_iter().rev() {
+            self.checks.remove(i);
+        }
+        let running = self.transcribing.as_ref().map(|t| (t.job.phase(), t.started.elapsed().as_secs(), t.area));
+        let can_read = self.readable_image().is_some();
+        let header = h_flex()
+            .gap_2()
+            .items_center()
+            .child(div().flex_1().child(caps(t!("vital_record.transcription"))))
+            .child(
+                Button::new("auto-text")
+                    .ghost()
+                    .xsmall()
+                    .label(t!("vital_record.summary"))
+                    .on_click(cx.listener(|this, _, w, cx| this.fill_transcription(w, cx))),
+            )
+            .child(
+                Button::new("transcribe-image")
+                    .outline()
+                    .xsmall()
+                    .icon(IconName::ScanText)
+                    .label(t!("vital_record.transcribe"))
+                    .tooltip(t!(
+                        "vital_record.transcribe_tooltip",
+                        key = if cfg!(target_os = "macos") { "⌥" } else { "Alt" }
+                    ))
+                    .disabled(!can_read || running.is_some())
+                    .on_click(cx.listener(|this, _, w, cx| this.transcribe_image(w, cx))),
+            );
+        let field = Editor::new(&self.transcription)
+            .h(px(150.))
+            .font_family(theme::FONT_FAMILY)
+            .text_size(rems(0.875))
+            .line_height(relative(1.5));
+        let mut out = v_flex().gap_2().pt_3().border_t_1().border_color(theme::border()).child(header);
+        if self.download_prompt {
+            let size = format!("{:.1}", transcription::download_size() as f64 / 1e9);
+            out = out.child(
+                v_flex()
+                    .gap_2()
+                    .p_3()
+                    .rounded(theme::RADIUS_MD)
+                    .border_1()
+                    .border_color(theme::border())
+                    .bg(theme::panel())
+                    .child(div().font_weight(FontWeight::SEMIBOLD).child(t!("vital_record.download_title")))
+                    .child(
+                        div().text_xs().text_color(theme::muted()).child(t!("vital_record.download_body", size = size)),
+                    )
+                    .child(
+                        h_flex()
+                            .gap_2()
+                            .justify_end()
+                            .child(
+                                Button::new("download-cancel").small().outline().label(t!("common.cancel")).on_click(
+                                    cx.listener(|this, _, _, cx| {
+                                        this.download_prompt = false;
+                                        cx.notify();
+                                    }),
+                                ),
+                            )
+                            .child(
+                                Button::new("download-model")
+                                    .small()
+                                    .primary()
+                                    .label(t!("vital_record.download"))
+                                    .on_click(cx.listener(|this, _, w, cx| this.start_transcription(w, cx))),
+                            ),
+                    ),
+            );
+        }
+        if let Some((phase, seconds, area)) = running {
+            let (label, fraction) = match phase {
+                Phase::Downloading(done, total) => (
+                    t!(
+                        "vital_record.downloading",
+                        done = format!("{:.0}", done as f64 / 1e6),
+                        total = format!("{:.0}", total as f64 / 1e6)
+                    )
+                    .into_owned(),
+                    Some(done as f32 / total.max(1) as f32),
+                ),
+                Phase::Loading => (t!("vital_record.loading_model").into_owned(), None),
+                Phase::Reading(strip, strips) => {
+                    let what = if area { t!("vital_record.reading_area") } else { t!("vital_record.reading_page") };
+                    let label = format!("{what} {seconds} s");
+                    (label, (strips > 1).then(|| strip as f32 / strips as f32))
+                }
+            };
+            out = out.child(
+                h_flex()
+                    .gap_3()
+                    .items_center()
+                    .child(div().text_sm().text_color(theme::muted()).whitespace_nowrap().child(label))
+                    .child(
+                        div().flex_1().h(px(4.)).rounded_full().bg(theme::border()).overflow_hidden().child(
+                            div().h_full().rounded_full().bg(theme::accent()).w(relative(
+                                fraction
+                                    .unwrap_or(0.)
+                                    .clamp(0., 1.)
+                                    .max(if fraction.is_none() { (seconds % 4) as f32 * 0.25 + 0.1 } else { 0. })
+                                    .min(1.),
+                            )),
+                        ),
+                    )
+                    .child(
+                        Button::new("transcribe-cancel")
+                            .small()
+                            .outline()
+                            .label(t!("common.cancel"))
+                            .on_click(cx.listener(|this, _, _, cx| this.cancel_transcription(cx))),
+                    ),
+            );
+        }
+        out = out.child(field);
+        if let Some(done) = &self.transcribed
+            && self.checks.is_empty()
+        {
+            let (text, color) = match done {
+                Ok(s) => (t!("vital_record.transcribed", seconds = s).into_owned(), theme::muted()),
+                Err(e) => (e.to_string(), theme::warn()),
+            };
+            out = out.child(div().text_xs().text_color(color).child(text));
+        }
+        if !self.checks.is_empty() {
+            out = out.child(self.render_checks(cx));
+        }
+        out
+    }
+
+    /// Under the field: how many words are left to check, Next, and for the word under the cursor
+    /// the names of the tree it may be.
+    fn render_checks(&mut self, cx: &mut Context<Self>) -> Div {
+        let n = self.checks.len();
+        let count = h_flex()
+            .gap_2()
+            .items_center()
+            .child(div().size(px(8.)).rounded_full().bg(theme::warn()))
+            .child(div().flex_1().text_xs().text_color(theme::muted()).child({
+                let mut line = crate::tn!("vital_record.words_to_check", n).into_owned();
+                if let Some(Ok(s)) = &self.transcribed {
+                    line += " · ";
+                    line += &t!("vital_record.transcribed", seconds = s);
+                }
+                line
+            }))
+            .child(
+                Button::new("next-check")
+                    .ghost()
+                    .xsmall()
+                    .label(t!("vital_record.next_check"))
+                    .on_click(cx.listener(|this, _, w, cx| this.next_check(w, cx))),
+            );
+        let mut out = v_flex().gap_2().child(count);
+        let current = self.current_check(cx);
+        if current != self.shown_check {
+            self.shown_check = current;
+            // The suggestions are under the field, at the end of the form.
+            if current.is_some() && self.preview.is_none() {
+                self.scroll.scroll_to_bottom();
+            }
+        }
+        let Some(i) = current else { return out };
+        let check = &self.checks[i];
+        let value = self.transcription.read(cx).value().to_string();
+        let word = self.check_range(i, cx).and_then(|r| value.get(r).map(str::to_owned)).unwrap_or_default();
+        let mut row = h_flex().gap_1().flex_wrap().items_center();
+        for (k, sug) in check.suggestions.iter().enumerate() {
+            let detail = if sug.in_record {
+                t!("vital_record.in_record").into_owned()
+            } else {
+                crate::tn!("vital_record.in_tree", sug.uses).into_owned()
+            };
+            let name = sug.name.clone();
+            row = row.child(
+                Button::new(("check-suggestion", k))
+                    .small()
+                    .outline()
+                    .child(
+                        h_flex()
+                            .gap_1()
+                            .child(div().font_weight(FontWeight::MEDIUM).child(sug.name.clone()))
+                            .child(div().text_xs().text_color(theme::muted()).child(detail)),
+                    )
+                    .on_click(cx.listener(move |this, _, w, cx| this.resolve_check(i, name.clone(), w, cx))),
+            );
+        }
+        if let Some(read) = check.read_as.clone() {
+            row = row.child(
+                Button::new("check-as-read")
+                    .small()
+                    .ghost()
+                    .label(t!("vital_record.use_as_read", word = read.clone()))
+                    .on_click(cx.listener(move |this, _, w, cx| this.resolve_check(i, read.clone(), w, cx))),
+            );
+        }
+        row = row
+            .child(
+                Button::new("check-keep")
+                    .small()
+                    .ghost()
+                    .label(t!("vital_record.keep_word", word = word.clone()))
+                    .on_click(cx.listener(move |this, _, _, cx| this.remove_check(i, cx))),
+            )
+            .child(
+                Button::new("check-ignore-all")
+                    .small()
+                    .ghost()
+                    .label(t!("vital_record.ignore_all", word = word))
+                    .on_click(cx.listener(move |this, _, _, cx| this.ignore_all(i, cx))),
+            );
+        out = out.child(row);
+        out
     }
 
     /// “Change Image”: the source's media, any other media of the file, a file, or no image.
@@ -1485,6 +1999,15 @@ impl VitalRecordEditor {
     }
 }
 
+impl Drop for VitalRecordEditor {
+    /// A transcription still running is no longer wanted.
+    fn drop(&mut self) {
+        if let Some(t) = &self.transcribing {
+            t.job.cancel();
+        }
+    }
+}
+
 impl Render for VitalRecordEditor {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let vital_record = self.collect(cx);
@@ -1520,19 +2043,7 @@ impl Render for VitalRecordEditor {
                     .max_w(px(980.))
                     .child(self.render_vital_record(&vital_record, cx))
                     .child(self.render_people(&vital_record, cx))
-                    .child(
-                        section(t!("vital_record.transcription"))
-                            .child(Textarea::new(&self.transcription).h(px(110.)))
-                            .child(
-                                h_flex().gap_2().items_center().child(
-                                    Button::new("auto-text")
-                                        .ghost()
-                                        .xsmall()
-                                        .label(t!("vital_record.summary"))
-                                        .on_click(cx.listener(|this, _, w, cx| this.fill_transcription(w, cx))),
-                                ),
-                            ),
-                    )
+                    .child(self.render_transcription(cx))
                     .when_some(preview, |d, p| {
                         d.child(
                             section(t!("vital_record.preview")).child(match p {

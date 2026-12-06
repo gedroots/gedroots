@@ -126,6 +126,75 @@ vital_record.transcription:
 vital_record.summary:
   en: Generate a Summary
   fr: Générer un résumé
+vital_record.transcribe:
+  en: Transcribe Image
+  fr: Transcrire l’image
+vital_record.transcribe_tooltip:
+  en: "Read the page, or the area drawn with %{key}-drag, into the transcription"
+  fr: "Lire la page, ou la zone tracée en glissant avec %{key}, dans la transcription"
+vital_record.transcribe_area:
+  en: Area to Transcribe
+  fr: Zone à transcrire
+vital_record.download_title:
+  en: Download the transcription model?
+  fr: Télécharger le modèle de transcription ?
+vital_record.download_body:
+  en: "%{size} GB, once. Transcription then runs on this computer, offline. Model for non-commercial use."
+  fr: "%{size} Go, une seule fois. La transcription se fait ensuite sur cet ordinateur, hors ligne. Modèle à usage non commercial."
+vital_record.download:
+  en: Download
+  fr: Télécharger
+vital_record.downloading:
+  en: "Downloading the model… %{done} of %{total} MB"
+  fr: "Téléchargement du modèle… %{done} sur %{total} Mo"
+vital_record.loading_model:
+  en: Loading the model…
+  fr: Chargement du modèle…
+vital_record.reading_page:
+  en: Transcribing the page…
+  fr: Transcription de la page…
+vital_record.reading_area:
+  en: Transcribing the area…
+  fr: Transcription de la zone…
+vital_record.transcribed:
+  en: "Transcribed in %{seconds} s"
+  fr: "Transcrit en %{seconds} s"
+vital_record.transcribe_nothing:
+  en: No text found on the image.
+  fr: Aucun texte trouvé sur l’image.
+vital_record.transcribe_unsupported:
+  en: This computer’s processor is too old for transcription.
+  fr: Le processeur de cet ordinateur est trop ancien pour la transcription.
+vital_record.transcribe_failed:
+  en: "Transcription failed: %{error}"
+  fr: "La transcription a échoué : %{error}"
+vital_record.words_to_check.one:
+  en: "%{n} word to check"
+  fr: "%{n} mot à vérifier"
+vital_record.words_to_check.other:
+  en: "%{n} words to check"
+  fr: "%{n} mots à vérifier"
+vital_record.next_check:
+  en: Next
+  fr: Suivant
+vital_record.in_record:
+  en: in this record
+  fr: dans l’acte
+vital_record.in_tree.one:
+  en: "%{n} in the tree"
+  fr: "%{n} dans l’arbre"
+vital_record.in_tree.other:
+  en: "%{n} in the tree"
+  fr: "%{n} dans l’arbre"
+vital_record.use_as_read:
+  en: "Use “%{word}” as Read"
+  fr: "Revenir à « %{word} », tel que lu"
+vital_record.keep_word:
+  en: "Keep “%{word}”"
+  fr: "Garder « %{word} »"
+vital_record.ignore_all:
+  en: "Ignore All “%{word}”"
+  fr: "Ignorer tous les « %{word} »"
 vital_record.matches_header:
   en: Possible Matches
   fr: Correspondances possibles

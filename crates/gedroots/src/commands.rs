@@ -123,6 +123,7 @@ actions!(
         ShowForm,
         ShowRaw,
         ToggleRecordPreview,
+        TranscribeImage,
         TreeChart,
         TreeFan,
         CenterTree,
@@ -361,6 +362,8 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new(if cfg!(target_os = "macos") { "ctrl-cmd-s" } else { "ctrl-alt-s" }, ToggleSidebar, WS),
         // Like the inspectors of Finder, Pages or Xcode: ⌥⌘I (Ctrl+Alt+I elsewhere).
         KeyBinding::new(shortcut!("alt-i"), ToggleInspector, WS),
+        // Record entry: ⌥⌘T (Ctrl+Alt+T elsewhere), the T of Transcribe.
+        KeyBinding::new(shortcut!("alt-t"), TranscribeImage, WS),
         KeyBinding::new(shortcut!("alt-1"), ShowTree, WS),
         KeyBinding::new(shortcut!("alt-2"), ShowForm, WS),
         KeyBinding::new(shortcut!("alt-3"), ShowRaw, WS),
@@ -817,6 +820,7 @@ fn palette_only() -> Vec<(SharedString, Vec<Item>)> {
             t!("menu.source").into(),
             vec![
                 a(label::enter_vital_record(), EnterRecord),
+                a(t!("vital_record.transcribe"), TranscribeImage),
                 a(label::new_source(), NewSource),
                 a(label::new_repository(), NewRepository),
                 a(label::new_note(), NewNote),

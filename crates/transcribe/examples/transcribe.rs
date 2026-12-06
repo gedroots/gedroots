@@ -10,7 +10,7 @@
 use std::sync::atomic::AtomicBool;
 use std::time::Instant;
 
-use gedroots_transcribe::{CHECK_BELOW, Engine, LIGHTON_OCR, Region};
+use gedroots_transcribe::{CHECK_BELOW, Engine, LIGHTON_OCR, Lexicon, Region};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -33,13 +33,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     engine.upscale = std::env::var_os("UPSCALE").is_some();
     if let Some(path) = std::env::var_os("LEXICON") {
         let lexicon: std::collections::HashMap<String, u32> = serde_json::from_str(&std::fs::read_to_string(path)?)?;
-        let names: Vec<(String, String)> =
-            lexicon.into_keys().filter(|n| n.chars().count() >= 4 && !n.contains(' ')).map(|n| (fold(&n), n)).collect();
-        engine.candidates = Some(Box::new(move |word: &str| {
-            let w = fold(word);
-            let limit = (w.chars().count() / 4).max(1);
-            names.iter().filter(|(f, n)| n != word && distance(f, &w) <= limit).map(|(_, n)| n.clone()).collect()
-        }));
+        let lexicon = Lexicon::new(lexicon.into_keys());
+        engine.candidates = Some(Box::new(move |word: &str| lexicon.close(word)));
     }
     eprintln!("model loaded in {:.1} s", start.elapsed().as_secs_f32());
     let image = image::open(path)?;
@@ -73,36 +68,4 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         eprintln!("(stopped: the model was repeating itself)");
     }
     Ok(())
-}
-
-/// Lowercase without accents.
-fn fold(s: &str) -> String {
-    s.chars()
-        .flat_map(char::to_lowercase)
-        .map(|c| match c {
-            'à' | 'â' | 'ä' => 'a',
-            'é' | 'è' | 'ê' | 'ë' => 'e',
-            'î' | 'ï' => 'i',
-            'ô' | 'ö' => 'o',
-            'ù' | 'û' | 'ü' => 'u',
-            'ç' => 'c',
-            c => c,
-        })
-        .collect()
-}
-
-fn distance(a: &str, b: &str) -> usize {
-    let a: Vec<char> = a.chars().collect();
-    let b: Vec<char> = b.chars().collect();
-    let mut row: Vec<usize> = (0..=b.len()).collect();
-    for i in 1..=a.len() {
-        let mut previous = row[0];
-        row[0] = i;
-        for j in 1..=b.len() {
-            let current = row[j];
-            row[j] = (row[j] + 1).min(row[j - 1] + 1).min(previous + usize::from(a[i - 1] != b[j - 1]));
-            previous = current;
-        }
-    }
-    row[b.len()]
 }

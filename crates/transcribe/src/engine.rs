@@ -36,7 +36,7 @@ const PATCH: u32 = 28;
 pub const TREE_PRIOR: f32 = 2.0;
 
 /// Gives the names a doubtful word may be (see [`Engine::candidates`]).
-pub type Candidates = dyn Fn(&str) -> Vec<String>;
+pub type Candidates = dyn Fn(&str) -> Vec<String> + Send;
 
 /// A part of the image, in pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -58,7 +58,7 @@ pub struct Progress {
 }
 
 /// The loaded model. Loading takes a few seconds and about 1.5 GB of memory:
-/// load it once and keep it while transcriptions are likely (the act editor is
+/// load it once and keep it while transcriptions are likely (the record editor is
 /// open). It is used from a single thread.
 pub struct Engine {
     model: LlamaModel,

@@ -23,6 +23,7 @@ mod report;
 mod sample;
 mod save_dialog;
 mod theme;
+mod transcription;
 mod updates;
 mod url_handler;
 mod viewer;
@@ -106,6 +107,7 @@ gpui_kit::assets::icon_assets!(
         Target,
         SunSnow,
         Diamond,
+        ScanText,
     ]
 );
 
