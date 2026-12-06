@@ -14,6 +14,8 @@ export default defineMeta({
     "research",
     "quality",
     "ai-agents",
+    "visualizations",
+    "books",
     "share",
     "versions",
     "file-settings",
