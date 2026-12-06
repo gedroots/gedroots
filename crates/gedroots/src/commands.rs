@@ -146,6 +146,7 @@ actions!(
         MinimizeWindow,
         ZoomWindow,
         BringAllToFront,
+        ShowArchives,
         // Help
         About,
         CommandPalette,
@@ -732,6 +733,10 @@ fn model_with(recents: &[std::path::PathBuf], sites: &[String]) -> Vec<(SharedSt
         true => vec![a(t!("cmd.minimize_mac"), MinimizeWindow), a(t!("cmd.zoom_mac"), ZoomWindow)],
         false => vec![a(t!("cmd.minimize"), MinimizeWindow), a(t!("cmd.zoom"), ZoomWindow)],
     };
+    // The archives' browser (`archives.rs`), where the tree's web links open.
+    if crate::archives::EMBEDDED {
+        window.extend([Sep, a(t!("cmd.show_archives"), ShowArchives)]);
+    }
     if mac {
         window.extend([Sep, a(t!("cmd.bring_all_to_front"), BringAllToFront)]);
     } else {
