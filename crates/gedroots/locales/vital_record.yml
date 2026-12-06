@@ -130,8 +130,8 @@ vital_record.transcribe:
   en: Transcribe Image
   fr: Transcrire l’image
 vital_record.transcribe_tooltip:
-  en: Read the page, or the area drawn with ⌥-drag, into the transcription
-  fr: Lire la page, ou la zone tracée en glissant avec ⌥, dans la transcription
+  en: "Read the page, or the area drawn with %{key}-drag, into the transcription"
+  fr: "Lire la page, ou la zone tracée en glissant avec %{key}, dans la transcription"
 vital_record.transcribe_area:
   en: Area to Transcribe
   fr: Zone à transcrire

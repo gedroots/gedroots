@@ -1358,7 +1358,7 @@ impl VitalRecordEditor {
                     .xsmall()
                     .icon(IconName::ScanText)
                     .label(t!("vital_record.transcribe"))
-                    .tooltip(t!("vital_record.transcribe_tooltip"))
+                    .tooltip(t!("vital_record.transcribe_tooltip", key = if cfg!(target_os = "macos") { "⌥" } else { "Alt" }))
                     .disabled(!can_read || running.is_some())
                     .on_click(cx.listener(|this, _, w, cx| this.transcribe_image(w, cx))),
             );
