@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 #MISE description="Build GEDRoots' installers and update packages for this system (Velopack)"
+# (Release dry run: packaging check before the next release.)
 #USAGE flag "--upload" help="Add them to this version's draft GitHub release"
 #
 # Needs the release tools: `MISE_ENV=release mise run package`. Output in <target>/dist:
