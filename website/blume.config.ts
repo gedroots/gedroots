@@ -22,6 +22,10 @@ export default defineConfig({
 
   navigation: {
     sidebar: { display: "group" },
+    tabs: [
+      { label: "Documentation", path: "/", icon: "book-open" },
+      { label: "Blog", path: "/blog", icon: "newspaper" },
+    ],
   },
 
   github: {
