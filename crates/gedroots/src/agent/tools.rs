@@ -137,7 +137,7 @@ pub struct BrowseParams {
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
-pub struct ActImageParams {
+pub struct RecordImageParams {
     /// Your tab, from `browse`.
     pub tab: Option<String>,
     /// Only this part of the image, at full resolution: [x, y, width, height], each from 0 to 1 (a
@@ -1334,7 +1334,7 @@ impl GedrootsMcp {
 
     #[tool(
         name = "browse",
-        description = "Browses the archives in GEDRoots' Archives window, in tabs of your own that the user sees (marked ✦), with the user's session: reuse conditions already accepted, their sign-ins. Prefer it to any other browser for archive sites: it reads the viewers and gives the original images (`act_image`). Open a page with `url`, or a lead with `person` and `goal` (opens its where-to-look `link` in the lead's tab); then act in your `tab`: `click` (text or label of a link or button), `field` + `text` (+ `enter`), `back`, or nothing to read it again. Answers once the page has settled: address, title, archive and register, the text (8000 characters from `from`), links, buttons and fields. One action at a time per tab: wait for the answer before the next; use several tabs for several registers. If the user took the tab over, wait for them. Never type a password or anything personal.",
+        description = "Browses the archives in GEDRoots' Archives window, in tabs of your own that the user sees (marked ✦), with the user's session: reuse conditions already accepted, their sign-ins. Prefer it to any other browser for archive sites: it reads the viewers and gives the original images (`record_image`). Open a page with `url`, or a lead with `person` and `goal` (opens its where-to-look `link` in the lead's tab); then act in your `tab`: `click` (text or label of a link or button), `field` + `text` (+ `enter`), `back`, or nothing to read it again. Answers once the page has settled: address, title, archive and register, the text (8000 characters from `from`), links, buttons and fields. One action at a time per tab: wait for the answer before the next; use several tabs for several registers. If the user took the tab over, wait for them. Never type a password or anything personal.",
         annotations(read_only_hint = false, destructive_hint = false, idempotent_hint = false, open_world_hint = true)
     )]
     async fn browse(
@@ -1408,17 +1408,17 @@ impl GedrootsMcp {
     }
 
     #[tool(
-        name = "act_image",
+        name = "record_image",
         description = "The image of the record shown in your tab, as the user's Enter Record… takes it: the original at full size when the viewer has one (IIIF, image file), otherwise what the screen shows. You see it in the answer (shrunk to 1568 pixels): read it yourself. `region` [x, y, width, height] from 0 to 1 sends that part at full resolution (a margin, a signature). The answer says which view it took (`url`, `title`): check it is the record you mean. Its `file` goes as is to `propose_act`'s `file`, and its `url` to `url`.",
         annotations(read_only_hint = true, open_world_hint = true)
     )]
-    async fn act_image(
+    async fn record_image(
         &self,
-        Parameters(p): Parameters<ActImageParams>,
+        Parameters(p): Parameters<RecordImageParams>,
     ) -> Result<rmcp::model::CallToolResult, String> {
         use base64::Engine;
         let (tx, rx) = tokio::sync::oneshot::channel();
-        self.send(None, Request::ActImage(self.agent_name(), p.tab, p.region, tx))
+        self.send(None, Request::RecordImage(self.agent_name(), p.tab, p.region, tx))
             .await
             .map_err(|_| "GEDRoots is closing".to_string())?;
         let c = rx.await.map_err(|_| "the tab was closed".to_string())??;
@@ -1448,7 +1448,7 @@ impl GedrootsMcp {
 }
 
 /// The tools of the Archives window, listed only where GEDRoots embeds a web engine.
-const BROWSER_TOOLS: [&str; 3] = ["browse", "act_image", "hand_over"];
+const BROWSER_TOOLS: [&str; 3] = ["browse", "record_image", "hand_over"];
 
 /// Instructions given to the agent on connection.
 const INSTRUCTIONS: &str = "GEDRoots is a genealogy app; these tools read the GEDCOM 7 family tree open in \
@@ -1464,9 +1464,9 @@ with the user's reason). When the user asks for changes on a proposal (`changes_
 `resume_research`), do what their `note` says before anything else and propose it again with `replaces`. Carry on from there, never search a register twice, note every search with \
 `note_research`, found or not, and before you stop, note a `handoff` on each lead you worked on, with \
 the `next` search. Browse the archives with `browse` (GEDRoots' Archives window, with the user's \
-session) when it is listed, take a record's image with `act_image`, and `hand_over` a captcha or a sign-in \
+session) when it is listed, take a record's image with `record_image`, and `hand_over` a captcha or a sign-in \
 to the user. A record you cannot tie to the person is a `clue` (with what speaks for and \
-against), never a note in the tree. Propose each act as soon as you have read it, with your honest \
+against), never a note in the tree. Propose each record as soon as you have read it, with your honest \
 `quality` and your doubts in `remarks`: the user decides. \
 Ids (I12, F3…) are only for passing between tools: never show them to the user. A person a waiting \
 proposal creates has a temporary id (new-3): link it to name them again. Every answer carries `news` \

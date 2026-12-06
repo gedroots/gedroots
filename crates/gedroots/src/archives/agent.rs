@@ -1,7 +1,7 @@
-//! Agents in the Archives window: the MCP tools `browse`, `act_image` and `hand_over`.
+//! Agents in the Archives window: the MCP tools `browse`, `record_image` and `hand_over`.
 //!
 //! An agent works in tabs of its own, marked ✦, that the user sees and can take over; it never
-//! acts in the user's tabs. Each tab takes one action at a time and answers once the page has
+//! records in the user's tabs. Each tab takes one action at a time and answers once the page has
 //! settled (two identical reads in a row), so that an agent never reads a page half drawn. What
 //! only the user may do (a captcha, a sign-in) is handed over with a reason: the tab comes to the
 //! front with the reason above the page, and the app's icon asks for attention.
@@ -13,13 +13,13 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
-/// The script that reads and acts on the page for the agent.
+/// The script that reads and records on the page for the agent.
 const AGENT_JS: &str = include_str!("agent.js");
 /// Between two reads of a page that may still change.
 const POLL: Duration = Duration::from_millis(700);
 /// Reads before answering with the page as it is (about 20 s).
 const MAX_POLLS: u32 = 28;
-/// How long `act_image` waits for the viewer's image.
+/// How long `record_image` waits for the viewer's image.
 const CAPTURE_TIMEOUT: Duration = Duration::from_secs(90);
 /// How long `hand_over` waits for the user before answering `waiting` (MCP clients give up on
 /// calls longer than a few minutes).
@@ -159,12 +159,12 @@ impl RawRead {
     }
 }
 
-/// The record's image, as `act_image` gives it.
+/// The record's image, as `record_image` gives it.
 #[derive(Debug, Serialize, JsonSchema)]
 pub struct Captured {
-    /// The image at the size the viewer gave it: give it as is to `propose_act`'s `file`.
+    /// The image at the size the viewer gave it: give it as is to `propose_record`'s `file`.
     pub file: String,
-    /// The view captured: give it to `propose_act`'s `url`.
+    /// The view captured: give it to `propose_record`'s `url`.
     pub url: String,
     pub title: String,
     pub tab: String,
@@ -264,7 +264,7 @@ fn archives(cx: &mut App) -> Option<(AnyWindowHandle, Entity<Archives>)> {
 }
 
 const NO_BROWSER: &str = "GEDRoots has no built-in browser here (Linux without WebKit, or a Wayland \
-session): browse with your own browser tool, and propose acts with their `url`";
+session): browse with your own browser tool, and propose vital_records with their `url`";
 
 pub fn browse(b: Browse, ws: Option<WeakEntity<crate::workspace::Workspace>>, reply: Reply<PageRead>, cx: &mut App) {
     let Some((handle, view)) = archives(cx) else {
@@ -276,7 +276,13 @@ pub fn browse(b: Browse, ws: Option<WeakEntity<crate::workspace::Workspace>>, re
     });
 }
 
-pub fn act_image(agent: String, tab: Option<String>, region: Option<[f32; 4]>, reply: Reply<Captured>, cx: &mut App) {
+pub fn record_image(
+    agent: String,
+    tab: Option<String>,
+    region: Option<[f32; 4]>,
+    reply: Reply<Captured>,
+    cx: &mut App,
+) {
     let Some((handle, view)) = archives(cx) else {
         let _ = reply.send(Err(NO_BROWSER.into()));
         return;
@@ -628,7 +634,7 @@ impl Archives {
         matches!(self.tabs[i].agent.as_ref().and_then(|a| a.pending.as_ref()), Some(Pending::Capture { .. }))
     }
 
-    /// The capture script's answer for the agent: the original saved for `propose_act`, and the
+    /// The capture script's answer for the agent: the original saved for `propose_record`, and the
     /// part asked for, shrunk for the model, off the interface thread.
     pub(super) fn agent_capture_message(&mut self, i: usize, m: super::Message, cx: &mut Context<Self>) {
         let super::Message::Capture { ok, via, mime, data, error, url } = m else { return };
@@ -806,7 +812,7 @@ fn page_read(
     }
 }
 
-/// The original saved for `propose_act`, and what the model sees of it.
+/// The original saved for `propose_record`, and what the model sees of it.
 fn captured(
     bytes: &[u8],
     format: ImageFormat,

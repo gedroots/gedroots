@@ -38,7 +38,12 @@ The tools return structured JSON. None changes your tree's data: `propose_record
 | `propose_record` | Adds a record to the To Review page: event, date, place, source, reference, transcription, people with their role and who they are (linked, created or only mentioned), the other facts the record gives, downloaded file, address of the record's page. With `replaces`, it corrects a waiting proposal |
 | `list_proposals`, `withdraw_proposal` | The proposals waiting for review and what became of the others; take one back |
 | `propose_change` | Adds a change to the To Review page: the Data Quality page's own fix, an edit, merging a possible duplicate or hiding a correct issue, or, without an issue, a correction read in a document (a name, a date, a sex) |
+| `browse` | Browses in GEDRoots' Archives window, in tabs of the agent's own that you see, with your session: opens an address or a research lead's "where to look" link, then clicks, types or goes back. Returns the page once settled: address, title, archive and register, text, links, buttons and fields |
+| `record_image` | The image of the record shown in the agent's tab, at the viewer's full size when it allows it, or a region of it |
+| `hand_over` | Gives the agent's tab to you, with the reason (a captcha, a sign-in), and waits until you give it back |
 | `read_book`, `propose_chapter` | The family books and their chapters; what the agent wrote for one chapter (narratives, historical context with its sources, hypotheses), reviewed in To Review |
+
+`browse`, `record_image` and `hand_over` are listed only in builds that include the Archives window: macOS, Windows, and Linux builds with WebKitGTK.
 
 Identifiers such as `I12` are only for passing between tools. The server's instructions ask the agent not to show them to you.
 

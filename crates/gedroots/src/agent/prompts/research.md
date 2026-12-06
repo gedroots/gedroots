@@ -40,13 +40,13 @@ How to work:
    you searched (archive, register or index, years, names tried), the result, the years, the place
    and the page of the viewer. When a lead has nothing left to search online, set `finished`. The
    lead returned gives the narrowed years: use them for the next search.
-5. **When you find the act,** take its image with `act_image` (the original; `region` to read a
+5. **When you find the record,** take its image with `record_image` (the original; `region` to read a
    hard word at full size), or else download its image or the PDF of the register into my
-   Downloads folder (if the viewer offers no download, save a screenshot of the act there); note the address
-   of the act's page (the viewer's permanent link), the register's call number and the image or
-   page number. Read it and propose it right away, as « Reading an act » below says,
-   before searching the next lead. Never hold acts back to
-   propose them together at the end, and never wait to be sure: a probable act is proposed with its
+   Downloads folder (if the viewer offers no download, save a screenshot of the record there); note the address
+   of the record's page (the viewer's permanent link), the register's call number and the image or
+   page number. Read it and propose it right away, as « Reading a record » below says,
+   before searching the next lead. Never hold records back to
+   propose them together at the end, and never wait to be sure: a probable record is proposed with its
    honest `quality` and your doubts in `remarks`, and I decide while you go on searching. A new
    question raised by the record (a parent named for the first time, a widow, a remarriage) is a new
    lead once the record is saved.
