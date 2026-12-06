@@ -169,6 +169,14 @@ fn activate_at(index: usize, cx: &mut App) {
     }
 }
 
+/// The tree window last in front, with its workspace (the first one opened if none came to the
+/// front yet).
+pub fn front_workspace(cx: &App) -> Option<(AnyWindowHandle, WeakEntity<Workspace>)> {
+    let entries = &cx.global::<Registry>().0;
+    let active = *lock(&ACTIVE);
+    entries.iter().find(|e| Some(e.id) == active).or_else(|| entries.first()).map(|e| (e.window, e.ws.clone()))
+}
+
 /// Every open workspace.
 pub fn workspaces(cx: &App) -> Vec<WeakEntity<Workspace>> {
     cx.global::<Registry>().0.iter().map(|e| e.ws.clone()).collect()

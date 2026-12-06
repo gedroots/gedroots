@@ -6,6 +6,7 @@
 mod about;
 mod act_editor;
 mod agent;
+mod archives;
 mod badge;
 mod commands;
 mod completion;
@@ -30,7 +31,8 @@ mod windows;
 mod workspace;
 
 use commands::{
-    About, ActivateWindowAt, BringAllToFront, CheckForUpdates, NewWindow, Quit, ReleaseNotes, ToggleAutomaticUpdates,
+    About, ActivateWindowAt, BringAllToFront, CheckForUpdates, NewWindow, Quit, ReleaseNotes, ShowArchives,
+    ToggleAutomaticUpdates,
 };
 use gpui_kit::*;
 use std::borrow::Cow;
@@ -182,6 +184,7 @@ fn main() {
         });
         cx.on_action(|_: &ReleaseNotes, cx| cx.open_url(&updates::release_notes_url()));
         cx.on_action(|_: &About, cx| about::open(cx));
+        cx.on_action(|_: &ShowArchives, cx| archives::open(None, cx));
         // Only declared for an installed copy: greyed out otherwise.
         if updates::available() {
             cx.on_action(|_: &CheckForUpdates, cx| updates::check_now(cx));
@@ -212,6 +215,7 @@ pub(crate) fn is_global_action(action: &dyn Action) -> bool {
         || name == BringAllToFront.name()
         || name == ReleaseNotes.name()
         || name == About.name()
+        || name == ShowArchives.name()
         || (updates::available() && (name == CheckForUpdates.name() || name == ToggleAutomaticUpdates.name()))
 }
 
