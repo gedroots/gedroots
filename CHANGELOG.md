@@ -1,5 +1,22 @@
 # Changelog
 
+## [2026.12.0](https://github.com/gedroots/gedroots/releases/tag/v2026.12.0) - 2026-12-06
+
+### 🔄 Changed
+
+- Paste or drop an act image to open Record Entry by @antoninguyot in [#190](https://github.com/gedroots/gedroots/pull/190)
+- Open a lead's registers online by @antoninguyot in [#189](https://github.com/gedroots/gedroots/pull/189)
+- One-click connection and GEDRoots cards in the agent's chat by @antoninguyot in [#193](https://github.com/gedroots/gedroots/pull/193)
+- Show the agent at work and hand it requests without copy-paste by @antoninguyot in [#191](https://github.com/gedroots/gedroots/pull/191)
+- Archives window: browse online registers and enter a record from the page shown by @antoninguyot in [#194](https://github.com/gedroots/gedroots/pull/194)
+- Transcription engine: read record images locally with LightOnOCR by @antoninguyot in [#195](https://github.com/gedroots/gedroots/pull/195)
+- Say "record", not "act", in English and in the code by @antoninguyot in [#197](https://github.com/gedroots/gedroots/pull/197)
+- Record editor: Transcribe Image into the transcription by @antoninguyot in [#198](https://github.com/gedroots/gedroots/pull/198)
+- Tabs by @antoninguyot in [#200](https://github.com/gedroots/gedroots/pull/200)
+- Visualizations and Books pages, Archives tabs, Transcribe Image by @antoninguyot in [#202](https://github.com/gedroots/gedroots/pull/202)
+- A tab per research lead by @antoninguyot in [#203](https://github.com/gedroots/gedroots/pull/203)
+- AI agents browse in the window (browse, record_image, hand_over) by @antoninguyot in [#204](https://github.com/gedroots/gedroots/pull/204)
+
 ## [2026.11.11](https://github.com/gedroots/gedroots/releases/tag/v2026.11.11) - 2026-11-09
 
 ### 🔄 Changed
