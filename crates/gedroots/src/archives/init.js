@@ -7,6 +7,31 @@
 (() => {
   if (window.top !== window || window.__gedroots) return;
   window.__gedroots = true;
+  // What the page is still fetching, and when it last changed: an agent's answer waits for the page
+  // to be quiet (agent.js), not only for it to have loaded.
+  const net = (window.__grNet = { busy: 0, changed: Date.now() });
+  const settle = () => {
+    net.busy = Math.max(0, net.busy - 1);
+    net.changed = Date.now();
+  };
+  if (window.fetch) {
+    const fetch = window.fetch;
+    window.fetch = function (...args) {
+      net.busy++;
+      return fetch.apply(this, args).finally(settle);
+    };
+  }
+  const xhrSend = XMLHttpRequest.prototype.send;
+  XMLHttpRequest.prototype.send = function (...args) {
+    net.busy++;
+    this.addEventListener('loadend', settle, { once: true });
+    return xhrSend.apply(this, args);
+  };
+  new MutationObserver(() => (net.changed = Date.now())).observe(document, { subtree: true, childList: true, characterData: true });
+  // Images a viewer loads for its canvas (tiles) are in no element: the page changes when they arrive.
+  try {
+    new PerformanceObserver(() => (net.changed = Date.now())).observe({ type: 'resource' });
+  } catch (e) {}
   // The tab shortcuts reach the page, not GEDRoots, while the page has the keyboard: sent on.
   document.addEventListener('keydown', (e) => {
     const mac = /Mac/.test(navigator.platform);

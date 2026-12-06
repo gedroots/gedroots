@@ -123,7 +123,7 @@ impl Group {
 
 /// Key of a lead in the list and the history: its owner (the person, or the family for a marriage)
 /// and its goal.
-pub(super) fn lead_key(l: &Lead) -> String {
+pub(crate) fn lead_key(l: &Lead) -> String {
     format!("{}|{}", l.owner(), l.goal.tag())
 }
 
@@ -155,7 +155,7 @@ fn agent_label(agent: &str) -> String {
 }
 
 /// “Death of Michel OHL”, in the interface's language.
-pub(super) fn lead_title(l: &Lead) -> String {
+pub(crate) fn lead_title(l: &Lead) -> String {
     let name = &l.person.name;
     match (l.goal, &l.spouse) {
         (Goal::Birth, _) => t!("research.title.birth", name = name),

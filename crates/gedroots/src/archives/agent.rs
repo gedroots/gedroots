@@ -1,0 +1,932 @@
+//! Agents in the Archives window: the MCP tools `browse`, `record_image` and `hand_over`.
+//!
+//! An agent works in tabs of its own, marked ✦, that the user sees and can take over; it never
+//! records in the user's tabs. Each tab takes one action at a time and answers once the page has
+//! settled (two identical reads in a row), so that an agent never reads a page half drawn. What
+//! only the user may do (a captcha, a sign-in) is handed over with a reason: the tab comes to the
+//! front with the reason above the page, and the app's icon asks for attention.
+
+use super::{Archives, LeadTab, Place, image_of};
+use crate::t;
+use gpui_kit::*;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use std::time::Duration;
+
+/// The script that reads and records on the page for the agent.
+const AGENT_JS: &str = include_str!("agent.js");
+/// Between two reads of a page that may still change.
+const POLL: Duration = Duration::from_millis(700);
+/// Reads before answering with the page as it is (about 20 s).
+const MAX_POLLS: u32 = 28;
+/// How long `record_image` waits for the viewer's image.
+const CAPTURE_TIMEOUT: Duration = Duration::from_secs(90);
+/// How long `hand_over` waits for the user before answering `waiting` (MCP clients give up on
+/// calls longer than a few minutes).
+const HAND_OVER_WAIT: Duration = Duration::from_secs(90);
+/// Tabs an agent may have: past them, a new page replaces its oldest.
+const MAX_TABS: usize = 4;
+/// Longest side of the image the agent reads: what vision models take without shrinking it.
+const MODEL_SIDE: u32 = 1568;
+
+pub type Reply<T> = tokio::sync::oneshot::Sender<Result<T, String>>;
+
+/// `browse`, as the tool received it.
+#[derive(Debug, Default)]
+pub struct Browse {
+    /// The name the agent gave when it connected.
+    pub agent: String,
+    /// `t3`, as an answer gave it.
+    pub tab: Option<String>,
+    pub url: Option<String>,
+    /// A lead's archive link, opened in the lead's tab.
+    pub lead: Option<LeadAsk>,
+    pub click: Option<String>,
+    pub field: Option<String>,
+    pub text: Option<String>,
+    pub enter: bool,
+    pub back: bool,
+    /// Where the page's text starts in the answer.
+    pub from: usize,
+}
+
+/// A lead to open, as the tool resolved it in the tree.
+#[derive(Debug)]
+pub struct LeadAsk {
+    pub url: String,
+    pub key: String,
+    pub title: String,
+    pub sosa: Option<u64>,
+}
+
+/// A page as the agent reads it.
+#[derive(Debug, Clone, Serialize, JsonSchema)]
+pub struct PageRead {
+    /// Your tab: give it as `tab` to act in it, to read it again or to take its image.
+    pub tab: String,
+    pub url: String,
+    pub title: String,
+    /// The archive, as the address bar shows it.
+    pub archive: String,
+    /// The register, from the page's title.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub register: Option<String>,
+    /// The rest of the title (call number, view…).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+    /// What your action did.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub done: Option<String>,
+    /// Why your action could not be done.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub failed: Option<String>,
+    /// The page's text, from `from`, at most 8000 characters.
+    pub text: String,
+    /// Length of the whole text: give `from` to read further.
+    pub length: usize,
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub from: usize,
+    pub links: Vec<Link>,
+    pub buttons: Vec<String>,
+    /// The fields to type in (`field`), with what they hold now (a viewer's page number).
+    pub fields: Vec<Field>,
+    /// The page was still changing when the answer was given: read it again before acting.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub loading: bool,
+}
+
+fn is_zero(n: &usize) -> bool {
+    *n == 0
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Link {
+    pub text: String,
+    pub url: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct Field {
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub label: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub value: String,
+}
+
+/// What `agent.js` reads of a page.
+#[derive(Debug, Clone, Deserialize)]
+pub(super) struct RawRead {
+    #[serde(default)]
+    ready: bool,
+    /// Requests the page is still making, and images still loading.
+    #[serde(default)]
+    busy: u32,
+    /// Milliseconds since the page last changed.
+    #[serde(default)]
+    quiet: u64,
+    #[serde(default)]
+    url: String,
+    #[serde(default)]
+    title: String,
+    #[serde(default)]
+    text: String,
+    #[serde(default)]
+    length: usize,
+    #[serde(default)]
+    links: Vec<Link>,
+    #[serde(default)]
+    buttons: Vec<String>,
+    #[serde(default)]
+    fields: Vec<Field>,
+}
+
+/// How long a page must have stayed the same to be read.
+const QUIET_MS: u64 = 600;
+
+impl RawRead {
+    fn same(&self, o: &RawRead) -> bool {
+        self.url == o.url
+            && self.length == o.length
+            && self.text == o.text
+            && self.links.len() == o.links.len()
+            && self.fields == o.fields
+    }
+
+    /// Loaded, fetching nothing, unchanged for a while and as last read: what the agent reads now
+    /// is what the user sees.
+    fn settled(&self, last: Option<&RawRead>) -> bool {
+        self.ready && self.busy == 0 && self.quiet >= QUIET_MS && last.is_some_and(|l| l.same(self))
+    }
+}
+
+/// The record's image, as `record_image` gives it.
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct Captured {
+    /// The image at the size the viewer gave it: give it as is to `propose_record`'s `file`.
+    pub file: String,
+    /// The view captured: give it to `propose_record`'s `url`.
+    pub url: String,
+    pub title: String,
+    pub tab: String,
+    /// `iiif` and `file` are the original; `canvas` is the viewer's drawing; `screen` is what the
+    /// screen shows (zoom in the viewer for a better one).
+    pub source: String,
+    pub width: u32,
+    pub height: u32,
+    /// The part of the image sent with this answer, when you asked for one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub region: Option<[f32; 4]>,
+    /// The image you see in this answer was shrunk to this size.
+    pub shown_width: u32,
+    pub shown_height: u32,
+    /// The JPEG sent with the answer.
+    #[serde(skip)]
+    pub jpeg: Vec<u8>,
+}
+
+/// `hand_over`'s answer.
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct HandedOver {
+    /// `done`: the user finished, browse on. `waiting`: not yet, call `hand_over` again (the user
+    /// still sees your reason).
+    pub state: String,
+    pub tab: String,
+    pub url: String,
+}
+
+/// A tab an agent works in.
+pub(super) struct AgentTab {
+    pub name: String,
+    /// What it is doing, for the strip above the page.
+    pub doing: SharedString,
+    /// The user took the tab over: the agent waits.
+    pub paused: bool,
+    pending: Option<Pending>,
+    /// What it asked the user, while the user has not answered.
+    pub waiting: Option<Waiting>,
+    /// The user answered a hand-over while nobody waited for the answer.
+    handed_back: bool,
+    _watch: Option<Task<()>>,
+}
+
+impl AgentTab {
+    fn new(name: &str) -> Self {
+        Self {
+            name: name.to_string(),
+            doing: SharedString::default(),
+            paused: false,
+            pending: None,
+            waiting: None,
+            handed_back: false,
+            _watch: None,
+        }
+    }
+
+    pub fn busy(&self) -> bool {
+        self.pending.is_some()
+    }
+}
+
+enum Pending {
+    Read {
+        reply: Reply<PageRead>,
+        last: Option<Box<RawRead>>,
+        polls: u32,
+        from: usize,
+        done: Option<String>,
+        failed: Option<String>,
+    },
+    Capture {
+        reply: Reply<Captured>,
+        region: Option<[f32; 4]>,
+    },
+}
+
+pub(super) struct Waiting {
+    pub reason: String,
+    reply: Option<Reply<HandedOver>>,
+}
+
+/// The Archives window, opened for an agent when it is not; `None` without a web engine.
+fn archives(cx: &mut App) -> Option<(AnyWindowHandle, Entity<Archives>)> {
+    let open = |cx: &App| {
+        let (h, v) = cx.try_global::<super::Open>()?.0.clone()?;
+        Some((h, v.upgrade()?))
+    };
+    if let Some(o) = open(cx) {
+        return Some(o);
+    }
+    if !super::EMBEDDED {
+        return None;
+    }
+    super::open_with(None, None, cx);
+    open(cx)
+}
+
+const NO_BROWSER: &str = "GEDRoots has no built-in browser here (Linux without WebKit, or a Wayland \
+session): browse with your own browser tool, and propose vital_records with their `url`";
+
+pub fn browse(b: Browse, ws: Option<WeakEntity<crate::workspace::Workspace>>, reply: Reply<PageRead>, cx: &mut App) {
+    let Some((handle, view)) = archives(cx) else {
+        let _ = reply.send(Err(NO_BROWSER.into()));
+        return;
+    };
+    let _ = cx.update_window(handle, |_, window, cx| {
+        view.update(cx, |a, cx| a.agent_browse(b, ws, reply, window, cx));
+    });
+}
+
+pub fn record_image(
+    agent: String,
+    tab: Option<String>,
+    region: Option<[f32; 4]>,
+    reply: Reply<Captured>,
+    cx: &mut App,
+) {
+    let Some((handle, view)) = archives(cx) else {
+        let _ = reply.send(Err(NO_BROWSER.into()));
+        return;
+    };
+    let _ = cx.update_window(handle, |_, window, cx| {
+        view.update(cx, |a, cx| a.agent_capture(&agent, tab.as_deref(), region, reply, window, cx));
+    });
+}
+
+pub fn hand_over(agent: String, tab: Option<String>, reason: String, reply: Reply<HandedOver>, cx: &mut App) {
+    let Some((handle, view)) = archives(cx) else {
+        let _ = reply.send(Err(NO_BROWSER.into()));
+        return;
+    };
+    let _ = cx.update_window(handle, |_, window, cx| {
+        view.update(cx, |a, cx| a.agent_hand_over(&agent, tab.as_deref(), reason, reply, window, cx));
+    });
+}
+
+fn tab_name(id: u64) -> String {
+    format!("t{id}")
+}
+
+/// `t3` → 3.
+fn tab_id(name: &str) -> Option<u64> {
+    name.trim().trim_start_matches(['t', 'T']).parse().ok()
+}
+
+impl Archives {
+    /// The agent's tab named `tab`, or the tab of `lead` it opened, or (`open`) a new tab of its
+    /// own; without any of these, the tab it last worked in.
+    fn agent_target(
+        &mut self,
+        agent: &str,
+        tab: Option<&str>,
+        lead: Option<&str>,
+        open: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Result<usize, String> {
+        let mine = |t: &super::Tab| t.agent.as_ref().is_some_and(|a| a.name == agent);
+        if let Some(name) = tab {
+            let id = tab_id(name).ok_or_else(|| format!("no tab “{name}”: give a tab as an answer named it (t3)"))?;
+            let i = self.tabs.iter().position(|t| t.id == id).ok_or_else(|| {
+                format!("tab {name} was closed (by the user, or with the window): open the page again without `tab`")
+            })?;
+            if self.tabs[i].agent.is_none() {
+                return Err(format!("tab {name} is the user's: open the page in a tab of your own (without `tab`)"));
+            }
+            if !mine(&self.tabs[i]) {
+                return Err(format!("tab {name} is another agent's: open the page in a tab of your own"));
+            }
+            return Ok(i);
+        }
+        if let Some(key) = lead
+            && let Some(i) = self.tabs.iter().position(|t| mine(t) && t.lead.as_ref().is_some_and(|l| l.key == key))
+        {
+            return Ok(i);
+        }
+        if open {
+            // Past its tabs, the agent's tab it used least recently, free, is used again.
+            let free = |t: &super::Tab| {
+                mine(t) && t.agent.as_ref().is_some_and(|a| !a.busy() && !a.paused && a.waiting.is_none())
+            };
+            if self.tabs.iter().filter(|t| mine(t)).count() >= MAX_TABS {
+                let i = self
+                    .tabs
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, t)| free(t))
+                    .min_by_key(|(_, t)| t.used)
+                    .map(|(i, _)| i)
+                    .ok_or_else(|| format!("your {MAX_TABS} tabs are all busy or with the user: wait for one"))?;
+                self.tabs[i].lead = None;
+                self.tabs[i].agent = Some(AgentTab::new(agent));
+                return Ok(i);
+            }
+            // The window opened for this agent: its empty tab becomes the agent's.
+            let blank = self.tabs.len() == 1
+                && self.tabs[0].agent.is_none()
+                && self.tabs[0].lead.is_none()
+                && (self.tabs[0].url.is_empty() || self.tabs[0].url == "about:blank");
+            let i = if blank {
+                0
+            } else {
+                self.add_background_tab(window, cx);
+                self.tabs.len() - 1
+            };
+            self.tabs[i].agent = Some(AgentTab::new(agent));
+            return Ok(i);
+        }
+        self.tabs
+            .iter()
+            .enumerate()
+            .filter(|(_, t)| mine(t))
+            .max_by_key(|(_, t)| t.used)
+            .map(|(i, _)| i)
+            .ok_or_else(|| "you have no tab open: give `url` or a lead to open one".to_string())
+    }
+
+    /// A tab at the end, not brought to the front: the user keeps reading theirs.
+    fn add_background_tab(&mut self, _window: &mut Window, cx: &mut Context<Self>) {
+        self.next_id += 1;
+        self.tabs.push(super::Tab::empty(self.next_id));
+        cx.notify();
+    }
+
+    /// Makes the tab's page if it has none (a new tab, or one unloaded), hidden unless in front.
+    fn ensure_page(&mut self, i: usize, window: &mut Window) -> Result<(), String> {
+        let tx = self.tx.clone();
+        let active = self.active;
+        let web = self.web.as_mut().ok_or("no web view")?;
+        let tab = &mut self.tabs[i];
+        if tab.page.is_none() {
+            let start = if tab.url.is_empty() { "about:blank".to_string() } else { tab.url.clone() };
+            let page = super::engine::Page::new(&start, window, web, tab.id, tx)?;
+            page.set_visible(i == active);
+            tab.page = Some(page);
+        }
+        Ok(())
+    }
+
+    /// Checks that the agent may act in tab `i` now.
+    fn agent_free(&self, i: usize) -> Result<(), String> {
+        let tab = &self.tabs[i];
+        let name = tab_name(tab.id);
+        let a = tab.agent.as_ref().ok_or("not an agent's tab")?;
+        if a.paused {
+            return Err(format!(
+                "the user took over tab {name}: wait for them, or ask them in the conversation; do not open the same page elsewhere"
+            ));
+        }
+        if a.waiting.is_some() {
+            return Err(format!(
+                "tab {name} is waiting for the user (your hand_over): call hand_over again to wait for them"
+            ));
+        }
+        if a.pending.is_some() {
+            return Err(format!(
+                "tab {name} is still busy with your previous call: one action at a time per tab, wait for its answer"
+            ));
+        }
+        Ok(())
+    }
+
+    fn agent_browse(
+        &mut self,
+        b: Browse,
+        ws: Option<WeakEntity<crate::workspace::Workspace>>,
+        reply: Reply<PageRead>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let go = b.lead.as_ref().map(|l| l.url.clone()).or(b.url.clone());
+        let lead_key = b.lead.as_ref().map(|l| l.key.clone());
+        let i = match self.agent_target(&b.agent, b.tab.as_deref(), lead_key.as_deref(), go.is_some(), window, cx) {
+            Ok(i) => i,
+            Err(e) => {
+                let _ = reply.send(Err(e));
+                return;
+            }
+        };
+        if let Err(e) = self.agent_free(i) {
+            let _ = reply.send(Err(e));
+            return;
+        }
+        if let (Some(l), Some(ws)) = (b.lead, ws) {
+            self.tabs[i].lead = Some(LeadTab { key: l.key, title: l.title, sosa: l.sosa, ws });
+        }
+        if let Some(url) = &go {
+            self.tabs[i].url = url.clone();
+            // The tab in front (the window opened for the agent): its address, not the empty field.
+            if i == self.active {
+                self.editing = false;
+                window.focus(&self.focus, cx);
+                self.address.update(cx, |s, cx| s.set_value(url.clone(), window, cx));
+            }
+        }
+        let loaded = self.tabs[i].page.is_some();
+        if let Err(e) = self.ensure_page(i, window) {
+            let _ = reply.send(Err(e));
+            return;
+        }
+        self.clock += 1;
+        let clock = self.clock;
+        let tab = &mut self.tabs[i];
+        tab.used = clock;
+        let page = tab.page.as_ref().expect("made above");
+        let quote = |s: &str| serde_json::to_string(s).unwrap_or_default();
+        let (doing, acted) = if let Some(url) = &go {
+            if loaded {
+                page.load(url);
+            }
+            tab.message = None;
+            (t!("archives.agent.opens"), true)
+        } else if b.back {
+            page.run("history.back()");
+            (t!("archives.agent.back"), true)
+        } else if let Some(text) = &b.click {
+            page.run(&format!("{AGENT_JS};window.__grAgent.click({})", quote(text)));
+            (t!("archives.agent.clicks", what = text), true)
+        } else if let Some(field) = &b.field {
+            let text = b.text.clone().unwrap_or_default();
+            page.run(&format!("{AGENT_JS};window.__grAgent.type({},{},{})", quote(field), quote(&text), b.enter));
+            (t!("archives.agent.types", what = field), true)
+        } else {
+            (t!("archives.agent.reads"), false)
+        };
+        let id = tab.id;
+        let agent = tab.agent.as_mut().expect("an agent's tab");
+        agent.doing = doing.into();
+        agent.pending = Some(Pending::Read { reply, last: None, polls: 0, from: b.from, done: None, failed: None });
+        self.agent_watch(i, id, if acted { POLL } else { Duration::ZERO }, window, cx);
+        cx.notify();
+    }
+
+    /// Reads the page of tab `id` every [`POLL`] while an answer waits for it.
+    fn agent_watch(&mut self, i: usize, id: u64, first: Duration, window: &mut Window, cx: &mut Context<Self>) {
+        let task = cx.spawn_in(window, async move |this, cx| {
+            let mut delay = first;
+            loop {
+                cx.background_executor().timer(delay).await;
+                let more = this.update(cx, |a, cx| a.agent_poll(id, cx)).unwrap_or(false);
+                if !more {
+                    break;
+                }
+                delay = POLL;
+            }
+        });
+        if let Some(a) = self.tabs[i].agent.as_mut() {
+            a._watch = Some(task);
+        }
+    }
+
+    /// One read of the page; false once nobody waits for it.
+    fn agent_poll(&mut self, id: u64, cx: &mut Context<Self>) -> bool {
+        let Some(tab) = self.tabs.iter_mut().find(|t| t.id == id) else { return false };
+        let name = tab_name(id);
+        let place = Place::of(&tab.url, &tab.title);
+        let Some(agent) = tab.agent.as_mut() else { return false };
+        let Some(Pending::Read { polls, from, last, .. }) = agent.pending.as_mut() else { return false };
+        *polls += 1;
+        if *polls > MAX_POLLS {
+            // The page never settled (a viewer that animates…): as it was last read.
+            let last = last.take();
+            let Some(Pending::Read { reply, done, failed, from, .. }) = agent.pending.take() else { return false };
+            agent.doing = SharedString::default();
+            let answer = match last {
+                Some(raw) => Ok(page_read(name, *raw, place, from, done, failed, true)),
+                None => Err(format!("the page of tab {name} does not answer (still loading): try again")),
+            };
+            let _ = reply.send(answer);
+            cx.notify();
+            return false;
+        }
+        let from = *from;
+        if let Some(p) = &tab.page {
+            p.run(&format!("{AGENT_JS};window.__grAgent.read({from})"));
+        }
+        true
+    }
+
+    /// `agent.js` read the page: answers once two reads in a row are the same.
+    pub(super) fn agent_read(&mut self, i: usize, raw: RawRead, cx: &mut Context<Self>) {
+        let tab = &mut self.tabs[i];
+        let name = tab_name(tab.id);
+        if !raw.url.is_empty() {
+            tab.url = raw.url.clone();
+        }
+        if !raw.title.is_empty() {
+            tab.title = raw.title.clone();
+        }
+        let place = Place::of(&tab.url, &tab.title);
+        let Some(agent) = tab.agent.as_mut() else { return };
+        let Some(Pending::Read { last, .. }) = agent.pending.as_mut() else { return };
+        let settled = raw.settled(last.as_deref());
+        if !settled {
+            *last = Some(Box::new(raw));
+            return;
+        }
+        let Some(Pending::Read { reply, from, done, failed, .. }) = agent.pending.take() else { return };
+        agent.doing = SharedString::default();
+        agent._watch = None;
+        let _ = reply.send(Ok(page_read(name, raw, place, from, done, failed, false)));
+        cx.notify();
+    }
+
+    /// `agent.js` clicked or typed (or could not).
+    pub(super) fn agent_acted(&mut self, i: usize, done: Option<String>, failed: Option<String>) {
+        if let Some(Pending::Read { done: d, failed: f, .. }) =
+            self.tabs[i].agent.as_mut().and_then(|a| a.pending.as_mut())
+        {
+            *d = done;
+            *f = failed;
+        }
+    }
+
+    fn agent_capture(
+        &mut self,
+        agent: &str,
+        tab: Option<&str>,
+        region: Option<[f32; 4]>,
+        reply: Reply<Captured>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let i = match self.agent_target(agent, tab, None, false, window, cx).and_then(|i| {
+            self.agent_free(i)?;
+            Ok(i)
+        }) {
+            Ok(i) => i,
+            Err(e) => {
+                let _ = reply.send(Err(e));
+                return;
+            }
+        };
+        if let Some(r) = region
+            && !(r.iter().all(|v| (0. ..=1.).contains(v)) && r[2] > 0. && r[3] > 0.)
+        {
+            let _ = reply.send(Err("`region` is [x, y, width, height], each from 0 to 1 of the image".into()));
+            return;
+        }
+        if let Err(e) = self.ensure_page(i, window) {
+            let _ = reply.send(Err(e));
+            return;
+        }
+        let tab = &mut self.tabs[i];
+        let page = tab.page.as_ref().expect("made above");
+        // The view shown now, which the agent may have reached by the viewer's own buttons.
+        if let Some(url) = page.url() {
+            tab.url = url;
+        }
+        page.run(super::engine::CAPTURE_JS);
+        let id = tab.id;
+        let agent = tab.agent.as_mut().expect("an agent's tab");
+        agent.doing = t!("archives.agent.captures").into();
+        agent.pending = Some(Pending::Capture { reply, region });
+        agent._watch = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(CAPTURE_TIMEOUT).await;
+            let _ = this.update(cx, |a, cx| {
+                a.agent_captured(id, Err("the viewer gave no image in time: is the record shown?".into()), cx)
+            });
+        }));
+        cx.notify();
+    }
+
+    /// Is an agent waiting for the image of tab `i`? Then the capture's answer is the agent's.
+    pub(super) fn agent_capturing(&self, i: usize) -> bool {
+        matches!(self.tabs[i].agent.as_ref().and_then(|a| a.pending.as_ref()), Some(Pending::Capture { .. }))
+    }
+
+    /// The capture script's answer for the agent: the original saved for `propose_record`, and the
+    /// part asked for, shrunk for the model, off the interface thread.
+    pub(super) fn agent_capture_message(&mut self, i: usize, m: super::Message, cx: &mut Context<Self>) {
+        let super::Message::Capture { ok, via, mime, data, error, url } = m else { return };
+        let data = if ok { data } else { String::new() };
+        let id = self.tabs[i].id;
+        let task = cx.background_executor().spawn(async move {
+            let (bytes, format, via) = if !url.is_empty() {
+                let (b, f) = super::download_image(&url)?;
+                (b, f, "file".to_string())
+            } else {
+                match image_of(&mime, &data) {
+                    Some((b, f)) => (b, f, via),
+                    None if error.is_empty() => return Err("no image of a record on this page".to_string()),
+                    None => return Err(error),
+                }
+            };
+            Ok((bytes, format, via))
+        });
+        cx.spawn(async move |this, cx| {
+            let got = task.await;
+            let _ = this.update(cx, |a, cx| a.agent_captured(id, got, cx));
+        })
+        .detach();
+    }
+
+    fn agent_captured(&mut self, id: u64, got: Result<(Vec<u8>, ImageFormat, String), String>, cx: &mut Context<Self>) {
+        let Some(tab) = self.tabs.iter_mut().find(|t| t.id == id) else { return };
+        let Some(agent) = tab.agent.as_mut() else { return };
+        let Some(Pending::Capture { reply, region }) = agent.pending.take() else { return };
+        agent.doing = SharedString::default();
+        agent._watch = None;
+        let (url, title) = (tab.url.clone(), tab.title.clone());
+        cx.notify();
+        let (bytes, format, via) = match got {
+            Ok(g) => g,
+            Err(e) => {
+                let _ = reply.send(Err(e));
+                return;
+            }
+        };
+        cx.background_executor()
+            .spawn(async move {
+                let _ = reply.send(captured(&bytes, format, via, url, title, tab_name(id), region));
+            })
+            .detach();
+    }
+
+    fn agent_hand_over(
+        &mut self,
+        agent: &str,
+        tab: Option<&str>,
+        reason: String,
+        reply: Reply<HandedOver>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let i = match self.agent_target(agent, tab, None, false, window, cx) {
+            Ok(i) => i,
+            Err(e) => {
+                let _ = reply.send(Err(e));
+                return;
+            }
+        };
+        let id = self.tabs[i].id;
+        let url = self.tabs[i].url.clone();
+        let a = self.tabs[i].agent.as_mut().expect("an agent's tab");
+        if a.pending.is_some() {
+            let _ = reply.send(Err("this tab is still busy with your previous call: wait for its answer".into()));
+            return;
+        }
+        if std::mem::take(&mut a.handed_back) && a.waiting.is_none() {
+            let _ = reply.send(Ok(HandedOver { state: "done".into(), tab: tab_name(id), url }));
+            return;
+        }
+        let reason = match a.waiting.take() {
+            // Called again while the user has not finished: the same request, still shown.
+            Some(w) if reason.trim().is_empty() => w.reason,
+            _ => reason.trim().to_string(),
+        };
+        a.waiting = Some(Waiting { reason, reply: Some(reply) });
+        a.paused = false;
+        a._watch = Some(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(HAND_OVER_WAIT).await;
+            let _ = this.update(cx, |a, _| {
+                let Some(tab) = a.tabs.iter_mut().find(|t| t.id == id) else { return };
+                let url = tab.url.clone();
+                if let Some(reply) = tab.agent.as_mut().and_then(|a| a.waiting.as_mut()).and_then(|w| w.reply.take()) {
+                    let _ = reply.send(Ok(HandedOver { state: "waiting".into(), tab: tab_name(id), url }));
+                }
+            });
+        }));
+        self.activate(i, window, cx);
+        attention(window);
+        cx.notify();
+    }
+
+    /// The user is done with what the agent handed over.
+    pub(super) fn handed_back(&mut self, i: usize, cx: &mut Context<Self>) {
+        let tab = &mut self.tabs[i];
+        let (id, url) = (tab.id, tab.url.clone());
+        let Some(a) = tab.agent.as_mut() else { return };
+        let Some(w) = a.waiting.take() else { return };
+        a._watch = None;
+        match w.reply {
+            Some(reply) => {
+                let _ = reply.send(Ok(HandedOver { state: "done".into(), tab: tab_name(id), url }));
+            }
+            None => a.handed_back = true,
+        }
+        cx.notify();
+    }
+
+    /// Take Over / Give Back.
+    pub(super) fn take_over(&mut self, i: usize, cx: &mut Context<Self>) {
+        if let Some(a) = self.tabs[i].agent.as_mut() {
+            a.paused = !a.paused;
+            if a.paused {
+                // What it was waiting for will not come: the agent hears it at once.
+                let e = "the user took over the tab: wait for them, or ask them in the conversation".to_string();
+                match a.pending.take() {
+                    Some(Pending::Read { reply, .. }) => drop(reply.send(Err(e))),
+                    Some(Pending::Capture { reply, .. }) => drop(reply.send(Err(e))),
+                    None => {}
+                }
+                a._watch = None;
+                a.doing = SharedString::default();
+            }
+        }
+        cx.notify();
+    }
+}
+
+/// The app asks for the user: the Dock icon bounces until GEDRoots comes to the front (macOS), the
+/// taskbar button flashes (Windows), the window is marked urgent (X11).
+fn attention(window: &Window) {
+    #[cfg(target_os = "macos")]
+    {
+        use objc2::MainThreadMarker;
+        use objc2_app_kit::{NSApplication, NSRequestUserAttentionType};
+        if let Some(mtm) = MainThreadMarker::new() {
+            NSApplication::sharedApplication(mtm).requestUserAttention(NSRequestUserAttentionType::CriticalRequest);
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    window.request_attention();
+    #[cfg(target_os = "macos")]
+    let _ = window;
+}
+
+fn page_read(
+    tab: String,
+    raw: RawRead,
+    place: Place,
+    from: usize,
+    done: Option<String>,
+    failed: Option<String>,
+    loading: bool,
+) -> PageRead {
+    PageRead {
+        tab,
+        url: raw.url,
+        title: raw.title,
+        archive: place.source,
+        register: place.register,
+        detail: place.detail,
+        done,
+        failed,
+        text: raw.text,
+        length: raw.length,
+        from,
+        links: raw.links,
+        buttons: raw.buttons,
+        fields: raw.fields,
+        loading,
+    }
+}
+
+/// The original saved for `propose_record`, and what the model sees of it.
+fn captured(
+    bytes: &[u8],
+    format: ImageFormat,
+    via: String,
+    url: String,
+    title: String,
+    tab: String,
+    region: Option<[f32; 4]>,
+) -> Result<Captured, String> {
+    let file = crate::pasted::store(bytes, format)?;
+    let img = image::load_from_memory(bytes).map_err(|e| e.to_string())?;
+    let (width, height) = (img.width(), img.height());
+    let part = match region {
+        Some([x, y, w, h]) => {
+            let (fw, fh) = (width as f32, height as f32);
+            let (px, py) = ((x * fw) as u32, (y * fh) as u32);
+            let pw = ((w * fw) as u32).clamp(1, width.saturating_sub(px).max(1));
+            let ph = ((h * fh) as u32).clamp(1, height.saturating_sub(py).max(1));
+            img.crop_imm(px.min(width - 1), py.min(height - 1), pw, ph)
+        }
+        None => img,
+    };
+    let shown = if part.width().max(part.height()) > MODEL_SIDE {
+        part.resize(MODEL_SIDE, MODEL_SIDE, image::imageops::FilterType::Triangle)
+    } else {
+        part
+    };
+    let mut jpeg = Vec::new();
+    shown
+        .to_rgb8()
+        .write_to(&mut std::io::Cursor::new(&mut jpeg), image::ImageFormat::Jpeg)
+        .map_err(|e| e.to_string())?;
+    Ok(Captured {
+        file: file.to_string_lossy().into_owned(),
+        url,
+        title,
+        tab,
+        source: via,
+        width,
+        height,
+        region,
+        shown_width: shown.width(),
+        shown_height: shown.height(),
+        jpeg,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{RawRead, captured, tab_id};
+    use gpui_kit::ImageFormat;
+
+    /// What is left out of an answer must not be required by its schema (MCP clients check it).
+    #[test]
+    fn answers_match_their_schema() {
+        let schema = serde_json::to_value(schemars::schema_for!(super::PageRead)).unwrap();
+        let required: Vec<&str> = schema["required"].as_array().unwrap().iter().filter_map(|v| v.as_str()).collect();
+        for optional in ["from", "loading", "done", "failed", "register", "detail"] {
+            assert!(!required.contains(&optional), "{optional}");
+        }
+    }
+
+    #[test]
+    fn tab_names() {
+        assert_eq!(tab_id("t12"), Some(12));
+        assert_eq!(tab_id("3"), Some(3));
+        assert_eq!(tab_id("tab"), None);
+    }
+
+    #[test]
+    fn reads_settle() {
+        let raw = |text: &str| RawRead {
+            ready: true,
+            busy: 0,
+            quiet: 1000,
+            url: "https://a.fr/v".into(),
+            title: String::new(),
+            text: text.into(),
+            length: text.len(),
+            links: vec![],
+            buttons: vec![],
+            fields: vec![],
+        };
+        assert!(raw("a").settled(Some(&raw("a"))));
+        assert!(!raw("a").settled(None));
+        assert!(!raw("ab").settled(Some(&raw("a"))));
+        let fetching = RawRead { busy: 1, ..raw("a") };
+        assert!(!fetching.settled(Some(&raw("a"))));
+        let changing = RawRead { quiet: 100, ..raw("a") };
+        assert!(!changing.settled(Some(&raw("a"))));
+    }
+
+    #[test]
+    fn captures_a_region_shrunk() {
+        let img = image::RgbImage::from_pixel(4000, 3000, image::Rgb([200, 190, 170]));
+        let mut png = Vec::new();
+        image::DynamicImage::ImageRgb8(img)
+            .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+            .unwrap();
+        let whole = captured(&png, ImageFormat::Png, "iiif".into(), "u".into(), "t".into(), "t1".into(), None).unwrap();
+        assert_eq!((whole.width, whole.height), (4000, 3000));
+        assert_eq!((whole.shown_width, whole.shown_height), (1568, 1176));
+        let part = captured(
+            &png,
+            ImageFormat::Png,
+            "iiif".into(),
+            "u".into(),
+            "t".into(),
+            "t1".into(),
+            Some([0.5, 0.5, 0.25, 0.25]),
+        )
+        .unwrap();
+        assert_eq!((part.shown_width, part.shown_height), (1000, 750));
+        let _ = std::fs::remove_file(whole.file);
+        let _ = std::fs::remove_file(part.file);
+    }
+}

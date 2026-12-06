@@ -41,3 +41,40 @@ archives:
   unavailable:
     en: Archive pages open in your browser
     fr: Les pages des archives s’ouvrent dans votre navigateur
+  agent:
+    working:
+      en: Working in this tab
+      fr: Travaille dans cet onglet
+    opens:
+      en: Opening the page…
+      fr: Ouvre la page…
+    back:
+      en: Going back…
+      fr: Revient à la page précédente…
+    clicks:
+      en: Clicking “%{what}”…
+      fr: Clique sur « %{what} »…
+    types:
+      en: Typing in “%{what}”…
+      fr: Écrit dans « %{what} »…
+    reads:
+      en: Reading the page…
+      fr: Lit la page…
+    captures:
+      en: Taking the record’s image…
+      fr: Prend l’image de l’acte…
+    needs_you:
+      en: "%{agent} needs you"
+      fr: "%{agent} a besoin de vous"
+    done:
+      en: Done
+      fr: C’est fait
+    take_over:
+      en: Take Over
+      fr: Reprendre la main
+    give_back:
+      en: Give Back
+      fr: Rendre la main
+    paused:
+      en: You took this tab over from %{agent}
+      fr: Vous avez repris la main sur %{agent}

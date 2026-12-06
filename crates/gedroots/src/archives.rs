@@ -16,6 +16,8 @@
 //! web view cannot sit inside a window that GTK did not create), the links open in the system's
 //! browser.
 
+pub mod agent;
+
 use crate::t;
 use crate::theme;
 use gpui_kit::assets::IconName;
@@ -36,6 +38,8 @@ const BAR: f32 = 44.;
 const FIELD: f32 = 28.;
 /// Height of the tab bar, shown from two tabs on or with a lead's tab.
 const TABS: f32 = 32.;
+/// Height of the line above an agent's page: what it does, or what it asks of the user.
+const STRIP: f32 = 30.;
 /// Tabs that keep their page loaded: a page costs 100 to 200 MB; the others reload when shown.
 const LIVE: usize = 4;
 
@@ -156,6 +160,15 @@ enum Message {
     },
     /// A tab shortcut pressed while the page has the keyboard: `t`, `w`, `next` or `previous`.
     Key { key: String },
+    /// The page as an agent reads it (`agent.js`).
+    Read(agent::RawRead),
+    /// An agent's click or typing, done or not.
+    Acted {
+        #[serde(default)]
+        done: Option<String>,
+        #[serde(default)]
+        failed: Option<String>,
+    },
 }
 
 /// A tab: its page, or only its address while unloaded.
@@ -171,9 +184,28 @@ struct Tab {
     shown: u64,
     /// The research lead it searches, when opened from one.
     lead: Option<LeadTab>,
+    /// The agent that works in it, for an agent's tab.
+    agent: Option<agent::AgentTab>,
+    /// When an agent last acted in it, to find its last tab.
+    used: u64,
 }
 
 impl Tab {
+    fn empty(id: u64) -> Tab {
+        Tab {
+            id,
+            page: None,
+            url: String::new(),
+            title: String::new(),
+            capturing: false,
+            message: None,
+            shown: 0,
+            lead: None,
+            agent: None,
+            used: 0,
+        }
+    }
+
     /// Its name in the tab bar: the register, else the page's title or site.
     fn label(&self) -> SharedString {
         if let Some(lead) = &self.lead {
@@ -290,16 +322,8 @@ impl Archives {
     /// ⌘T: a new tab after the one in front, on `url` or with the address field to type one.
     fn new_tab(&mut self, url: Option<&str>, window: &mut Window, cx: &mut Context<Self>) {
         self.next_id += 1;
-        let tab = Tab {
-            id: self.next_id,
-            page: None,
-            url: url.unwrap_or_default().to_string(),
-            title: String::new(),
-            capturing: false,
-            message: None,
-            shown: 0,
-            lead: None,
-        };
+        let mut tab = Tab::empty(self.next_id);
+        tab.url = url.unwrap_or_default().to_string();
         let at = if self.tabs.is_empty() { 0 } else { self.active + 1 };
         self.tabs.insert(at, tab);
         self.activate(at, window, cx);
@@ -354,8 +378,15 @@ impl Archives {
                 p.set_visible(j == i);
             }
         }
-        let mut live: Vec<(u64, usize)> =
-            self.tabs.iter().enumerate().filter(|(_, t)| t.page.is_some()).map(|(j, t)| (t.shown, j)).collect();
+        // A page an agent waits for, or hands over, stays.
+        let held = |t: &Tab| t.agent.as_ref().is_some_and(|a| a.busy() || a.waiting.is_some());
+        let mut live: Vec<(u64, usize)> = self
+            .tabs
+            .iter()
+            .enumerate()
+            .filter(|(_, t)| t.page.is_some() && !held(t))
+            .map(|(j, t)| (t.shown, j))
+            .collect();
         live.sort();
         for &(_, j) in live.iter().take(live.len().saturating_sub(LIVE)) {
             if j != i {
@@ -423,6 +454,9 @@ impl Archives {
                     "previous" => self.cycle(-1, window, cx),
                     _ => {}
                 },
+                Ok(Message::Read(raw)) => self.agent_read(i, raw, cx),
+                Ok(Message::Acted { done, failed }) => self.agent_acted(i, done, failed),
+                Ok(m @ Message::Capture { .. }) if self.agent_capturing(i) => self.agent_capture_message(i, m, cx),
                 Ok(Message::Capture { ok, url, .. }) if ok && !url.is_empty() => {
                     let task = cx.background_executor().spawn(async move { download_image(&url) });
                     cx.spawn(async move |this, cx| {
@@ -705,6 +739,15 @@ impl Archives {
                                 .bg(lead.sosa.map_or(theme::muted(), |s| theme::lineage(s as usize))),
                         )
                     })
+                    // An agent's tab; it asks for the user while it waits for them.
+                    .when_some(tab.agent.as_ref(), |d, a| {
+                        d.child(
+                            div()
+                                .flex_none()
+                                .text_color(if a.waiting.is_some() { theme::accent() } else { theme::muted() })
+                                .child("✦"),
+                        )
+                    })
                     .child(
                         div()
                             .flex_1()
@@ -743,6 +786,62 @@ impl Archives {
             )
     }
 
+    /// The line above an agent's page: what it does, with Take Over; or what it asks of the user,
+    /// with Done.
+    fn render_agent(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let i = self.active;
+        let a = self.tab().agent.as_ref().expect("an agent's tab");
+        let line = h_flex().h(px(STRIP)).flex_none().w_full().px_4().gap_2().items_center().text_xs();
+        if let Some(w) = &a.waiting {
+            return line
+                .bg(theme::accent_soft())
+                .border_b_1()
+                .border_color(theme::accent())
+                .child(div().flex_none().text_color(theme::accent()).child("✦"))
+                .child(
+                    div()
+                        .flex_none()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(t!("archives.agent.needs_you", agent = a.name.as_str())),
+                )
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .child(w.reason.clone()),
+                )
+                .child(
+                    Button::new("archives-agent-done")
+                        .primary()
+                        .xsmall()
+                        .label(t!("archives.agent.done"))
+                        .on_click(cx.listener(move |this, _, _, cx| this.handed_back(i, cx))),
+                );
+        }
+        let (text, button) = if a.paused {
+            (t!("archives.agent.paused", agent = a.name.as_str()), t!("archives.agent.give_back"))
+        } else {
+            let doing = if a.doing.is_empty() { t!("archives.agent.working").into() } else { a.doing.clone() };
+            (format!("{} · {doing}", a.name).into(), t!("archives.agent.take_over"))
+        };
+        line.bg(theme::surface())
+            .border_b_1()
+            .border_color(theme::border())
+            .text_color(theme::muted())
+            .child(div().flex_none().text_color(theme::accent()).child("✦"))
+            .child(div().flex_1().min_w_0().overflow_hidden().whitespace_nowrap().text_ellipsis().child(text))
+            .child(
+                Button::new("archives-agent-take-over")
+                    .ghost()
+                    .xsmall()
+                    .label(button)
+                    .on_click(cx.listener(move |this, _, _, cx| this.take_over(i, cx))),
+            )
+    }
+
     /// The tab shortcuts while the bar has the keyboard (the page sends its own, see init.js).
     fn on_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         let k = &ev.keystroke;
@@ -763,10 +862,14 @@ impl Archives {
 impl Render for Archives {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let message = self.tab().message.clone();
-        // From two tabs on, as in Safari, or for a lead's tab, which names the lead.
-        let tabs = self.tabs.len() > 1 || self.tabs.iter().any(|t| t.lead.is_some());
-        // Below the bar, the tabs and the message, the page.
-        let top = BAR + if tabs { TABS } else { 0. } + if message.is_some() { 26. } else { 0. };
+        // From two tabs on, as in Safari, or for a lead's or an agent's tab, which names it.
+        let tabs = self.tabs.len() > 1 || self.tabs.iter().any(|t| t.lead.is_some() || t.agent.is_some());
+        let strip = self.tab().agent.is_some();
+        // Below the bar, the tabs, the agent's line and the message, the page.
+        let top = BAR
+            + if tabs { TABS } else { 0. }
+            + if strip { STRIP } else { 0. }
+            + if message.is_some() { 26. } else { 0. };
         if let Some(p) = &self.tab().page {
             p.place(top, window.viewport_size());
         }
@@ -780,6 +883,7 @@ impl Render for Archives {
             .text_sm()
             .child(self.render_bar(cx))
             .when(tabs, |d| d.child(self.render_tabs(cx)))
+            .when(strip, |d| d.child(self.render_agent(cx)))
             .when_some(message, |d, (text, error)| {
                 d.child(
                     div()

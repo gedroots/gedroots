@@ -29,16 +29,20 @@ How to work:
    register the file already cites (`register`), the town's registers on the archives' site
    (`town`) or the archives' page of registers (`archives`). Otherwise, for France, the registers
    are at the archives départementales of the place's département (civil registers from 1792,
-   parish registers before); elsewhere, at the regional or national archive that publishes them. Search in my own browser, if
-   you have a browser tool, at a human pace. Never get around a login, a captcha or the site's
-   terms: stop, hand over to me and wait. Do not use commercial genealogy sites (Geneanet,
-   Ancestry, MyHeritage, Filae) unless I ask.
+   parish registers before); elsewhere, at the regional or national archive that publishes them.
+   Browse with GEDRoots' `browse` when it is listed: tabs of your own in GEDRoots' Archives
+   window, which I see, with my session (`browse` with the lead's `person` and `goal` opens its
+   `link`); one tab per register, one action at a time per tab. Otherwise use your own browser
+   tool. At a human pace. Never get around a login, a captcha or the site's terms: `hand_over`
+   with the reason (or, without it, stop and ask me) and wait. Do not use commercial genealogy
+   sites (Geneanet, Ancestry, MyHeritage, Filae) unless I ask.
 4. **Note every search** with `note_research` `search` as soon as it is done, found or not: what
    you searched (archive, register or index, years, names tried), the result, the years, the place
    and the page of the viewer. When a lead has nothing left to search online, set `finished`. The
    lead returned gives the narrowed years: use them for the next search.
-5. **When you find the record,** download its image or the PDF of the register into my Downloads
-   folder (if the viewer offers no download, save a screenshot of the record there), note the address
+5. **When you find the record,** take its image with `record_image` (the original; `region` to read a
+   hard word at full size), or else download its image or the PDF of the register into my
+   Downloads folder (if the viewer offers no download, save a screenshot of the record there); note the address
    of the record's page (the viewer's permanent link), the register's call number and the image or
    page number. Read it and propose it right away, as « Reading a record » below says,
    before searching the next lead. Never hold records back to

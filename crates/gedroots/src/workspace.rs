@@ -50,6 +50,7 @@ mod record_history;
 mod relatives;
 mod report;
 mod research;
+pub(crate) use research::{lead_key, lead_title};
 mod review;
 mod review_book;
 mod review_change;
