@@ -23,9 +23,11 @@ pub struct Format {
 
 /// What the dialog asks.
 pub struct Request {
-    /// Window title (Linux), button and title of the sheet elsewhere follow the system.
+    /// Window title (Linux, Windows). A macOS sheet has no title.
+    #[cfg_attr(target_os = "macos", allow(dead_code))]
     pub title: String,
-    /// Label of the format list (macOS: "Format:").
+    /// Label of the format list (macOS, Linux). Windows labels its list itself ("Save as type").
+    #[cfg_attr(target_os = "windows", allow(dead_code))]
     pub format_label: String,
     pub directory: PathBuf,
     /// Suggested name, without suffix nor extension.
@@ -292,6 +294,7 @@ mod imp {
     unsafe fn show(owner: Option<HWND>, request: &Request) -> windows::core::Result<Option<Choice>> {
         unsafe {
             let dialog: IFileSaveDialog = CoCreateInstance(&FileSaveDialog, None, CLSCTX_ALL)?;
+            dialog.SetTitle(&HSTRING::from(request.title.as_str()))?;
             if let Ok(dir) = request.directory.canonicalize() {
                 // `canonicalize` gives a `\\?\` path, which the shell does not parse.
                 let dir = dir.to_string_lossy().trim_start_matches(r"\\?\").to_string();
