@@ -136,10 +136,11 @@ fn view_number(fields: &[Field], url: &str) -> Option<u32> {
     if let Some(n) = fields.iter().filter(of).find_map(|f| number(&f.value)) {
         return Some(n);
     }
-    let u = url::Url::parse(url).ok()?;
-    u.query_pairs()
-        .find(|(k, _)| VIEW_WORDS.contains(&k.to_lowercase().as_str()) || k == "p")
-        .and_then(|(_, v)| number(&v))
+    let query = url.split_once('?')?.1.split('#').next().unwrap_or("");
+    query.split('&').filter_map(|pair| pair.split_once('=')).find_map(|(k, v)| {
+        let k = k.to_lowercase();
+        (VIEW_WORDS.contains(&k.as_str()) || k == "p").then(|| number(v)).flatten()
+    })
 }
 
 /// A title's detail without its view (“vue 31”, “31/342”), so that every view of a register has
