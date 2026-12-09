@@ -265,6 +265,9 @@ pub enum LogKind {
     Clue,
     /// Where the lead stands when an agent (or the user) stops, and the next search to make.
     Handoff,
+    /// Views of a register an agent opened in GEDRoots' Archives window, noted by GEDRoots itself
+    /// (whatever the agent notes), so that the next search starts after them.
+    Views,
 }
 
 /// An entry of a lead's research log, from the file.
@@ -298,6 +301,9 @@ pub struct LogEntry {
     /// For a handoff: the next search to make.
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "String::is_empty"))]
     pub next: String,
+    /// For views: the views opened, by their number in the viewer (`2-30, 34`).
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "String::is_empty"))]
+    pub views: String,
     /// The AI agent that noted it (its name, or “AI agent” when unknown); empty: the user.
     #[cfg_attr(feature = "serde", serde(skip_serializing_if = "String::is_empty"))]
     pub agent: String,
@@ -459,7 +465,7 @@ impl Lead {
     pub fn in_progress(&self) -> bool {
         let open = !matches!(self.state, TaskState::Found | TaskState::Ignored);
         let worked = (self.state == TaskState::Planned && !self.log.is_empty())
-            || self.log.iter().any(|e| matches!(e.kind, LogKind::Clue | LogKind::Handoff));
+            || self.log.iter().any(|e| matches!(e.kind, LogKind::Clue | LogKind::Handoff | LogKind::Views));
         open && worked
     }
 

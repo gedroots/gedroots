@@ -550,3 +550,46 @@ fn a_correction_attaches_and_detaches_media() {
         Edit::AttachMedia { record: "I3".into(), event: None, media: Some("M1".into()), file: Some("a.jpg".into()) };
     assert!(correction(vec![both]).check(&g, &rerun).unwrap_err().contains("not both"));
 }
+
+#[test]
+fn a_correction_about_several_people_names_them_and_fails_once_one_is_merged() {
+    // A family book entry: the son's death, his wife's death and his mother's name.
+    let mut g = Gedcom::parse(
+        "0 HEAD\n1 GEDC\n2 VERS 7.0\n0 @I1@ INDI\n1 NAME Petrus /Huber/\n1 FAMS @F1@\n\
+         0 @I2@ INDI\n1 NAME Maria //\n1 FAMS @F1@\n0 @I3@ INDI\n1 NAME Ursula //\n\
+         0 @F1@ FAM\n1 HUSB @I1@\n1 WIFE @I2@\n0 TRLR\n",
+    )
+    .unwrap();
+    let death = |record: &str, date: &str| Edit::AddEvent {
+        record: record.into(),
+        tag: "DEAT".into(),
+        value: String::new(),
+        date: date.into(),
+        place: String::new(),
+        address: String::new(),
+    };
+    let c = QualityChange {
+        issue: None,
+        issue_id: None,
+        action: Action::Edit(vec![
+            death("I1", "22 OCT 1772"),
+            death("I2", "5 AUG 1726"),
+            Edit::SetName { person: "I3".into(), index: 0, given: None, surname: Some("Reicheneder".into()) },
+        ]),
+        pair: None,
+        reason: "Family book, p. 74".into(),
+        evidence: Evidence { quote: "hujus filius Petrus".into(), ..Default::default() },
+    };
+    c.check(&g, &rerun).unwrap();
+    // The correction is titled after Petrus: his death is not named, Maria's and Ursula's rows are.
+    let labels: Vec<String> = c.rows(&g).into_iter().map(|r| r.label).collect();
+    assert!(!labels[0].contains("Petrus"), "{labels:?}");
+    assert!(labels[1].contains("Maria"), "{labels:?}");
+    assert!(labels[2].contains("Ursula"), "{labels:?}");
+    assert!(!c.names_missing_record(&g));
+    // Maria merged into someone else before the correction was saved: it says so, and fails.
+    g.delete_individual("I2").unwrap();
+    assert!(c.names_missing_record(&g));
+    assert!(c.diff(&g).is_err());
+    assert!(c.apply(&mut g.clone()).is_err());
+}

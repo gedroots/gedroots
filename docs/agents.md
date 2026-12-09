@@ -178,9 +178,12 @@ A proposal is checked against the tree as if every waiting proposal were saved
 another proposal links that id to name the same person, and creating them again is refused like
 any other likely duplicate. Both proposals then create the person; whichever the user saves
 first does, and the other is relinked to the saved person. The review page shows “Also in …”
-under such a person. Every tool answer carries `news` when the user decided about proposals since
-that session's last call (saved, with the ids the new people now have; rejected, with the reason;
-changes requested, with what to change; edited in record entry): agents are not pushed anything between their turns, so the news rides on their next call. A correction (`replaces: "P3"`) takes the place of the waiting proposal, and
+under such a person. Every tool answer carries `news` when the user decided about that agent's
+proposals since its last call (saved, with the ids the new people now have; rejected, with the reason;
+changes requested, with what to change; edited in record entry): agents are not pushed anything between their turns, so the news rides on their next call. Requests carry no session
+(MCP 2026-07-28): the agent is the client each request names (`clientInfo`), which also signs its
+proposals and research notes, and what it was told is kept per tree and agent while GEDRoots runs.
+A correction (`replaces: "P3"`) takes the place of the waiting proposal, and
 the people of the replaced proposal keep their temporary ids when linked again. The research
 tools (`person_sheet`, `resume_research`, `note_research`) also take a temporary id once its proposal is saved; while it waits, they answer that the person is
 not in the tree yet and which proposal creates them. `search_people` falls back to names that
@@ -262,7 +265,7 @@ The pages load nothing from outside (script, style and image are inline) and fol
 colours and fonts. They read their data through tools only they can call (`proposal_card`,
 `visualization_card`, `open_in_gedroots`, `_meta.ui.visibility: ["app"]`): the data never goes
 through the model, and a card never consumes the `news` meant for the agent. These tools and the
-`ui://` pages are listed only to hosts that declared the extension when they connected.
+`ui://` pages are listed only to hosts that declare the extension in their request.
 
 ## Privacy and safety
 
