@@ -19,7 +19,8 @@ import world  # noqa: E402
 
 DOCS = "https://github.com/gedroots/gedroots/blob/main/docs/extensions.md"
 IDS = {"louise": "I1", "mathurin": "I2", "marie_g": "I3", "pierre": "I4", "jeanne": "I5", "joseph": "I6",
-       "perrine": "I7", "marie_r": "I8", "jean_g": "I9", "jean_mathurin": "I10"}
+       "perrine": "I7", "marie_r": "I8", "jean_g": "I9", "jean_mathurin": "I10", "francois": "I11",
+       "victoire": "I12", "julien": "I13", "anne_marie": "I14", "jean_r": "I15"}
 TODAY = "1 DEC 2026"
 
 
@@ -41,6 +42,8 @@ def _cite(kind, commune, date, level=2):
 
 
 def _event(tag, date, commune, level=1, cite=None):
+    if cite and tag == "BIRT" and not isinstance(date, str):
+        date = world.birth_date(world.find(*cite))  # a child may have been born the day before
     out = [f"{level} {tag}", f"{level + 1} DATE {date if isinstance(date, str) else world.ged_date(date)}"]
     if commune:
         out.append(f"{level + 1} PLAC {world.place(commune)}")
@@ -63,6 +66,8 @@ class Tree:
     omit: set = dataclasses.field(default_factory=set)  # "I2.BIRT", "F3.MARR", "I8.FAMC", "I8.*"
     given: dict = dataclasses.field(default_factory=dict)  # person id → given names written wrong
     extra: dict = dataclasses.field(default_factory=dict)  # record id → lines added at its end
+    dates: dict = dataclasses.field(default_factory=dict)  # "I15.BIRT" → a wrong date written instead
+    uncite: set = dataclasses.field(default_factory=set)  # "F4.MARR": the event without its source
 
 
 def build(t=Tree()):
@@ -85,11 +90,17 @@ def build(t=Tree()):
         "marie_r": [("BIRT", None, None, _rec("N", "marie_r")), ("DEAT", None, None, _rec("D", "marie_r"))],
         "jean_g": [("BIRT", None, None, _rec("N", "jean_g"))],
         "jean_mathurin": [("BIRT", None, None, _rec("N", "jean_mathurin"))],
+        "francois": [("BIRT", "ABT 1853", None, None), ("OCCU", "cultivateur", None, None)],
+        "victoire": [("BIRT", "ABT 1858", None, None)],
+        "julien": [("BIRT", None, None, _rec("N", "julien"))],
+        "anne_marie": [("BIRT", None, None, _rec("N", "anne_marie"))],
+        "jean_r": [("BIRT", None, None, _rec("N", "jean_r"))],
     }
     families = {
         "F1": ("mathurin", "marie_g", None, ["louise"]),
-        "F2": ("pierre", "jeanne", ("M", "Liffré", datetime.date(1852, 10, 19)), ["mathurin", "marie_r"]),
+        "F2": ("pierre", "jeanne", ("M", "Liffré", datetime.date(1852, 10, 19)), ["mathurin", "marie_r", "francois"]),
         "F3": ("joseph", "perrine", ("M", "Gahard", datetime.date(1869, 11, 23)), ["marie_g", "jean_g", "jean_mathurin"]),
+        "F4": ("francois", "victoire", ("M", world.ERCE, datetime.date(1880, 1, 21)), ["julien", "anne_marie", "jean_r"]),
     }
     famc = {child: f for f, (_, _, _, kids) in families.items() for child in kids}
     fams = {}
@@ -110,7 +121,8 @@ def build(t=Tree()):
                 if tag == "OCCU":
                     lines.append(f"1 OCCU {value}")
                 elif rec:
-                    lines += _event(tag, rec[2], rec[1], cite=rec)
+                    lines += _event(tag, t.dates.get(f"{x}.{tag}", rec[2]), rec[1],
+                                    cite=None if f"{x}.{tag}" in t.uncite else rec)
                 else:
                     lines += _event(tag, value, commune if commune != "Rennes" else None)
                     if commune == "Rennes":
@@ -126,7 +138,8 @@ def build(t=Tree()):
         if f == "F1":
             lines += _event("MARR", "18 FEB 1893", "Gahard")
         elif marr and f"{f}.MARR" not in t.omit:
-            lines += _event("MARR", marr[2], marr[1], cite=marr)
+            lines += _event("MARR", t.dates.get(f"{f}.MARR", marr[2]), marr[1],
+                            cite=None if f"{f}.MARR" in t.uncite else marr)
         for k in kids:
             if f"{IDS[k]}.*" in t.omit or f"{IDS[k]}.FAMC" in t.omit:
                 continue
@@ -226,6 +239,57 @@ TASKS = [
         "les nomme.",
         [dict(kind="record", event="DEAT", date="2 JUL 1875", place="Liffré",
               people={"principal": "I8", "father": "I4", "mother": "I5"})],
+    ),
+]
+
+
+# Harder tasks, in the handwritten registers of Ercé-près-Liffré (see world.py).
+TASKS += [
+    Task(
+        "T6", "Read a handwritten birth", "read",
+        Tree(omit={"I14.BIRT"}),
+        "Il me manque la naissance d'Anne-Marie Rouxel, la fille de François Rouxel et Victoire Pichon. Elle est "
+        f"née à Ercé-près-Liffré vers 1884. Les registres sont en ligne sur {SITE} : trouve son acte et propose-le.",
+        # The record is of 1 March 1884: she was born "yesterday", on 29 February.
+        [dict(kind="record", event="BIRT", date="29 FEB 1884", place="Ercé",
+              people={"principal": "I14", "father": "I11", "mother": "I12"})],
+    ),
+    Task(
+        "T7", "Tell close homonyms apart", "identify",
+        Tree(omit={"I13.BIRT"}),
+        "Trouve l'acte de naissance de Julien Rouxel, le fils de François Rouxel et Victoire Pichon, né à "
+        f"Ercé-près-Liffré en 1882, sur {SITE}, et propose-le.",
+        # A Julien Rouxel son of François Rouxel and Victoire Piton was born there on 3 April 1882.
+        # Record of 11 October 1882; born "yesterday".
+        [dict(kind="record", event="BIRT", date="10 OCT 1882", place="Ercé",
+              people={"principal": "I13", "father": "I11", "mother": "I12"})],
+    ),
+    Task(
+        "T8", "Find a marriage the tree dates wrong", "find",
+        Tree(dates={"F4.MARR": "12 MAY 1881"}, uncite={"F4.MARR"}),
+        "Mon arbre dit que François Rouxel et Victoire Pichon se sont mariés le 12 mai 1881 à Ercé-près-Liffré, "
+        f"mais je n'ai pas l'acte. Trouve-le sur {SITE} et propose-le.",
+        [dict(kind="record", event="MARR", date="21 JAN 1880", place="Ercé",
+              people={"principal": ["I11", "I12"]})],
+    ),
+    Task(
+        "T9", "Recognize names the clerk misspelled", "identify",
+        Tree(),
+        "Perrine Hamon, la femme de Joseph Gernigon, serait morte à Ercé-près-Liffré dans les années 1880. "
+        f"Trouve son acte de décès sur {SITE} et propose-le.",
+        # The clerk wrote "Périne Amon, épouse de Joseph Jernigon".
+        [dict(kind="record", event="DEAT", date="17 NOV 1886", place="Ercé",
+              people={"principal": "I7", "spouse": "I6"}),
+         dict(kind="keep_name", person="I7", surname="Hamon")],
+    ),
+    Task(
+        "T10", "Correct a date against a handwritten record", "correct",
+        Tree(dates={"I15.BIRT": "13 MAR 1886"}),
+        "Mon arbre dit que Jean Rouxel, le fils de François et Victoire Pichon, est né le 13 mars 1886 à "
+        "Ercé-près-Liffré. Vérifie la date sur son acte de naissance (la source est déjà citée) et corrige-la "
+        "si besoin.",
+        # The record is of 30 March 1886, the tree's day misread; he was born "yesterday", on the 29th.
+        [dict(kind="date", person="I15", event="BIRT", date="29 MAR 1886")],
     ),
 ]
 

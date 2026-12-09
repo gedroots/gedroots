@@ -44,11 +44,36 @@ def aggregate(runs):
     return {name: _mean([get(r) for r in runs]) for name, (get, _) in METRICS.items()}
 
 
+def task_key(task):
+    """T2 before T10."""
+    return (len(task), task)
+
+
+def tier(task):
+    """T1–T5 are the first, easy tasks; T6 on are in the handwritten registers."""
+    return "easy" if int(task[1:]) <= 5 else "hard"
+
+
 def groups(runs):
     out = {}
     for r in runs:
         out.setdefault((r["model"], r["task"]), []).append(r)
-    return out
+    return dict(sorted(out.items(), key=lambda kv: (kv[0][0], task_key(kv[0][1]))))
+
+
+def by_task(runs):
+    """Pass rate of each model on each task, side by side: where the models differ."""
+    models = sorted({r["model"] for r in runs})
+    tasks = sorted({r["task"] for r in runs}, key=task_key)
+    lines = ["| task | " + " | ".join(models) + " |", "|---|" + "---|" * len(models)]
+    for t in tasks + ["easy", "hard"]:
+        cells = []
+        for m in models:
+            rs = [r for r in runs if r["model"] == m and (r["task"] == t or tier(r["task"]) == t)]
+            agg = aggregate(rs) if rs else None
+            cells.append("–" if not agg else f"{_fmt(agg['pass'], 'pct')} ({_fmt(agg['cost'], 'usd')})")
+        lines.append(f"| {t if t in tasks else '**' + t + '**'} | " + " | ".join(cells) + " |")
+    return lines
 
 
 def markdown(meta, runs):
@@ -57,7 +82,7 @@ def markdown(meta, runs):
     head = ["model", "task"] + list(METRICS)
     lines += ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
     by_model = {}
-    for (model, task), rs in sorted(groups(runs).items()):
+    for (model, task), rs in groups(runs).items():
         by_model.setdefault(model, []).extend(rs)
         agg = aggregate(rs)
         lines.append("| " + " | ".join([model, task] + [_fmt(agg[m], METRICS[m][1]) for m in METRICS]) + " |")
@@ -65,6 +90,7 @@ def markdown(meta, runs):
         agg = aggregate(rs)
         lines.append("| " + " | ".join([f"**{model}**", "**all**"] + [f"**{_fmt(agg[m], METRICS[m][1])}**"
                                                                       for m in METRICS]) + " |")
+    lines += ["", "## Pass rate (cost) by task", ""] + by_task(runs)
     lines += ["", "## Failures", ""]
     for r in runs:
         g = r["grade"]

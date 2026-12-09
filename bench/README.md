@@ -11,10 +11,13 @@ grade reads the tree GEDRoots saved: the proposals waiting for review and the re
 
 ## What it is made of
 
-- `world.py`: a fictitious family in three communes of Ille-et-Vilaine, and the civil registers
-  (births, marriages, deaths, 1850–1879) that record it among other invented families, as page
-  images. Everything comes from a fixed seed; nobody in it is real, and the youngest person died
-  in 1960.
+- `world.py`: a fictitious family in four communes of Ille-et-Vilaine, and the civil registers
+  (births, marriages, deaths) that record it among other invented families, as page images. Three
+  communes have printed registers (1850–1879); Ercé-près-Liffré has handwritten ones (1860–1889),
+  in the fuller wording of the later registers (ages, a child born "yesterday") and with names the
+  clerk misspelled. Everything comes from a fixed seed; nobody in it is real, and the youngest
+  person died in 1960.
+- `fonts/`: the three clerks' hands, script fonts under the SIL Open Font License.
 - `archive.py`: a local archive website (`http://127.0.0.1:8765/`) shaped like the register viewers
   agents meet online: communes, registers, one view per address (`?pg=N`), the list of the
   register's images, previous and next. Run it alone to look at it: `python3 -I bench/archive.py`.
@@ -35,6 +38,14 @@ grade reads the tree GEDRoots saved: the proposals waiting for review and the re
 | T3 | correct | check a given name the tree has wrong against the record already cited |
 | T4 | resume | carry on a death search from where the research log stopped (view 31) |
 | T5 | link | the death of a person with no facts, and her parents named in it |
+| T6 | read | a birth in a handwritten register, where the child was born the day before the record |
+| T7 | identify | a birth, with a close homonym earlier the same year (father of the same name, mother's name two letters apart; the father's age and trade differ) |
+| T8 | find | a marriage the tree dates a year and a half too late |
+| T9 | identify | a death where the clerk misspelled her and her husband's names: link her, do not rename her |
+| T10 | correct | a birth date the tree has wrong, against the handwritten record already cited |
+
+T1–T5 are easy for today's models (all pass nearly every time); T6–T10 are where models and
+changes differ. The summary gives each model's pass rate by task, and for the easy and hard tasks.
 
 A task passes when every check passes: the event, its date, its place, and each person linked to
 the right person of the tree (not created again). The report also counts the people a proposal
@@ -45,10 +56,12 @@ would create twice, and in T4 the views the log said were already read.
 ```sh
 cargo build --release -p gedroots --features webkit   # the Archives window
 python3 -I bench/run.py --models sonnet,opus --runs 3   # mise run bench: build, then one run
+python3 -I bench/run.py --models codex:gpt-5.5 --runs 3 # Codex: CODEX_API_KEY, or a ChatGPT sign-in
 python3 -I bench/report.py bench/results/<before> bench/results/<after>
 ```
 
-It needs the `claude` command signed in, Pillow (`pip install pillow`) and, on Linux without a
+It needs the `claude` command signed in (and `codex` for Codex runs: it gets only GEDRoots' tools,
+no shell; it reports tokens, not a price, so its cost column stays empty), Pillow (`pip install pillow`) and, on Linux without a
 display, `Xvfb`. GEDRoots' agent server has a fixed port, so the runs are one at a time and
 GEDRoots must not already be open. A run costs about $0.20 to $3 depending on the task and the
 model. Results go to `bench/results/<date>-<commit>/`; only `summary.md` and `summary.json` are
