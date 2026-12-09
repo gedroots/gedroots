@@ -1504,6 +1504,57 @@ impl ServerHandler for GedrootsMcp {
         .with_instructions(INSTRUCTIONS.to_string())
     }
 
+    /// Every tool call, timed and written to the journal of calls ([`super::journal`]).
+    async fn call_tool(
+        &self,
+        request: rmcp::model::CallToolRequestParams,
+        context: rmcp::service::RequestContext<rmcp::RoleServer>,
+    ) -> Result<rmcp::model::CallToolResponse, rmcp::ErrorData> {
+        let start = std::time::Instant::now();
+        let tool = request.name.to_string();
+        let args: Vec<String> = request.arguments.iter().flat_map(|a| a.keys().cloned()).collect();
+        let detail = super::journal::detailed();
+        let arguments = detail.then(|| serde_json::Value::Object(request.arguments.clone().unwrap_or_default()));
+        let client = context.client_info();
+        let protocol = context.protocol_version().map(|v| v.to_string()).unwrap_or_default();
+        let tcc = rmcp::handler::server::tool::ToolCallContext::new(self, request, context);
+        let response = Self::tool_router().call(tcc).await;
+        let (ok, error, text, images, proposal) = match &response {
+            Ok(rmcp::model::CallToolResponse::Complete(r)) => {
+                let text: String = r.content.iter().filter_map(|c| c.as_text().map(|t| t.text.as_str())).collect();
+                let images = r.content.iter().filter(|c| c.as_image().is_some()).count();
+                let failed = r.is_error == Some(true);
+                let proposal = r
+                    .structured_content
+                    .as_ref()
+                    .and_then(|v| v.get("id"))
+                    .and_then(|v| v.as_str())
+                    .filter(|id| tool.starts_with("propose_") && id.starts_with('P'))
+                    .map(str::to_string);
+                (!failed, failed.then(|| super::journal::mask(&text)), text, images, proposal)
+            }
+            Ok(_) => (true, None, String::new(), 0, None),
+            Err(e) => (false, Some(super::journal::mask(&e.message)), e.message.to_string(), 0, None),
+        };
+        super::journal::write(&super::journal::Entry {
+            time: chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
+            tool,
+            client: client.as_ref().map(|c| c.name.clone()).unwrap_or_default(),
+            client_version: client.as_ref().map(|c| c.version.clone()).unwrap_or_default(),
+            protocol,
+            ms: start.elapsed().as_millis() as u64,
+            ok,
+            error,
+            args,
+            chars: text.chars().count(),
+            images,
+            proposal,
+            arguments,
+            answer: detail.then(|| super::journal::clip(&text)),
+        });
+        response
+    }
+
     /// The tools, without those only the cards call when the host draws none.
     async fn list_tools(
         &self,
