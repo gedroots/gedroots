@@ -498,7 +498,7 @@ impl Workspace {
                 if i > 0 {
                     cx.background_executor().timer(gazetteer::PAUSE).await;
                 }
-                out = cx.background_spawn(async move { gazetteer::search(&q, 5) }).await;
+                out = cx.background_spawn(async move { gazetteer::lookup(&q, 5, None) }).await;
                 if !matches!(&out, Ok(v) if v.is_empty()) {
                     break;
                 }
