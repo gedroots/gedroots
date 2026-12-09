@@ -1340,7 +1340,7 @@ impl GedrootsMcp {
 
     #[tool(
         name = "browse",
-        description = "Browses the archives in GEDRoots' Archives window, in tabs of your own that the user sees (marked ✦), with the user's session: reuse conditions already accepted, their sign-ins. Prefer it to any other browser for archive sites: it reads the viewers and gives the original images (`record_image`). Open a page with `url`, or a lead with `person` and `goal` (opens its where-to-look `link` in the lead's tab); then act in your `tab`: `click` (text or label of a link or button), `field` + `text` (+ `enter`), `back`, or nothing to read it again. Answers once the page has settled: address, title, archive and register, the text (8000 characters from `from`), links, buttons and fields. One action at a time per tab: wait for the answer before the next; use several tabs for several registers. If the user took the tab over, wait for them. Never type a password or anything personal.",
+        description = "Browses the archives in GEDRoots' Archives window, in tabs of your own that the user sees (marked ✦), with the user's session: reuse conditions already accepted, their sign-ins. Prefer it to any other browser for archive sites: it reads the viewers and gives the original images (`record_image`). Open a page with `url`, or a lead with `person` and `goal` (opens its where-to-look `link` in the lead's tab; for an event already sourced, the register its citation points to, to read the record again); then act in your `tab`: `click` (text or label of a link or button), `field` + `text` (+ `enter`), `back`, or nothing to read it again. Answers once the page has settled: address, title, archive and register, the text (8000 characters from `from`), links, buttons and fields. One action at a time per tab: wait for the answer before the next; use several tabs for several registers. If the user took the tab over, wait for them. Never type a password or anything personal.",
         annotations(read_only_hint = false, destructive_hint = false, idempotent_hint = false, open_world_hint = true)
     )]
     async fn browse(
@@ -1348,14 +1348,42 @@ impl GedrootsMcp {
         Parameters(p): Parameters<BrowseParams>,
     ) -> Result<Json<crate::archives::agent::PageRead>, String> {
         use crate::archives::agent::{Browse, LeadAsk};
-        let lead = match (&p.person, p.goal) {
-            (Some(person), Some(goal)) => {
-                let s = self.snapshot(p.tree.as_deref()).await?;
-                let x = person_id(&s, person)?;
-                let spouse = person_opt(&s, p.spouse.as_deref())?;
-                let (_, family) = owner(&s.ged, &x, goal, spouse.as_deref())?;
-                let lead = s.ged.lead(&x, goal, family.as_deref(), current_year())?;
-                let url = match p.where_index {
+        let (mut cited, mut cited_url) = (None::<String>, None::<String>);
+        let lead =
+            match (&p.person, p.goal) {
+                (Some(person), Some(goal)) => {
+                    let s = self.snapshot(p.tree.as_deref()).await?;
+                    let x = person_id(&s, person)?;
+                    let spouse = person_opt(&s, p.spouse.as_deref())?;
+                    let (_, family) = owner(&s.ged, &x, goal, spouse.as_deref())?;
+                    let lead = match s.ged.lead(&x, goal, family.as_deref(), current_year()) {
+                        Ok(lead) => lead,
+                        // Already sourced: the agent comes to read the record again (to check a
+                        // name, a date); open the register the citation points to.
+                        Err(e) => {
+                            let Some(c) = s.ged.cited_record(&x, goal, family.as_deref()) else { return Err(e) };
+                            let lead = gedcom::leads::closed_lead(&s.ged, &x, goal, family.as_deref());
+                            let at = match c.page.is_empty() {
+                                true => String::new(),
+                                false => format!(", at `{}`", c.page),
+                            };
+                            let what = format!(
+                                "the {} of this person is already sourced: {} ({}){at}",
+                                goal.name(),
+                                c.source,
+                                c.source_id
+                            );
+                            let Some(url) = c.link else {
+                                return Err(format!("{what}, with no web page: open the archive's site with `url`"));
+                            };
+                            cited = Some(format!("{what}: opened the register it cites"));
+                            cited_url = Some(url);
+                            lead
+                        }
+                    };
+                    let url = match cited_url.take() {
+                    Some(url) => url,
+                    None => match p.where_index {
                     Some(n) => lead
                         .where_to_look
                         .get(n)
@@ -1372,17 +1400,18 @@ impl GedrootsMcp {
                         .ok_or("no where_to_look entry of this lead has a `link`: open the archive's site with `url`")?
                         .url
                         .clone(),
+                    },
                 };
-                Some(LeadAsk {
-                    url,
-                    key: crate::workspace::lead_key(&lead),
-                    title: crate::workspace::lead_title(&lead),
-                    sosa: lead.sosa,
-                })
-            }
-            (Some(_), None) | (None, Some(_)) => return Err("give a lead's `person` and `goal` together".into()),
-            (None, None) => None,
-        };
+                    Some(LeadAsk {
+                        url,
+                        key: crate::workspace::lead_key(&lead),
+                        title: crate::workspace::lead_title(&lead),
+                        sosa: lead.sosa,
+                    })
+                }
+                (Some(_), None) | (None, Some(_)) => return Err("give a lead's `person` and `goal` together".into()),
+                (None, None) => None,
+            };
         if p.url.is_some() && lead.is_some() {
             return Err("give `url` or a lead, not both".into());
         }
@@ -1410,7 +1439,11 @@ impl GedrootsMcp {
         self.send(p.tree.as_deref(), Request::Browse(Box::new(b), tx))
             .await
             .map_err(|_| "GEDRoots is closing".to_string())?;
-        Ok(Json(rx.await.map_err(|_| "the tab was closed".to_string())??))
+        let mut page = rx.await.map_err(|_| "the tab was closed".to_string())??;
+        if let Some(c) = cited {
+            page.done = Some(c);
+        }
+        Ok(Json(page))
     }
 
     #[tool(

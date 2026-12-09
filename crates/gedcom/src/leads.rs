@@ -1489,6 +1489,61 @@ impl Gedcom {
     }
 }
 
+/// The record already cited for a goal: where to read it again.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CitedRecord {
+    pub source_id: String,
+    /// The source's title.
+    pub source: String,
+    /// The citation's reference in the source (record number, view…).
+    pub page: String,
+    /// Web page of the record (the citation's), or else of its register (the source's).
+    pub link: Option<String>,
+}
+
+impl Gedcom {
+    /// The first citation of the event of `goal` of a person (of the union `family`, for a
+    /// marriage), the one whose lead [`Gedcom::lead`] no longer gives because it is sourced.
+    pub fn cited_record(&self, xref: &str, goal: Goal, family: Option<&str>) -> Option<CitedRecord> {
+        let owner = match goal {
+            Goal::Marriage => family?,
+            _ => xref,
+        };
+        let record = self.get(owner)?;
+        let web = |node: &crate::Node| {
+            node.children_with("OBJE").find_map(|o| {
+                let file = match o.pointer() {
+                    Some(x) => self.get(x)?.child_val("FILE")?,
+                    None => o.child_val("FILE")?,
+                };
+                (file.starts_with("http://") || file.starts_with("https://")).then(|| file.to_string())
+            })
+        };
+        let citations = record
+            .children
+            .iter()
+            .filter(|e| goal.tags().contains(&e.tag.as_str()))
+            .flat_map(|e| e.children_with("SOUR"))
+            .filter_map(|c| Some((c, c.pointer()?)));
+        let mut first = None;
+        for (c, x) in citations {
+            let source = self.get(x);
+            let link = web(c).or_else(|| source.and_then(web));
+            let cited = CitedRecord {
+                source_id: x.to_string(),
+                source: source.and_then(|s| s.child_val("TITL")).unwrap_or_default().to_string(),
+                page: c.child_val("PAGE").unwrap_or_default().to_string(),
+                link,
+            };
+            if cited.link.is_some() {
+                return Some(cited);
+            }
+            first.get_or_insert(cited);
+        }
+        first
+    }
+}
+
 /// A lead whose record is already cited (so no longer computed), to show its research log.
 pub fn closed_lead(g: &Gedcom, xref: &str, goal: Goal, family: Option<&str>) -> Lead {
     let spouse = family
@@ -1516,6 +1571,29 @@ pub fn closed_lead(g: &Gedcom, xref: &str, goal: Goal, family: Option<&str>) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_sourced_event_gives_the_record_it_cites() {
+        let g = Gedcom::parse(
+            "0 HEAD\n1 GEDC\n2 VERS 7.0\n0 @I1@ INDI\n1 NAME Jean /GERNIGON/\n1 BIRT\n2 DATE 1874\n\
+             2 SOUR @S1@\n3 PAGE acte 12, vue 5\n1 FAMS @F1@\n0 @F1@ FAM\n1 HUSB @I1@\n1 MARR\n2 SOUR @S2@\n\
+             0 @S1@ SOUR\n1 TITL Naissances, Gahard\n1 OBJE @O1@\n0 @O1@ OBJE\n1 FILE https://archives.test/gahard-n\n\
+             0 @S2@ SOUR\n1 TITL Mariages, Gahard\n0 TRLR\n",
+        )
+        .unwrap();
+        assert_eq!(
+            g.cited_record("I1", Goal::Birth, None),
+            Some(CitedRecord {
+                source_id: "S1".into(),
+                source: "Naissances, Gahard".into(),
+                page: "acte 12, vue 5".into(),
+                link: Some("https://archives.test/gahard-n".into()),
+            })
+        );
+        let marr = g.cited_record("I1", Goal::Marriage, Some("F1")).unwrap();
+        assert_eq!((marr.source_id.as_str(), marr.link), ("S2", None));
+        assert_eq!(g.cited_record("I1", Goal::Death, None), None);
+    }
 
     const FILE: &str = "0 HEAD
 1 GEDC

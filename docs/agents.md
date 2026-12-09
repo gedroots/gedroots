@@ -302,7 +302,7 @@ viewer page or a quote). Any edit may be proposed on any record, for a Data Qual
 **Correction** in To Review and the evidence is required. The edits:
 
 - **names and events**: `set_name` (given name and/or surname of one of the person's names, the
-  rest of the name kept), `add_name` (another `NAME`, with its `TYPE`, for a variant spelling),
+  rest of the name kept, or the whole name as GEDCOM writes it: `Jean Mathurin /Gernigon/`), `add_name` (another `NAME`, with its `TYPE`, for a variant spelling),
   `set_event` (value such as an occupation, date, place, street address and/or `cause`),
   `add_event` (`OCCU` with its value, `RESI` with its address…), `delete_event`, `set_sex`,
   `set_age` (`AGE`; on a family event, the age of one of the couple), `add_associate` and
