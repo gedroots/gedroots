@@ -495,7 +495,8 @@ themselves are computed, not stored.
   - `NOTE <text>`: why it is planned or ignored;
   - `_GR_LOG`, one per entry, oldest first:
     - `DATE <date>` with `TIME <time>` (UTC): when it was noted;
-    - `_GR_KIND <kind>`: `CLUE` or `HANDOFF`; absent: a search;
+    - `_GR_KIND <kind>`: `CLUE`, `HANDOFF` or `VIEWS` (views of a register an agent opened in the
+      Archives window, noted by GEDRoots itself); absent: a search;
     - `TEXT <text>`: a search: what was searched (archive, register or index, years, names
       tried); a clue: the record found; a handoff: where the lead stands;
     - `_GR_RES <result>`, for a search: `FOUND`, `NONE` or `PARTIAL` (part of what was looked
@@ -505,6 +506,8 @@ themselves are computed, not stored.
     - `_GR_FOR <text>`, `_GR_AGNST <text>`, for a clue: what speaks for it being this person, and
       against;
     - `_GR_NEXT <text>`, for a handoff: the next search to make;
+    - `_GR_VIEWS <views>`, for views: their numbers in the viewer (`2-30, 34`); the entry's `TEXT`
+      names the archive, register and call number, `WWW` the last view;
     - `_GR_AGENT <name>`: noted by an AI agent (its name, such as `Claude Code`); absent: by the
       user.
 
@@ -521,6 +524,7 @@ themselves are computed, not stored.
 2 TAG _GR_FOR https://github.com/gedroots/gedroots/blob/main/docs/extensions.md#_gr_task
 2 TAG _GR_AGNST https://github.com/gedroots/gedroots/blob/main/docs/extensions.md#_gr_task
 2 TAG _GR_NEXT https://github.com/gedroots/gedroots/blob/main/docs/extensions.md#_gr_task
+2 TAG _GR_VIEWS https://github.com/gedroots/gedroots/blob/main/docs/extensions.md#_gr_task
 0 @I4@ INDI
 1 _GR_TASK DEAT
 2 _GR_STAT PLANNED
@@ -541,6 +545,14 @@ themselves are computed, not stored.
 3 WWW https://archives.manche.fr/ark:/…
 3 _GR_FOR Same name, widower of a Rose
 3 _GR_AGNST Aged 50, about ten years younger than our Jean
+3 _GR_AGENT Claude Code
+2 _GR_LOG
+3 DATE 3 NOV 2026
+4 TIME 20:38:44
+3 _GR_KIND VIEWS
+3 TEXT Archives de la Manche · Décès 1853–1862 · 3E 502/8
+3 _GR_VIEWS 12-31, 40
+3 WWW https://archives.manche.fr/ark:/…
 3 _GR_AGENT Claude Code
 2 _GR_LOG
 3 DATE 3 NOV 2026

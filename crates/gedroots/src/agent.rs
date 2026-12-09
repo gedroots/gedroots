@@ -95,8 +95,8 @@ pub struct Activity {
 
 #[derive(Clone, Debug)]
 pub enum Doing {
-    /// Reads where the research stands.
-    Resume,
+    /// Reads where the research stands (of one person: their id).
+    Resume(Option<String>),
     /// Reads a person's sheet (id).
     ReadsPerson(String),
     /// Searches the tree's sources.
@@ -111,12 +111,29 @@ pub enum Doing {
         kind: NoteKind,
         text: String,
     },
-    /// Proposes a record, a correction or a chapter.
-    ProposesVitalRecord,
+    /// Opened a view in its Archives tab.
+    Browses(Viewed),
+    /// Proposes a record (the keys of the leads it answers), a correction or a chapter.
+    ProposesVitalRecord(Vec<String>),
     ProposesChange,
     ProposesChapter,
     /// Reads the Data Quality issues.
     ReadsQuality,
+}
+
+/// A page an agent read in its Archives tab, for the lead's research log
+/// ([`gedcom::leads::LogKind::Views`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Viewed {
+    /// The lead of the tab (`owner|GOAL`), when the agent opened it for one.
+    pub lead: Option<String>,
+    /// The archive, register and call number, as the address field names them.
+    pub register: String,
+    /// What kind of register its title says (births, marriages, deaths), when it says one.
+    pub goal: Option<gedcom::leads::Goal>,
+    /// The view's number in the viewer.
+    pub view: Option<u32>,
+    pub url: String,
 }
 
 /// What an agent notes in a lead's log.

@@ -57,6 +57,7 @@ mod review_change;
 mod saved;
 mod settings;
 pub(crate) mod tour;
+mod trail;
 mod tree;
 mod version_history;
 mod visualizations;

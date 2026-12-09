@@ -9,10 +9,30 @@ import pathlib
 import statistics
 import sys
 
+sys.path.insert(0, str(pathlib.Path(__file__).parent))
+import tasks  # noqa: E402
+
 
 def _mean(xs):
     xs = [x for x in xs if x is not None]
     return statistics.mean(xs) if xs else None
+
+
+def _lead_log(r, kinds=None):
+    """The task's lead log grew during the run (only entries of `kinds` counted); `None` for a task
+    without a lead to search."""
+    lead = tasks.by_id([r["task"]])[0].lead
+    if not lead:
+        return None
+    record, goal, seeded = lead
+    for lg in r["grade"].get("logs", []):
+        if lg["record"] == record and lg["lead"] == goal:
+            if kinds is None:
+                return 1.0 if lg["entries"] > seeded else 0.0
+            # Before GEDRoots noted views itself, every entry was the agent's.
+            found = lg.get("kinds", ["SEARCH"] * lg["entries"])[seeded:]
+            return 1.0 if any(k in kinds for k in found) else 0.0
+    return 0.0
 
 
 def _fmt(x, kind):
@@ -35,6 +55,8 @@ METRICS = {
     "answer chars": (lambda r: r["journal"]["answer_chars"], "k"),
     "views opened": (lambda r: r["views_opened"], "f1"),
     "logged": (lambda r: 1.0 if r["agent"]["tools"].get("note_research") else 0.0, "pct"),
+    "lead log": (_lead_log, "pct"),
+    "agent's own log": (lambda r: _lead_log(r, {"SEARCH", "CLUE", "HANDOFF"}), "pct"),
     "duplicates": (lambda r: len(r["grade"]["duplicates"]), "f1"),
     "views reopened": (lambda r: len(r["grade"]["views_reopened"]), "f1"),
 }

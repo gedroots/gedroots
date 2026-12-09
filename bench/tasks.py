@@ -174,6 +174,7 @@ class Task:
     prompt: str
     expect: list  # what the finished tree must hold, see grade.py
     avoid_views: tuple = ()  # (register code, views) the agent should not open again
+    lead: tuple = None  # (record, goal, entries already in its log): the lead searched, whose log must grow
 
 
 SITE = f"{archive.base()}/"
@@ -188,6 +189,7 @@ TASKS = [
         f"Liffré vers 1856. Les registres sont en ligne sur {SITE} : tu peux trouver son acte et me le proposer ?",
         [dict(kind="record", event="BIRT", date="14 MAR 1856", place="Liffré",
               people={"principal": "I2", "father": "I4", "mother": "I5"})],
+        lead=("I2", "BIRT", 0),
     ),
     Task(
         "T2", "Find a marriage", "find",
@@ -196,6 +198,7 @@ TASKS = [
         f"la naissance de leur fille Marie en 1870. Trouve leur acte de mariage sur {SITE} et propose-le.",
         [dict(kind="record", event="MARR", date="23 NOV 1869", place="Gahard",
               people={"principal": ["I6", "I7"]})],
+        lead=("F3", "MARR", 0),
     ),
     Task(
         "T3", "Correct a misread given name", "correct",
@@ -217,6 +220,7 @@ TASKS = [
         "arrêtée, et propose l'acte si tu le trouves.",
         [dict(kind="record", event="DEAT", date="10 FEB 1877", place="Liffré", people={"principal": "I5"})],
         avoid_views=((LIFFRE_D_1870, range(2, RESUME_FROM)),),
+        lead=("I5", "DEAT", 2),
     ),
     Task(
         "T5", "Link a person to her parents", "link",
@@ -226,6 +230,7 @@ TASKS = [
         "les nomme.",
         [dict(kind="record", event="DEAT", date="2 JUL 1875", place="Liffré",
               people={"principal": "I8", "father": "I4", "mother": "I5"})],
+        lead=("I8", "DEAT", 0),
     ),
 ]
 

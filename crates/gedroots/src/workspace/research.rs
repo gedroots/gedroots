@@ -43,6 +43,8 @@ pub(super) struct ResearchState {
     pub handoff_open: bool,
     /// Only the leads of this group (scope bar); `None`: all of them.
     pub status: Option<Group>,
+    /// Views each agent read before naming their lead ([`super::trail`]).
+    pub unplaced: std::collections::HashMap<String, Vec<crate::agent::Viewed>>,
 }
 
 /// An agent's last tool call: shown while it is recent.
@@ -72,6 +74,7 @@ impl Default for ResearchState {
             status: None,
             menu_lead: Rc::default(),
             live: Default::default(),
+            unplaced: Default::default(),
         }
     }
 }
@@ -251,12 +254,12 @@ impl Workspace {
         use crate::agent::{Doing, NoteKind};
         let name = |x: &str| self.doc.as_ref().map(|d| d.ged.person_ref(x).name).unwrap_or_default();
         let person = match &a.doing {
-            Doing::ReadsPerson(x) => Some(x.clone()),
+            Doing::ReadsPerson(x) | Doing::Resume(Some(x)) => Some(x.clone()),
             Doing::Notes { lead, .. } => lead.split('|').next().map(str::to_string),
             _ => None,
         };
         let (text, lead) = match a.doing {
-            Doing::Resume => (t!("research.activity.resume"), None),
+            Doing::Resume(_) => (t!("research.activity.resume"), None),
             Doing::ReadsPerson(x) => (t!("research.activity.person", name = name(&x)), None),
             Doing::SearchesSources(q) => (t!("research.activity.sources", query = q), None),
             Doing::MatchesPeople => (t!("research.activity.match"), None),
@@ -270,7 +273,12 @@ impl Workspace {
                 },
                 Some(lead),
             ),
-            Doing::ProposesVitalRecord => (t!("research.activity.vital_record"), None),
+            Doing::ProposesVitalRecord(leads) => (t!("research.activity.vital_record"), leads.into_iter().next()),
+            Doing::Browses(v) => {
+                let (what, lead) = (v.register.clone(), v.lead.clone());
+                self.agent_viewed(&a.agent, v, cx);
+                (t!("research.activity.browse", what = what), lead)
+            }
             Doing::ProposesChange => (t!("research.activity.change"), None),
             Doing::ProposesChapter => (t!("research.activity.chapter"), None),
             Doing::ReadsQuality => (t!("research.activity.quality"), None),
@@ -278,6 +286,7 @@ impl Workspace {
         // When it notes on a lead, the sidebar names the lead (“Death of …”).
         let about = lead.as_ref().and_then(|k| self.lead(k)).map(lead_title);
         let at = std::time::Instant::now();
+        let agent = a.agent.clone();
         let entry = self.research.live.entry(a.agent).or_insert(Live {
             lead: None,
             person: None,
@@ -292,8 +301,9 @@ impl Workspace {
             entry.person = person;
         }
         // It stays on its lead until it notes something on another one.
-        if lead.is_some() {
-            entry.lead = lead;
+        if let Some(key) = lead {
+            entry.lead = Some(key.clone());
+            self.place_views(&agent, &key, cx);
         }
         cx.notify();
         // Shown as stopped once it has been quiet for a while.
@@ -1110,6 +1120,7 @@ impl Workspace {
             LogKind::Search => result_icon(s.result),
             LogKind::Clue => (IconName::Diamond, theme::warn()),
             LogKind::Handoff => (IconName::ArrowRight, theme::muted()),
+            LogKind::Views => (IconName::Eye, theme::muted()),
         };
         let date = if s.date.is_empty() { String::new() } else { Date::parse(&s.date).display() };
         let mut meta: Vec<String> = Vec::new();
@@ -1125,6 +1136,12 @@ impl Workspace {
                 }
                 .into_owned(),
             );
+        }
+        if s.kind == LogKind::Views {
+            meta.push(match s.views.is_empty() {
+                true => t!("research.views_opened").into_owned(),
+                false => t!("research.views", views = s.views.replace('-', "–")).into_owned(),
+            });
         }
         for v in [&s.note, &s.evidence_for, &s.against, &s.next] {
             if !v.is_empty() {

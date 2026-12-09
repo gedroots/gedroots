@@ -93,6 +93,105 @@ pub struct PageRead {
     /// The page was still changing when the answer was given: read it again before acting.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub loading: bool,
+    /// The lead of the tab (`owner|GOAL`), for its research log: not sent to the agent.
+    #[serde(skip)]
+    #[schemars(skip)]
+    pub lead: Option<String>,
+}
+
+impl PageRead {
+    /// The view this page shows, for the research log of the lead it is read for: `None` when it
+    /// is not a numbered view of a register (a home page, a search form).
+    pub fn viewed(&self) -> Option<crate::agent::Viewed> {
+        let view = view_number(&self.fields, &self.url)?;
+        let register = self.register.as_deref().unwrap_or("").trim();
+        let detail = self.detail.as_deref().map(without_view).unwrap_or_default();
+        let parts: Vec<&str> =
+            [self.archive.trim(), register, detail.trim()].into_iter().filter(|p| !p.is_empty()).collect();
+        if parts.is_empty() {
+            return None;
+        }
+        Some(crate::agent::Viewed {
+            lead: self.lead.clone(),
+            register: parts.join(" · "),
+            goal: register_goal(&format!("{register} {}", self.title)),
+            view: Some(view),
+            url: self.url.clone(),
+        })
+    }
+}
+
+/// Words that name the number of a view in a viewer's field or address.
+const VIEW_WORDS: [&str; 9] = ["vue", "view", "page", "image", "img", "bild", "imagen", "folio", "pg"];
+
+/// The number of the view shown: the viewer's page field (“31” in “/ 342”, or labelled as a view),
+/// else the address (`?pg=31`, `?vue=31`).
+fn view_number(fields: &[Field], url: &str) -> Option<u32> {
+    let number = |v: &str| v.trim().parse::<u32>().ok().filter(|n| *n > 0);
+    let of = |f: &&Field| {
+        let l = f.label.to_lowercase();
+        let total = l.split('/').nth(1).is_some_and(|t| t.split_whitespace().next().and_then(number).is_some());
+        total || VIEW_WORDS.iter().any(|w| l.split(|c: char| !c.is_alphanumeric()).any(|x| x == *w))
+    };
+    if let Some(n) = fields.iter().filter(of).find_map(|f| number(&f.value)) {
+        return Some(n);
+    }
+    let u = url::Url::parse(url).ok()?;
+    u.query_pairs()
+        .find(|(k, _)| VIEW_WORDS.contains(&k.to_lowercase().as_str()) || k == "p")
+        .and_then(|(_, v)| number(&v))
+}
+
+/// A title's detail without its view (“vue 31”, “31/342”), so that every view of a register has
+/// the same name.
+fn without_view(detail: &str) -> String {
+    detail
+        .split(" · ")
+        .filter(|part| {
+            let l = part.to_lowercase();
+            let words: Vec<&str> = l.split_whitespace().collect();
+            let numbers = |w: &str| w.split('/').all(|n| n.trim().parse::<u32>().is_ok());
+            !(words.iter().all(|w| numbers(w))
+                || (words.len() == 2 && VIEW_WORDS.contains(&words[0]) && numbers(words[1])))
+        })
+        .collect::<Vec<_>>()
+        .join(" · ")
+}
+
+/// The kind of record a register's title names, when it names one only (not “Births, marriages,
+/// deaths”): births and baptisms, marriages, deaths and burials, in the Atlas' main languages.
+pub fn register_goal(title: &str) -> Option<gedcom::leads::Goal> {
+    use gedcom::leads::Goal;
+    let t = gedcom::sort_key(title);
+    let has = |words: &[&str]| words.iter().any(|w| t.contains(w));
+    let kinds = [
+        (
+            Goal::Birth,
+            has(&[
+                "naiss", "birth", "bapt", "tauf", "geburt", "nacim", "bautis", "nasc", "battes", "nati ", "geboort",
+                "doop", "fodd", "fodte", "chrzt", "urodz",
+            ]),
+        ),
+        (
+            Goal::Marriage,
+            has(&[
+                "mariag", "marriag", "heirat", "trau", "matrimon", "casament", "huwelijk", "vigde", "gift", "malzen",
+                "slub",
+            ]),
+        ),
+        (
+            Goal::Death,
+            has(&[
+                "deces", "death", "burial", "sepult", "inhum", "sterb", "tote", "begrab", "defunc", "entierr", "obit",
+                "morti", "overlijd", "begraaf", "doda", "begrav", "zgon", "pochow",
+            ]),
+        ),
+    ];
+    let mut found = kinds.iter().filter(|(_, hit)| *hit).map(|(g, _)| *g);
+    match (found.next(), found.next()) {
+        (Some(g), None) => Some(g),
+        _ => None,
+    }
 }
 
 fn is_zero(n: &usize) -> bool {
@@ -522,6 +621,7 @@ impl Archives {
         let Some(tab) = self.tabs.iter_mut().find(|t| t.id == id) else { return false };
         let name = tab_name(id);
         let place = Place::of(&tab.url, &tab.title);
+        let lead = tab.lead.as_ref().map(|l| l.key.clone());
         let Some(agent) = tab.agent.as_mut() else { return false };
         let Some(Pending::Read { polls, from, last, .. }) = agent.pending.as_mut() else { return false };
         *polls += 1;
@@ -531,7 +631,7 @@ impl Archives {
             let Some(Pending::Read { reply, done, failed, from, .. }) = agent.pending.take() else { return false };
             agent.doing = SharedString::default();
             let answer = match last {
-                Some(raw) => Ok(page_read(name, *raw, place, from, done, failed, true)),
+                Some(raw) => Ok(PageRead { lead, ..page_read(name, *raw, place, from, done, failed, true) }),
                 None => Err(format!("the page of tab {name} does not answer (still loading): try again")),
             };
             let _ = reply.send(answer);
@@ -556,6 +656,7 @@ impl Archives {
             tab.title = raw.title.clone();
         }
         let place = Place::of(&tab.url, &tab.title);
+        let lead = tab.lead.as_ref().map(|l| l.key.clone());
         let Some(agent) = tab.agent.as_mut() else { return };
         let Some(Pending::Read { last, .. }) = agent.pending.as_mut() else { return };
         let settled = raw.settled(last.as_deref());
@@ -566,7 +667,7 @@ impl Archives {
         let Some(Pending::Read { reply, from, done, failed, .. }) = agent.pending.take() else { return };
         agent.doing = SharedString::default();
         agent._watch = None;
-        let _ = reply.send(Ok(page_read(name, raw, place, from, done, failed, false)));
+        let _ = reply.send(Ok(PageRead { lead, ..page_read(name, raw, place, from, done, failed, false) }));
         cx.notify();
     }
 
@@ -809,6 +910,7 @@ fn page_read(
         buttons: raw.buttons,
         fields: raw.fields,
         loading,
+        lead: None,
     }
 }
 
@@ -862,7 +964,24 @@ fn captured(
 
 #[cfg(test)]
 mod tests {
-    use super::{RawRead, captured, tab_id};
+    use super::{Field, RawRead, captured, register_goal, tab_id, view_number, without_view};
+    use gedcom::leads::Goal;
+
+    #[test]
+    fn the_view_shown_and_its_register() {
+        let field = |label: &str, value: &str| Field { label: label.into(), value: value.into() };
+        // The viewer's page field, “/ 342”, else the address.
+        assert_eq!(view_number(&[field("Vue / 342", "31")], "http://x/r"), Some(31));
+        assert_eq!(view_number(&[field("Rechercher", "Rouxel")], "http://x/r?pg=7"), Some(7));
+        assert_eq!(view_number(&[field("Rechercher", "12")], "http://x/communes"), None);
+        assert_eq!(without_view("LIF_D_1870 · Liffré · vue 31"), "LIF_D_1870 · Liffré");
+        assert_eq!(without_view("3E 502/8 · 31/342"), "3E 502/8");
+        assert_eq!(register_goal("Décès 1870–1879"), Some(Goal::Death));
+        assert_eq!(register_goal("Baptêmes, 1780-1792"), Some(Goal::Birth));
+        assert_eq!(register_goal("Mariages 1860–1869"), Some(Goal::Marriage));
+        assert_eq!(register_goal("Naissances, mariages, décès 1793-1802"), None);
+    }
+
     use gpui_kit::ImageFormat;
 
     /// What is left out of an answer must not be required by its schema (MCP clients check it).
