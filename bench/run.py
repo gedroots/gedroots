@@ -113,6 +113,69 @@ def claude_args(model, system, max_turns):
     return args
 
 
+def is_codex(model):
+    """`codex` (its default model) or `codex:<model>` runs OpenAI's Codex CLI instead of Claude Code."""
+    return model == "codex" or model.startswith("codex:")
+
+
+def codex_home(run_dir, model, system):
+    """A Codex configuration of its own for the run: GEDRoots' tools approved, no shell, no web, no
+    image viewer, so that the agent has GEDRoots' tools only, like Claude Code in the bench."""
+    home = run_dir / "codex"
+    home.mkdir()
+    name = model.partition(":")[2]
+    lines = [f'model = "{name}"'] if name else []
+    lines += ['approval_policy = "never"', 'sandbox_mode = "read-only"', 'web_search = "disabled"']
+    if system == "lean":
+        lines.append(f"developer_instructions = {json.dumps(LEAN)}")
+    lines += ["", "[features]", "shell_tool = false", "view_image = false", "",
+              "[mcp_servers.gedroots]", f'url = "http://127.0.0.1:{MCP_PORT}/mcp"',
+              'bearer_token_env_var = "GEDROOTS_BENCH_TOKEN"', 'default_tools_approval_mode = "approve"',
+              # Wait for GEDRoots' tools before the first turn, rather than start without them.
+              "required = true", "startup_timeout_sec = 30", "tool_timeout_sec = 180"]
+    (home / "config.toml").write_text("\n".join(lines) + "\n")
+    # A ChatGPT sign-in is reused; otherwise CODEX_API_KEY must be set.
+    own = pathlib.Path(os.environ.get("CODEX_HOME", pathlib.Path.home() / ".codex")) / "auth.json"
+    if own.exists():
+        shutil.copy(own, home / "auth.json")
+    return home
+
+
+def codex_args(run_dir):
+    return ["codex", "exec", "--json", "--skip-git-repo-check", "--ephemeral", "--ignore-rules", "-C", str(run_dir / "cwd")]
+
+
+def codex_metrics(path):
+    """What Codex's JSONL events say, in the shape of `transcript_metrics`. Codex gives tokens, not a
+    price: the cost stays empty."""
+    m = dict(cost_usd=None, turns=0, duration_s=None, input_tokens=0, output_tokens=0, tool_calls=0,
+             tool_errors=0, tools={}, answer="", stop=None)
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        try:
+            e = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        kind = e.get("type")
+        item = e.get("item") or {}
+        if kind == "item.completed" and item.get("type") == "mcp_tool_call":
+            tool = item.get("tool") or "?"
+            m["tools"][tool] = m["tools"].get(tool, 0) + 1
+            m["tool_calls"] += 1
+            if item.get("status") == "failed" or item.get("error"):
+                m["tool_errors"] += 1
+        elif kind == "item.completed" and item.get("type") == "agent_message":
+            m["answer"] = item.get("text") or ""
+            m["turns"] += 1
+        elif kind == "turn.completed":
+            u = e.get("usage") or {}
+            m["input_tokens"] += u.get("input_tokens", 0)
+            m["output_tokens"] += u.get("output_tokens", 0)
+            m["stop"] = "success"
+        elif kind == "turn.failed":  # "error" events are retries Codex recovers from
+            m["stop"] = "error: " + json.dumps(e.get("error") or e.get("message"), ensure_ascii=False)[:300]
+    return m
+
+
 def transcript_metrics(path):
     """What the agent's transcript says: cost, turns, time, tokens, tool calls and failures."""
     m = dict(cost_usd=None, turns=None, duration_s=None, input_tokens=0, output_tokens=0, tool_calls=0,
@@ -166,7 +229,7 @@ def journal_metrics(path):
 
 
 def run_one(task, model, n, out, app, disp, system, max_turns, timeout):
-    run_dir = out / f"{task.id}-{model}-{n}"
+    run_dir = out / f"{task.id}-{model.replace(':', '_')}-{n}"
     if (run_dir / "result.json").exists():
         return json.loads((run_dir / "result.json").read_text())
     if run_dir.exists():
@@ -181,12 +244,19 @@ def run_one(task, model, n, out, app, disp, system, max_turns, timeout):
         with open(run_dir / "transcript.jsonl", "w") as o, open(run_dir / "claude.err", "w") as e:
             empty = run_dir / "cwd"
             empty.mkdir()
+            if is_codex(model):
+                args = codex_args(run_dir) + [task.prompt]
+                env = dict(os.environ, CODEX_HOME=str(codex_home(run_dir, model, system)), GEDROOTS_BENCH_TOKEN=TOKEN)
+            else:
+                args, env = claude_args(model, system, max_turns) + [task.prompt], None
+            started = time.time()
             try:
-                subprocess.run(claude_args(model, system, max_turns) + [task.prompt], cwd=empty, stdout=o, stderr=e,
-                               timeout=timeout, check=False)
+                subprocess.run(args, cwd=empty, stdin=subprocess.DEVNULL, stdout=o, stderr=e, env=env, timeout=timeout,
+                               check=False)
                 timed_out = False
             except subprocess.TimeoutExpired:
                 timed_out = True
+            agent_s = round(time.time() - started, 1)
         time.sleep(4)  # GEDRoots saves once the tree has settled for a second
         if disp and shutil.which("import"):
             subprocess.run(["import", "-display", disp, "-window", "root", str(run_dir / "screen.png")],
@@ -197,8 +267,10 @@ def run_one(task, model, n, out, app, disp, system, max_turns, timeout):
     g = grade.grade(task, tree.read_text(encoding="utf-8"), views)
     result = dict(task=task.id, family=task.family, model=model, run=n, system=system, timed_out=timed_out,
                   wall_s=round(time.time() - t0, 1), grade=g, views_opened=len(views), views=views,
-                  agent=transcript_metrics(run_dir / "transcript.jsonl"),
+                  agent=(codex_metrics if is_codex(model) else transcript_metrics)(run_dir / "transcript.jsonl"),
                   journal=journal_metrics(run_dir / "agent-calls.jsonl"))
+    if result["agent"]["duration_s"] is None:  # Codex does not say how long it took
+        result["agent"]["duration_s"] = agent_s
     (run_dir / "result.json").write_text(json.dumps(result, ensure_ascii=False, indent=2))
     a = result["agent"]
     print(f"{task.id} {model} #{n}: {'PASS' if g['passed'] else 'fail'} {g['points']}/{g['total']}, "
@@ -210,7 +282,7 @@ def regrade(out):
     """Grades the runs of a results folder again (after a change to the grade), from their saved trees."""
     summary = json.loads((out / "summary.json").read_text())
     for r in summary["runs"]:
-        run_dir = out / f"{r['task']}-{r['model']}-{r['run']}"
+        run_dir = out / f"{r['task']}-{r['model'].replace(':', '_')}-{r['run']}"
         task = tasks.by_id([r["task"]])[0]
         views = [tuple(v) for v in r.get("views", [])]
         g = grade.grade(task, (run_dir / "tree.ged").read_text(encoding="utf-8"), views)
@@ -226,7 +298,8 @@ def regrade(out):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--tasks", default="", help="comma-separated task ids (default: all)")
-    ap.add_argument("--models", default="sonnet", help="comma-separated claude models (sonnet, opus…)")
+    ap.add_argument("--models", default="sonnet",
+                    help="comma-separated models: Claude Code's (sonnet, opus…), or codex / codex:<model> for Codex")
     ap.add_argument("--runs", type=int, default=1)
     ap.add_argument("--app", default=str(ROOT / "target" / "release" / "gedroots"))
     ap.add_argument("--label", default="", help="name of the results folder (default: git commit)")

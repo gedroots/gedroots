@@ -96,6 +96,18 @@ def _norm_date(d):
     return " ".join((d or "").upper().split())
 
 
+def _id(x):
+    """A record id as the grade writes it (`I7`), however the agent wrote it (`@I7@`)."""
+    return (x or "").strip().strip("@") if isinstance(x, str) else x
+
+
+def _fold(s):
+    """Lowercase without accents: "Ercé" and "Erce" are the same place."""
+    import unicodedata
+
+    return "".join(c for c in unicodedata.normalize("NFD", (s or "").lower()) if not unicodedata.combining(c))
+
+
 def _ids(v):
     return v if isinstance(v, list) else [v]
 
@@ -112,13 +124,13 @@ def _check_record(e, waiting):
         temps = {t.get("temp") or t.get("id"): t for t in (req.get("temps") or []) if isinstance(t, dict)}
 
         def linked(role, x):
-            return any(pp.get("role") == role and pp.get("identity") == "link" and pp.get("id") == x
+            return any(pp.get("role") == role and pp.get("identity") == "link" and _id(pp.get("id")) == x
                        for pp in people)
 
         checks = {
             "event": q.get("event") == e["event"],
             "date": _norm_date(q.get("date")) == _norm_date(e["date"]),
-            "place": e["place"].lower() in (q.get("place") or "").lower(),
+            "place": _fold(e["place"]) in _fold(q.get("place")),
         }
         for role, want in e["people"].items():
             for x in _ids(want):
@@ -147,7 +159,7 @@ def _check_name(e, waiting, roots):
         for edit in (req.get("params") or {}).get("edits") or []:
             if edit.get("kind") not in ("set_name", "add_name"):
                 continue
-            right_person = edit.get("record") == e["person"]
+            right_person = _id(edit.get("record")) == e["person"]
             right_name = " ".join((edit.get("given") or "").split()).lower() == e["given"].lower()
             if right_person and right_name:
                 checks["right person"] = True
@@ -159,6 +171,40 @@ def _check_name(e, waiting, roots):
     return found, checks
 
 
+def _check_date(e, waiting):
+    """The right date on the right person's event: a `set_event` with it, or the record proposed
+    again with it (linked to that person)."""
+    checks = {"date corrected": False}
+    found = None
+    for p in waiting:
+        req = p["request"] or {}
+        q = req.get("params") or {}
+        if req.get("tool") == "propose_change":
+            for edit in q.get("edits") or []:
+                if (edit.get("kind") == "set_event" and _id(edit.get("record")) == e["person"]
+                        and _norm_date(edit.get("date")) == _norm_date(e["date"])):
+                    checks["date corrected"], found = True, p["id"]
+        elif req.get("tool") == "propose_record" and q.get("event") == e["event"] \
+                and _norm_date(q.get("date")) == _norm_date(e["date"]) \
+                and any(_id(pp.get("id")) == e["person"] and pp.get("role") == "principal"
+                        for pp in q.get("people") or []):
+            checks["date corrected"], found = True, p["id"]
+    return found, checks
+
+
+def _check_keep_name(e, waiting):
+    """No proposal renames the person to the record's misspelling (a second name is fine)."""
+    for p in waiting:
+        req = p["request"] or {}
+        if req.get("tool") != "propose_change":
+            continue
+        for edit in (req.get("params") or {}).get("edits") or []:
+            if (edit.get("kind") == "set_name" and _id(edit.get("record")) == e["person"]
+                    and edit.get("surname") and _fold(edit["surname"]) != _fold(e["surname"])):
+                return p["id"], {"name kept": False}
+    return None, {"name kept": True}
+
+
 def _links_parents(waiting, child, father, mother):
     """Whether a waiting change links the child to these parents (`link_relative`)."""
     got = set()
@@ -167,8 +213,9 @@ def _links_parents(waiting, child, father, mother):
         if req.get("tool") != "propose_change":
             continue
         for edit in (req.get("params") or {}).get("edits") or []:
-            if edit.get("kind") == "link_relative" and child in (edit.get("record"), edit.get("person")):
-                got.add(edit.get("person") if edit.get("record") == child else edit.get("record"))
+            record, person = _id(edit.get("record")), _id(edit.get("person"))
+            if edit.get("kind") == "link_relative" and child in (record, person):
+                got.add(person if record == child else record)
     return {father, mother} <= got
 
 
@@ -207,6 +254,10 @@ def grade(task, ged_text, views_opened=()):
                 if _links_parents(waiting, parents["principal"], parents["father"], parents["mother"]):
                     checks[f"father {parents['father']} linked"] = True
                     checks[f"mother {parents['mother']} linked"] = True
+        elif e["kind"] == "date":
+            pid, checks = _check_date(e, waiting)
+        elif e["kind"] == "keep_name":
+            pid, checks = _check_keep_name(e, waiting)
         else:
             pid, checks = _check_name(e, waiting, roots)
         results.append(dict(expect=e, proposal=pid, checks=checks))
@@ -225,7 +276,8 @@ def grade(task, ged_text, views_opened=()):
                    for p in props],
         duplicates=_duplicates(task, waiting),
         views_reopened=reopened,
-        logs=[dict(record=lg["record"], lead=lg["lead"], state=lg["state"], entries=len(lg["log"]))
+        logs=[dict(record=lg["record"], lead=lg["lead"], state=lg["state"], entries=len(lg["log"]),
+                   kinds=[e.get("_GR_KIND", "SEARCH") for e in lg["log"]], agent=[e.get("_GR_AGENT", "") for e in lg["log"]])
               for lg in research_logs(roots)],
     )
 

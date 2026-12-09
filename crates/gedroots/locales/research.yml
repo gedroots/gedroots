@@ -105,6 +105,12 @@ research.result.nothing:
 research.result.partial:
   en: Partly
   fr: En partie
+research.views:
+  en: "Views %{views}"
+  fr: "Vues %{views}"
+research.views_opened:
+  en: Views opened
+  fr: Vues ouvertes
 research.searched:
   en: Searched
   fr: Recherché
@@ -270,6 +276,9 @@ research.activity.clue:
 research.activity.handoff:
   en: "Handed over: %{text}"
   fr: "A passé la main : %{text}"
+research.activity.browse:
+  en: "Reads %{what}"
+  fr: "Lit %{what}"
 research.activity.vital_record:
   en: Proposes a record
   fr: Propose un acte

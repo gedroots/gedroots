@@ -1,5 +1,10 @@
-"""The bench's world: a fictitious family in three real communes of Ille-et-Vilaine, the civil
+"""The bench's world: a fictitious family in four real communes of Ille-et-Vilaine, the civil
 registers that record it among other, invented families, and the images of their pages.
+
+Three communes have registers in a clean printed italic (1850-1879). The fourth, Ercé-près-Liffré,
+has handwritten ones (1860-1889), written by three clerks in turn, in the fuller wording of the
+later registers (ages, the declarant, a birth "yesterday"), where the clerk also misspells names:
+they are for the tasks that test reading.
 
 Everything is generated from a seed, so every run sees the same registers. Nobody in it is real
 and nobody can be living (the youngest person died in 1960).
@@ -17,6 +22,13 @@ DECADES = [1850, 1860, 1870]
 KINDS = {"N": "Naissances", "M": "Mariages", "D": "Décès"}
 PER_PAGE = {"N": 4, "M": 2, "D": 4}
 PER_YEAR = {"N": 24, "M": 7, "D": 18}
+
+# The handwritten registers: a fourth commune, its decades, and fewer, longer records per page.
+ERCE = "Ercé-près-Liffré"
+HAND = {ERCE: [1860, 1870, 1880]}
+HAND_PER_PAGE = {"N": 3, "M": 2, "D": 3}
+HAND_PER_YEAR = {"N": 20, "M": 6, "D": 15}
+ALL_COMMUNES = COMMUNES + list(HAND)
 
 MALE = ["Jean", "Pierre", "Joseph", "François", "Julien", "Mathurin", "René", "Louis", "Jacques", "Guillaume",
         "Gilles", "Michel", "Yves", "Olivier", "Jean-Baptiste", "Victor", "Auguste", "Ange"]
@@ -113,6 +125,12 @@ FAMILY = {
     "jean_g": P("Jean", "Gernigon", "M"),
     "jean_mathurin": P("Jean Mathurin", "Gernigon", "M"),
     "louise": P("Louise", "Rouxel", "F"),
+    # In Ercé-près-Liffré (handwritten registers).
+    "francois": P("François", "Rouxel", "M", job="cultivateur", born=1853),
+    "victoire": P("Victoire", "Pichon", "F", job="ménagère", born=1858),
+    "julien": P("Julien", "Rouxel", "M"),
+    "anne_marie": P("Anne-Marie", "Rouxel", "F"),
+    "jean_r": P("Jean", "Rouxel", "M"),
 }
 
 # The records of the family in the bench's registers: (kind, commune, date, details).
@@ -126,11 +144,34 @@ FAMILY_RECORDS = [
     ("N", "Gahard", datetime.date(1874, 5, 9), dict(child="jean_mathurin", father="joseph", mother="perrine", village="au bourg")),
     ("D", "Liffré", datetime.date(1875, 7, 2), dict(dead="marie_r", age=17, father="pierre", mother="jeanne", village="à la Touche")),
     ("D", "Liffré", datetime.date(1877, 2, 10), dict(dead="jeanne", age=46, spouse="pierre", village="à la Touche")),
+    # Ercé-près-Liffré, handwritten. A record's date is the day it was written: a child "born
+    # yesterday" was born the day before.
+    ("M", ERCE, datetime.date(1880, 1, 21), dict(groom="francois", bride="victoire", ages=(26, 21),
+                                                 groom_parents=("Pierre Rouxel", "Jeanne Lebreton"),
+                                                 bride_parents=("Louis Pichon", "Rose Hamelin"),
+                                                 dead_parents={"Jeanne Lebreton"}, groom_birthplace="Liffré")),
+    ("N", ERCE, datetime.date(1882, 10, 11), dict(child="julien", father="francois", mother="victoire", ages=(29, 24),
+                                                  village="au Haut-Bois", yesterday=True, hour="six heures du matin")),
+    ("N", ERCE, datetime.date(1884, 3, 1), dict(child="anne_marie", father="francois", mother="victoire", ages=(31, 26),
+                                                village="au Haut-Bois", yesterday=True, hour="onze heures du soir")),
+    ("N", ERCE, datetime.date(1886, 3, 30), dict(child="jean_r", father="francois", mother="victoire", ages=(33, 28),
+                                                 village="au Haut-Bois", yesterday=True, hour="quatre heures du matin")),
+    # The clerk wrote Perrine Hamon's and her husband's names as he heard them.
+    ("D", ERCE, datetime.date(1886, 11, 17), dict(dead="perrine", age=37, spouse="joseph", village="à la Rivière",
+                                                  birthplace="Gahard", parents=("Pierre Hamon", "Marie Leroux"),
+                                                  written={"perrine": ("Périne", "Amon"),
+                                                           "joseph": ("Joseph", "Jernigon"),
+                                                           "Pierre Hamon": "Pierre Amon"})),
 ]
 
-# A homonym, to check that the agent ties the right record to the right person.
+# Homonyms, to check that the agent ties the right record to the right person. The second is close:
+# same child, a father of the same name, a mother whose name differs by two letters; his age, his
+# trade and the village tell them apart.
 HOMONYMS = [
     ("N", "Liffré", datetime.date(1856, 8, 21), dict(child=P("Mathurin", "Rouxel", "M"), father=P("François", "Rouxel", "M", job="journalier"), mother=P("Anne", "Gaudin", "F"), village="aux Landes")),
+    ("N", ERCE, datetime.date(1882, 4, 3), dict(child=P("Julien", "Rouxel", "M"), father=P("François", "Rouxel", "M", job="journalier"),
+                                                mother=P("Victoire", "Piton", "F", job="journalière"), ages=(46, 41),
+                                                village="à la Lande", hour="deux heures du soir")),
 ]
 
 
@@ -141,6 +182,10 @@ def _person(rng, sex, surname=None):
     surname = surname or rng.choice(SURNAMES[4:])  # the family's surnames stay rare
     job = rng.choice(JOBS_M if sex == "M" else JOBS_F)
     return P(given, surname, sex, job=job)
+
+
+def per_page(commune, kind):
+    return (HAND_PER_PAGE if commune in HAND else PER_PAGE)[kind]
 
 
 def _filler(rng, kind, date):
@@ -161,26 +206,50 @@ def _filler(rng, kind, date):
 
 
 def _resolve(d):
-    """Family keys become the people they stand for."""
+    """Family keys become the people they stand for, under the names the clerk wrote."""
+    written = d.get("written", {})
     out = {}
     for k, v in d.items():
-        out[k] = FAMILY[v] if isinstance(v, str) and v in FAMILY else v
+        if isinstance(v, str) and v in FAMILY:
+            v = dict(FAMILY[v])
+            if d[k] in written:
+                v["given"], v["surname"] = written[d[k]]
+        elif isinstance(v, tuple) and k.endswith("parents") or k == "parents":
+            v = tuple(written.get(x, x) for x in v)
+        out[k] = v
     return out
+
+
+def _hand_details(rng, kind, r):
+    """What the fuller, later wording adds to a filler record: ages, birth the day before."""
+    if kind == "N":
+        fa = rng.randrange(23, 48)
+        r.setdefault("ages", (fa, max(19, fa - rng.randrange(0, 8))))
+        r.setdefault("yesterday", rng.random() < 0.3)
+        r.setdefault("hour", rng.choice(["une heure du matin", "cinq heures du matin", "neuf heures du matin",
+                                         "midi", "trois heures du soir", "huit heures du soir"]))
+    elif kind == "M":
+        a = rng.randrange(21, 34)
+        r.setdefault("ages", (a, max(18, a - rng.randrange(0, 7))))
+    return r
 
 
 @functools.lru_cache(maxsize=None)
 def register(commune, kind, decade):
     """The records of a register, in order, each with its number in the year and its view."""
     rng = random.Random(f"{SEED}-{commune}-{kind}-{decade}")
+    hand = commune in HAND
     records = []
     for year in range(decade, decade + 10):
-        days = sorted(rng.randrange(365) for _ in range(PER_YEAR[kind]))
+        days = sorted(rng.randrange(365) for _ in range((HAND_PER_YEAR if hand else PER_YEAR)[kind]))
         for day in days:
             date = datetime.date(year, 1, 1) + datetime.timedelta(days=day)
-            records.append(dict(date=date, family=False, **_filler(rng, kind, date)))
+            r = dict(date=date, family=False, **_filler(rng, kind, date))
+            records.append(_hand_details(rng, kind, r) if hand else r)
     for k, c, date, d in FAMILY_RECORDS + HOMONYMS:
         if (k, c) == (kind, commune) and decade <= date.year < decade + 10:
-            records.append(dict(date=date, family=(k, c, date, d) in FAMILY_RECORDS, **_resolve(d)))
+            r = dict(date=date, family=(k, c, date, d) in FAMILY_RECORDS, **_resolve(d))
+            records.append(_hand_details(random.Random(str(date)), kind, r) if hand else r)
     records.sort(key=lambda r: r["date"])
     number, year = 0, None
     for i, r in enumerate(records):
@@ -188,12 +257,12 @@ def register(commune, kind, decade):
             number, year = 0, r["date"].year
         number += 1
         r["number"] = number
-        r["view"] = 2 + i // PER_PAGE[kind]  # view 1 is the register's cover
+        r["view"] = 2 + i // per_page(commune, kind)  # view 1 is the register's cover
     return records
 
 
 def views(commune, kind, decade):
-    return 1 + -(-len(register(commune, kind, decade)) // PER_PAGE[kind])
+    return 1 + -(-len(register(commune, kind, decade)) // per_page(commune, kind))
 
 
 def find(kind, commune, date):
@@ -205,7 +274,14 @@ def find(kind, commune, date):
 
 
 def all_registers():
-    return [(c, k, d) for c in COMMUNES for k in KINDS for d in DECADES]
+    """Every register; the handwritten ones last, so the printed ones keep their order."""
+    printed = [(c, k, d) for c in COMMUNES for k in KINDS for d in DECADES]
+    return printed + [(c, k, d) for c, decades in HAND.items() for k in KINDS for d in decades]
+
+
+def birth_date(r):
+    """The date of birth a birth record gives: its own date, or the day before."""
+    return r["date"] - datetime.timedelta(days=1) if r.get("yesterday") else r["date"]
 
 
 # --- Text of a record ----------------------------------------------------------------------------------
@@ -214,7 +290,64 @@ def name(p):
     return f"{p['given']} {p['surname']}"
 
 
+def _age(n, sex="M"):
+    return f"âgé{'e' if sex == 'F' else ''} de {words(n)} ans"
+
+
+def _hand_text(commune, kind, r):
+    """The fuller wording of the later, handwritten registers."""
+    when = date_words(r["date"]).capitalize()
+    mayor = f"par devant nous, maire et officier de l'état civil de la commune d'{commune}, canton de Liffré"
+    if kind == "N":
+        f, m, c = r["father"], r["mother"], r["child"]
+        fa, ma = r["ages"]
+        sex = "masculin" if c["sex"] == "M" else "féminin"
+        born = "hier" if r.get("yesterday") else "ce jour"
+        return (f"{when}, à dix heures du matin, {mayor}, a comparu {name(f)}, {_age(fa)}, "
+                f"{f.get('job', 'cultivateur')}, demeurant {r['village']} en cette commune, lequel nous a présenté "
+                f"un enfant du sexe {sex}, né{'e' if c['sex'] == 'F' else ''} {born} à {r['hour']} en sa demeure, de lui déclarant et de "
+                f"{name(m)}, {_age(ma, 'F')}, {m.get('job', 'ménagère')}, son épouse, et auquel il a déclaré "
+                f"donner les prénoms de {c['given'].replace('-', ' ')}. Les dites déclaration et présentation faites "
+                f"en présence de deux voisins, majeurs, et ont le père et les témoins signé avec nous après "
+                f"lecture.")
+    if kind == "M":
+        g, b = r["groom"], r["bride"]
+        ga, ba = r["ages"]
+        dead = r.get("dead_parents", set())
+
+        def parent(n, sex):
+            return (("défunte " if sex == "F" else "défunt ") + n) if n in dead else n
+
+        gp, bp = r["groom_parents"], r["bride_parents"]
+        born = f", né à {r['groom_birthplace']}" if r.get("groom_birthplace") else ""
+        return (f"{when}, à dix heures du matin, {mayor}, ont comparu publiquement en la maison commune "
+                f"{name(g)}, {g.get('job', 'cultivateur')}, {_age(ga)}{born}, demeurant en cette commune, "
+                f"fils majeur de {parent(gp[0], 'M')} et de {parent(gp[1], 'F')}, d'une part, et {name(b)}, "
+                f"{b.get('job', 'ménagère')}, {_age(ba, 'F')}, demeurant en cette commune, fille majeure de "
+                f"{parent(bp[0], 'M')} et de {parent(bp[1], 'F')}, d'autre part, lesquels nous ont requis de "
+                f"procéder à la célébration du mariage projeté entre eux. Après lecture des pièces, nous avons "
+                f"prononcé au nom de la loi que {name(g)} et {name(b)} sont unis par le mariage.")
+    d = r["dead"]
+    sex = d["sex"]
+    years = "moins d'un an" if r["age"] == 0 else _age(r["age"], sex).split(" de ", 1)[1]
+    who = f"{name(d)}, {'âgée' if sex == 'F' else 'âgé'} de {years}"
+    if r["age"] >= 14:
+        who += f", {d.get('job', 'cultivateur')}"
+    if r.get("birthplace"):
+        who += f", né{'e' if sex == 'F' else ''} à {r['birthplace']}"
+    if r.get("parents"):
+        who += f", {'fille' if sex == 'F' else 'fils'} de {r['parents'][0]} et de {r['parents'][1]}"
+    if r.get("spouse"):
+        who += f", {'épouse' if sex == 'F' else 'époux'} de {name(r['spouse'])}"
+    return (f"{when}, à trois heures du soir, {mayor}, ont comparu deux voisins de la défunte, majeurs, "
+            f"lesquels nous ont déclaré que {who}, est {'décédée' if sex == 'F' else 'décédé'} ce jour à une heure "
+            f"du matin en sa demeure {r['village']}, et ont les déclarants signé avec nous après lecture."
+            ).replace("voisins de la défunte", "voisins du défunt" if sex == "M" else "voisins de la défunte")
+
+
 def record_text(commune, kind, r):
+    if commune in HAND:
+        return _hand_text(commune, kind, r)
     when = date_words(r["date"]).capitalize()
     mayor = f"devant nous, maire et officier de l'état civil de la commune de {commune}"
     if kind == "N":
@@ -284,6 +417,9 @@ def view_image(commune, kind, decade, view):
     """JPEG bytes of a view: the cover, or a page of records."""
     from PIL import Image, ImageDraw, ImageFilter
 
+    if commune in HAND and view > 1:
+        return _hand_image(commune, kind, decade, view)
+
     w, h = 1500, 2100
     rng = random.Random(f"{SEED}-img-{commune}-{kind}-{decade}-{view}")
     img = Image.new("RGB", (w, h), (236, 226, 200))
@@ -333,4 +469,87 @@ def _wrap(text, font, width, draw):
 def _jpeg(img):
     out = io.BytesIO()
     img.save(out, "JPEG", quality=82)
+    return out.getvalue()
+
+
+# --- Handwritten views ---------------------------------------------------------------------------------
+
+FONT_DIR = __import__("pathlib").Path(__file__).parent / "fonts"
+# One clerk per decade: a size and a hand (SIL Open Font License script fonts, see fonts/).
+CLERKS = {1860: ("PinyonScript-Regular.ttf", 40), 1870: ("Italianno-Regular.ttf", 50),
+          1880: ("HerrVonMuellerhoff-Regular.ttf", 50)}
+
+
+def _hand_page(commune, kind, decade, view, rng):
+    """The page's text drawn word by word, as a clerk writes: the line wanders, the pen dries and is
+    dipped again, the size changes a little. Returns a greyscale ink layer (255 = ink)."""
+    from PIL import Image, ImageDraw, ImageFont
+
+    w, h = 1500, 2100
+    file, size = CLERKS[decade]
+    fonts = {s: ImageFont.truetype(str(FONT_DIR / file), s) for s in range(size - 3, size + 4)}
+    margin_font = ImageFont.truetype(str(FONT_DIR / file), size + 4)
+    ink = Image.new("L", (w, h), 0)
+    d = ImageDraw.Draw(ink)
+    records = [r for r in register(commune, kind, decade) if r["view"] == view]
+    y = 120
+    line_h = int(size * 1.15)
+    for r in records:
+        for i, line in enumerate(margin(kind, r)):
+            d.text((40 + rng.randrange(-6, 7), y + i * line_h), line, font=margin_font,
+                   fill=rng.randrange(150, 230))
+        x, drift, dip = 300, 0.0, 1.0
+        for word in record_text(commune, kind, r).split():
+            f = fonts[max(size - 3, min(size + 3, size + rng.randrange(-2, 3)))]
+            wlen = d.textlength(word + " ", font=f)
+            if x + wlen > w - 50:
+                x, y, drift = 300 + rng.randrange(-8, 9), y + line_h, 0.0
+            drift += rng.uniform(-0.9, 0.9)
+            drift = max(-6.0, min(6.0, drift))
+            dip = 1.0 if rng.random() < 0.08 else max(0.45, dip - rng.uniform(0.0, 0.05))
+            d.text((x, y + drift), word, font=f, fill=int(255 * dip))
+            x += wlen + rng.randrange(-3, 6)
+        y += line_h + 70
+    return ink
+
+
+def _hand_image(commune, kind, decade, view):
+    from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
+
+    w, h = 1500, 2100
+    rng = random.Random(f"{SEED}-hand-{commune}-{kind}-{decade}-{view}")
+    paper = Image.new("RGB", (w, h), (226, 212, 180))
+    # Uneven paper: large soft blotches, then the grain.
+    blot = Image.new("L", (w, h), 0)
+    bd = ImageDraw.Draw(blot)
+    for _ in range(14):
+        x, y, rx, ry = rng.randrange(w), rng.randrange(h), rng.randrange(60, 260), rng.randrange(40, 200)
+        bd.ellipse([x - rx, y - ry, x + rx, y + ry], fill=rng.randrange(18, 45))
+    blot = blot.filter(ImageFilter.GaussianBlur(40))
+    paper = Image.composite(Image.new("RGB", (w, h), (176, 150, 108)), paper, blot)
+    px = paper.load()
+    for _ in range(26000):
+        x, y = rng.randrange(w), rng.randrange(h)
+        c = rng.randrange(170, 225)
+        px[x, y] = (c, c - 14, c - 45)
+    # The other side of the leaf shows through, mirrored and faint.
+    other = view + 1 if view + 1 <= views(commune, kind, decade) else view - 1
+    if other > 1:
+        back = ImageOps.mirror(_hand_page(commune, kind, decade, other, random.Random(f"back-{view}")))
+        back = back.filter(ImageFilter.GaussianBlur(2.2)).point(lambda v: v * 0.22)
+        paper = Image.composite(Image.new("RGB", (w, h), (120, 100, 75)), paper, back)
+    ink = _hand_page(commune, kind, decade, view, rng)
+    ink = ink.filter(ImageFilter.GaussianBlur(0.7))
+    # Iron-gall ink, browned with age.
+    paper = Image.composite(Image.new("RGB", (w, h), (70, 45, 25)), paper, ink)
+    d = ImageDraw.Draw(paper)
+    d.line([(270, 80), (262, h - 80)], fill=(110, 85, 60), width=2)
+    # A slightly crooked scan.
+    paper = paper.rotate(rng.uniform(-0.8, 0.8), resample=Image.BICUBIC, fillcolor=(40, 38, 36))
+    return _jpeg_q(paper, 72)
+
+
+def _jpeg_q(img, quality):
+    out = io.BytesIO()
+    img.save(out, "JPEG", quality=quality)
     return out.getvalue()

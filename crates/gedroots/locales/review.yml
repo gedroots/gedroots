@@ -217,6 +217,9 @@ review:
   automatic:
     en: Automatic fixes
     fr: Corrections automatiques
+  record_gone:
+    en: A record this correction changes is no longer in the tree (merged or deleted). Reject it and ask the agent for a correction.
+    fr: Une fiche que modifie cette correction n'est plus dans l'arbre (fusionnée ou supprimée). Rejetez-la en demandant une correction à l'agent.
   outdated:
     en: The tree changed since this change was proposed
     fr: L'arbre a changé depuis que cette correction a été proposée
