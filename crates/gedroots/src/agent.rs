@@ -72,11 +72,12 @@ pub enum Request {
     Connected,
     /// `browse`: a page in the agent's tab of the Archives window, once settled.
     Browse(Box<crate::archives::agent::Browse>, crate::archives::agent::Reply<crate::archives::agent::PageRead>),
-    /// `record_image`: the record's image in the agent's tab (its name, its tab, the region).
+    /// `record_image`, or `browse` with `image`: the record's image in the agent's tab (its name,
+    /// its tab, the part and size asked for).
     RecordImage(
         String,
         Option<String>,
-        Option<[f32; 4]>,
+        crate::archives::agent::Shot,
         crate::archives::agent::Reply<crate::archives::agent::Captured>,
     ),
     /// `hand_over`: the agent's tab handed to the user (its name, its tab, the reason).
@@ -328,8 +329,8 @@ pub fn install(cx: &mut App) {
                     let ws = b.lead.as_ref().and_then(|_| workspace(tree, cx).ok()).map(|w| w.downgrade());
                     crate::archives::agent::browse(*b, ws, reply, cx);
                 }),
-                Request::RecordImage(agent, tab, region, reply) => {
-                    cx.update(|cx| crate::archives::agent::record_image(agent, tab, region, reply, cx))
+                Request::RecordImage(agent, tab, shot, reply) => {
+                    cx.update(|cx| crate::archives::agent::record_image(agent, tab, shot, reply, cx))
                 }
                 Request::HandOver(agent, tab, reason, reply) => {
                     cx.update(|cx| crate::archives::agent::hand_over(agent, tab, reason, reply, cx))

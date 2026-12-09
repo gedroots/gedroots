@@ -26,8 +26,28 @@ const CAPTURE_TIMEOUT: Duration = Duration::from_secs(90);
 const HAND_OVER_WAIT: Duration = Duration::from_secs(90);
 /// Tabs an agent may have: past them, a new page replaces its oldest.
 const MAX_TABS: usize = 4;
-/// Longest side of the image the agent reads: what vision models take without shrinking it.
-const MODEL_SIDE: u32 = 1568;
+/// Longest side of the image the agent reads a record in: what vision models take without
+/// shrinking it.
+pub const MODEL_SIDE: u32 = 1568;
+/// Longest side of the image `browse` sends to skim a view (which records, which names in the
+/// margin): a quarter of the tokens of a reading.
+pub const GLANCE_SIDE: u32 = 768;
+
+/// The image an agent asks for: a part of the record (or all of it), and the longest side it reads
+/// it at.
+#[derive(Debug, Clone, Copy)]
+pub struct Shot {
+    /// [x, y, width, height], each from 0 to 1 of the image.
+    pub region: Option<[f32; 4]>,
+    pub side: u32,
+}
+
+impl Shot {
+    /// The whole record, at the size the agent reads it.
+    pub const READ: Shot = Shot { region: None, side: MODEL_SIDE };
+    /// The whole view, small, to skim it.
+    pub const GLANCE: Shot = Shot { region: None, side: GLANCE_SIDE };
+}
 
 pub type Reply<T> = tokio::sync::oneshot::Sender<Result<T, String>>;
 
@@ -235,7 +255,7 @@ enum Pending {
     },
     Capture {
         reply: Reply<Captured>,
-        region: Option<[f32; 4]>,
+        shot: Shot,
     },
 }
 
@@ -273,19 +293,13 @@ pub fn browse(b: Browse, ws: Option<WeakEntity<crate::workspace::Workspace>>, re
     });
 }
 
-pub fn record_image(
-    agent: String,
-    tab: Option<String>,
-    region: Option<[f32; 4]>,
-    reply: Reply<Captured>,
-    cx: &mut App,
-) {
+pub fn record_image(agent: String, tab: Option<String>, shot: Shot, reply: Reply<Captured>, cx: &mut App) {
     let Some((handle, view)) = archives(cx) else {
         let _ = reply.send(Err(NO_BROWSER.into()));
         return;
     };
     let _ = cx.update_window(handle, |_, window, cx| {
-        view.update(cx, |a, cx| a.agent_capture(&agent, tab.as_deref(), region, reply, window, cx));
+        view.update(cx, |a, cx| a.agent_capture(&agent, tab.as_deref(), shot, reply, window, cx));
     });
 }
 
@@ -580,7 +594,7 @@ impl Archives {
         &mut self,
         agent: &str,
         tab: Option<&str>,
-        region: Option<[f32; 4]>,
+        shot: Shot,
         reply: Reply<Captured>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -595,7 +609,7 @@ impl Archives {
                 return;
             }
         };
-        if let Some(r) = region
+        if let Some(r) = shot.region
             && !(r.iter().all(|v| (0. ..=1.).contains(v)) && r[2] > 0. && r[3] > 0.)
         {
             let _ = reply.send(Err("`region` is [x, y, width, height], each from 0 to 1 of the image".into()));
@@ -615,7 +629,7 @@ impl Archives {
         let id = tab.id;
         let agent = tab.agent.as_mut().expect("an agent's tab");
         agent.doing = t!("archives.agent.captures").into();
-        agent.pending = Some(Pending::Capture { reply, region });
+        agent.pending = Some(Pending::Capture { reply, shot });
         agent._watch = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(CAPTURE_TIMEOUT).await;
             let _ = this.update(cx, |a, cx| {
@@ -659,7 +673,7 @@ impl Archives {
     fn agent_captured(&mut self, id: u64, got: Result<(Vec<u8>, ImageFormat, String), String>, cx: &mut Context<Self>) {
         let Some(tab) = self.tabs.iter_mut().find(|t| t.id == id) else { return };
         let Some(agent) = tab.agent.as_mut() else { return };
-        let Some(Pending::Capture { reply, region }) = agent.pending.take() else { return };
+        let Some(Pending::Capture { reply, shot }) = agent.pending.take() else { return };
         agent.doing = SharedString::default();
         agent._watch = None;
         let (url, title) = (tab.url.clone(), tab.title.clone());
@@ -673,7 +687,7 @@ impl Archives {
         };
         cx.background_executor()
             .spawn(async move {
-                let _ = reply.send(captured(&bytes, format, via, url, title, tab_name(id), region));
+                let _ = reply.send(captured(&bytes, format, via, url, title, tab_name(id), shot));
             })
             .detach();
     }
@@ -818,8 +832,9 @@ fn captured(
     url: String,
     title: String,
     tab: String,
-    region: Option<[f32; 4]>,
+    shot: Shot,
 ) -> Result<Captured, String> {
+    let (region, side) = (shot.region, shot.side);
     let file = crate::pasted::store(bytes, format)?;
     let img = image::load_from_memory(bytes).map_err(|e| e.to_string())?;
     let (width, height) = (img.width(), img.height());
@@ -833,8 +848,8 @@ fn captured(
         }
         None => img,
     };
-    let shown = if part.width().max(part.height()) > MODEL_SIDE {
-        part.resize(MODEL_SIDE, MODEL_SIDE, image::imageops::FilterType::Triangle)
+    let shown = if part.width().max(part.height()) > side {
+        part.resize(side, side, image::imageops::FilterType::Triangle)
     } else {
         part
     };
@@ -932,7 +947,7 @@ fn fold_links(links: Vec<Link>) -> Vec<Link> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Link, RawRead, captured, fold_links, fold_text, tab_id};
+    use super::{Link, MODEL_SIDE, RawRead, Shot, captured, fold_links, fold_text, tab_id};
 
     #[test]
     fn numbered_runs_are_folded() {
@@ -1006,7 +1021,8 @@ mod tests {
         image::DynamicImage::ImageRgb8(img)
             .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
             .unwrap();
-        let whole = captured(&png, ImageFormat::Png, "iiif".into(), "u".into(), "t".into(), "t1".into(), None).unwrap();
+        let whole =
+            captured(&png, ImageFormat::Png, "iiif".into(), "u".into(), "t".into(), "t1".into(), Shot::READ).unwrap();
         assert_eq!((whole.width, whole.height), (4000, 3000));
         assert_eq!((whole.shown_width, whole.shown_height), (1568, 1176));
         let part = captured(
@@ -1016,10 +1032,14 @@ mod tests {
             "u".into(),
             "t".into(),
             "t1".into(),
-            Some([0.5, 0.5, 0.25, 0.25]),
+            Shot { region: Some([0.5, 0.5, 0.25, 0.25]), side: MODEL_SIDE },
         )
         .unwrap();
         assert_eq!((part.shown_width, part.shown_height), (1000, 750));
+        let glance =
+            captured(&png, ImageFormat::Png, "iiif".into(), "u".into(), "t".into(), "t1".into(), Shot::GLANCE).unwrap();
+        assert_eq!((glance.shown_width, glance.shown_height), (768, 576));
+        let _ = std::fs::remove_file(glance.file);
         let _ = std::fs::remove_file(whole.file);
         let _ = std::fs::remove_file(part.file);
     }

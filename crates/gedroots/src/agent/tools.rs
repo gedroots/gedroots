@@ -134,6 +134,45 @@ pub struct BrowseParams {
     pub back: Option<bool>,
     /// Where the page's text starts in the answer, to read a long page further (`length`).
     pub from: Option<usize>,
+    /// Also sends the image of the view, once the page has settled, as `record_image` takes it:
+    /// `glance` small (768 pixels) to skim a view (which records, the names in the margin), `read`
+    /// at the size to read a record (1568 pixels). Saves a `record_image` call.
+    pub image: Option<ImageSize>,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum ImageSize {
+    Glance,
+    Read,
+}
+
+/// `browse`'s answer: the page, and the view's image when asked for.
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct BrowseAnswer {
+    #[serde(flatten)]
+    pub page: crate::archives::agent::PageRead,
+    /// The view's image, sent with this answer.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub image: Option<ViewImage>,
+    /// Why the view's image could not be taken (a page with no record).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub image_failed: Option<String>,
+}
+
+/// The view's image sent with `browse`'s answer.
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct ViewImage {
+    /// The original: give it as is to `propose_record`'s `file`.
+    pub file: String,
+    /// `iiif` and `file` are the original; `canvas` is the viewer's drawing; `screen` is what the
+    /// screen shows.
+    pub source: String,
+    pub width: u32,
+    pub height: u32,
+    /// The image you see in this answer was shrunk to this size.
+    pub shown_width: u32,
+    pub shown_height: u32,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -1392,13 +1431,11 @@ impl GedrootsMcp {
 
     #[tool(
         name = "browse",
-        description = "Browses the archives in GEDRoots' Archives window, in tabs of your own that the user sees (marked ✦), with the user's session: reuse conditions already accepted, their sign-ins. Prefer it to any other browser for archive sites: it reads the viewers and gives the original images (`record_image`). Open a page with `url`, or a lead with `person` and `goal` (opens its where-to-look `link` in the lead's tab); then act in your `tab`: `click` (text or label of a link or button), `field` + `text` (+ `enter`), `back`, or nothing to read it again. Answers once the page has settled: address, title, archive and register, the text (8000 characters from `from`), links, buttons and fields. One action at a time per tab: wait for the answer before the next; use several tabs for several registers. If the user took the tab over, wait for them. Never type a password or anything personal.",
-        annotations(read_only_hint = false, destructive_hint = false, idempotent_hint = false, open_world_hint = true)
+        description = "Browses the archives in GEDRoots' Archives window, in tabs of your own that the user sees (marked ✦), with the user's session: reuse conditions already accepted, their sign-ins. Prefer it to any other browser for archive sites: it reads the viewers and gives the original images (`record_image`). Open a page with `url`, or a lead with `person` and `goal` (opens its where-to-look `link` in the lead's tab); then act in your `tab`: `click` (text or label of a link or button), `field` + `text` (+ `enter`), `back`, or nothing to read it again. Answers once the page has settled: address, title, archive and register, the text (8000 characters from `from`), links, buttons and fields. With `image`, the answer also shows the view: `glance` to skim views for the record you look for, `read` to read it (then no `record_image` is needed). One action at a time per tab: wait for the answer before the next; use several tabs for several registers. If the user took the tab over, wait for them. Never type a password or anything personal.",
+        annotations(read_only_hint = false, destructive_hint = false, idempotent_hint = false, open_world_hint = true),
+        output_schema = rmcp::handler::server::tool::schema_for_output::<BrowseAnswer>()
     )]
-    async fn browse(
-        &self,
-        Parameters(p): Parameters<BrowseParams>,
-    ) -> Result<Json<crate::archives::agent::PageRead>, String> {
+    async fn browse(&self, Parameters(p): Parameters<BrowseParams>) -> Result<rmcp::model::CallToolResult, String> {
         use crate::archives::agent::{Browse, LeadAsk};
         let lead = match (&p.person, p.goal) {
             (Some(person), Some(goal)) => {
@@ -1462,12 +1499,47 @@ impl GedrootsMcp {
         self.send(p.tree.as_deref(), Request::Browse(Box::new(b), tx))
             .await
             .map_err(|_| "GEDRoots is closing".to_string())?;
-        Ok(Json(rx.await.map_err(|_| "the tab was closed".to_string())??))
+        let page = rx.await.map_err(|_| "the tab was closed".to_string())??;
+        let mut answer = BrowseAnswer { page, image: None, image_failed: None };
+        let mut jpeg = None;
+        if let Some(size) = p.image {
+            use crate::archives::agent::Shot;
+            let shot = match size {
+                ImageSize::Glance => Shot::GLANCE,
+                ImageSize::Read => Shot::READ,
+            };
+            let (tx, rx) = tokio::sync::oneshot::channel();
+            self.send(None, Request::RecordImage(self.agent_name(), Some(answer.page.tab.clone()), shot, tx))
+                .await
+                .map_err(|_| "GEDRoots is closing".to_string())?;
+            match rx.await.map_err(|_| "the tab was closed".to_string())? {
+                Ok(c) => {
+                    answer.image = Some(ViewImage {
+                        file: c.file,
+                        source: c.source,
+                        width: c.width,
+                        height: c.height,
+                        shown_width: c.shown_width,
+                        shown_height: c.shown_height,
+                    });
+                    jpeg = Some(c.jpeg);
+                }
+                Err(e) => answer.image_failed = Some(e),
+            }
+        }
+        let value = serde_json::to_value(&answer).map_err(|e| e.to_string())?;
+        let mut result = rmcp::model::CallToolResult::structured(value);
+        if let Some(jpeg) = jpeg {
+            use base64::Engine;
+            let image = base64::engine::general_purpose::STANDARD.encode(&jpeg);
+            result.content.insert(0, rmcp::model::ContentBlock::image(image, "image/jpeg"));
+        }
+        Ok(result)
     }
 
     #[tool(
         name = "record_image",
-        description = "The image of the record shown in your tab, as the user's Enter Record… takes it: the original at full size when the viewer has one (IIIF, image file), otherwise what the screen shows. You see it in the answer (shrunk to 1568 pixels): read it yourself. `region` [x, y, width, height] from 0 to 1 sends that part at full resolution (a margin, a signature). The answer says which view it took (`url`, `title`): check it is the record you mean. Its `file` goes as is to `propose_act`'s `file`, and its `url` to `url`.",
+        description = "The image of the record shown in your tab, as the user's Enter Record… takes it: the original at full size when the viewer has one (IIIF, image file), otherwise what the screen shows. You see it in the answer (shrunk to 1568 pixels): read it yourself. `region` [x, y, width, height] from 0 to 1 sends that part at full resolution (a margin, a signature). The answer says which view it took (`url`, `title`): check it is the record you mean. Its `file` goes as is to `propose_record`'s `file`, and its `url` to `url`. To skim or read the view you just browsed to, `browse` with `image` does it in the same call.",
         annotations(read_only_hint = true, open_world_hint = true)
     )]
     async fn record_image(
@@ -1476,7 +1548,8 @@ impl GedrootsMcp {
     ) -> Result<rmcp::model::CallToolResult, String> {
         use base64::Engine;
         let (tx, rx) = tokio::sync::oneshot::channel();
-        self.send(None, Request::RecordImage(self.agent_name(), p.tab, p.region, tx))
+        let shot = crate::archives::agent::Shot { region: p.region, side: crate::archives::agent::MODEL_SIDE };
+        self.send(None, Request::RecordImage(self.agent_name(), p.tab, shot, tx))
             .await
             .map_err(|_| "GEDRoots is closing".to_string())?;
         let c = rx.await.map_err(|_| "the tab was closed".to_string())??;
@@ -1522,7 +1595,7 @@ with the user's reason). When the user asks for changes on a proposal (`changes_
 `resume_research`), do what their `note` says before anything else and propose it again with `replaces`. Carry on from there, never search a register twice, note every search with \
 `note_research`, found or not, and before you stop, note a `handoff` on each lead you worked on, with \
 the `next` search. Browse the archives with `browse` (GEDRoots' Archives window, with the user's \
-session) when it is listed, take a record's image with `record_image`, and `hand_over` a captcha or a sign-in \
+session) when it is listed, see the view with `browse`'s `image` (`glance` to skim, `read` to read a record), and `hand_over` a captcha or a sign-in \
 to the user. A record you cannot tie to the person is a `clue` (with what speaks for and \
 against), never a note in the tree. Propose each record as soon as you have read it, with your honest \
 `quality` and your doubts in `remarks`: the user decides. \
