@@ -1061,11 +1061,17 @@ impl GedrootsMcp {
         let q = query.clone();
         let found = tokio::task::spawn_blocking(move || {
             pace();
-            crate::gazetteer::search_near(&q, limit, near)
+            crate::gazetteer::lookup(&q, limit, near)
         })
         .await
         .map_err(|e| e.to_string())?
-        .map_err(|e| format!("the gazetteer did not answer: {e}"))?;
+        .map_err(|e| {
+            format!(
+                "no gazetteer answered ({e}). They are public services that are sometimes down: try \
+                 again in a few minutes. Meanwhile, the place can be proposed without coordinates; \
+                 the user can locate it later from its page."
+            )
+        })?;
         let ranked = gedcom::locate::rank(found, &nearby, &form, &query);
         let best = ranked.first().filter(|r| r.fit == gedcom::locate::Fit::Likely);
         let in_tree = in_tree
