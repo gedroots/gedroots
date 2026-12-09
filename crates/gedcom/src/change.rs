@@ -438,7 +438,7 @@ impl QualityChange {
                 let r = g.get(person).filter(|n| n.tag == "INDI").ok_or_else(|| format!("no person {person}"))?;
                 let names = r.children_with("NAME").count();
                 if *index >= names.max(1) {
-                    return Err(format!("{person} has {names} name(s): `name` is 0 for the main one"));
+                    return Err(format!("{person} has {names} name(s): `name_index` is 0 for the main one"));
                 }
                 if given.is_none() && surname.is_none() {
                     return Err("`set_name` needs `given` and/or `surname`".into());

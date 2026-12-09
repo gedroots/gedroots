@@ -27,12 +27,18 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 
+/// Decisions already told, by tree key and agent name: the index in the tree's `decided` list.
+pub type Told = std::sync::Arc<std::sync::Mutex<std::collections::HashMap<(String, String), usize>>>;
+
 #[derive(Clone)]
 pub struct GedrootsMcp {
     bridge: async_channel::Sender<Ask>,
-    /// Decisions of each tree's review page already told to this session's agent.
-    told: std::sync::Arc<std::sync::Mutex<std::collections::HashMap<String, usize>>>,
-    /// Name the session's agent gave when it connected (`clientInfo`).
+    /// How far each agent has been told the decisions of each tree's review page, shared by every
+    /// request: since MCP 2026-07-28 a request carries no session, so this is kept per tree and
+    /// agent, never per connection.
+    told: Told,
+    /// Name the agent gives in this request (`clientInfo`, sent with every request since MCP
+    /// 2026-07-28, at `initialize` before).
     agent: std::sync::Arc<std::sync::Mutex<String>>,
     /// The session's host draws cards in its chat (MCP Apps): it lists the tools they call.
     ui: std::sync::Arc<std::sync::atomic::AtomicBool>,
@@ -699,7 +705,7 @@ fn proposal_people(w: &propose::Waiting) -> Vec<ProposalPerson> {
 pub struct Answer<T> {
     #[serde(flatten)]
     pub result: T,
-    /// What the user did with the proposals since your last call: saved (with the ids the new
+    /// What the user did with your proposals since your last call: saved (with the ids the new
     /// people now have in the tree: link those), rejected (with the reason in `note`),
     /// `changes_requested` (what to change in `note`: correct it now, proposing it again with
     /// `replaces`), opened in record entry. Only present when something happened.
@@ -713,16 +719,21 @@ type Res<T> = Result<Json<Answer<T>>, String>;
 /// Most news given at once (a new session gets the latest ones).
 const NEWS: usize = 20;
 
+/// The decisions of `all` about `agent`'s proposals in the tree `key` that it has not been told
+/// yet (at most [`NEWS`]), now marked as told.
+fn news(told: &Told, key: &str, agent: &str, all: &[Decision]) -> Vec<Decision> {
+    let from = {
+        let mut told = told.lock().unwrap_or_else(|e| e.into_inner());
+        told.insert((key.to_string(), agent.to_string()), all.len()).unwrap_or(0).min(all.len())
+    };
+    let mine: Vec<Decision> = all[from..].iter().filter(|d| d.agent == agent).cloned().collect();
+    mine[mine.len().saturating_sub(NEWS)..].to_vec()
+}
+
 #[tool_router]
 impl GedrootsMcp {
-    pub fn new(bridge: async_channel::Sender<Ask>) -> Self {
-        Self {
-            bridge,
-            told: Default::default(),
-            agent: Default::default(),
-            ui: Default::default(),
-            prompt_router: Self::prompt_router(),
-        }
+    pub fn new(bridge: async_channel::Sender<Ask>, told: Told) -> Self {
+        Self { bridge, told, agent: Default::default(), ui: Default::default(), prompt_router: Self::prompt_router() }
     }
 
     /// Tells the window what the agent is doing, for its Research page; never waits.
@@ -737,15 +748,23 @@ impl GedrootsMcp {
         if name.trim().is_empty() { UNKNOWN_AGENT.to_string() } else { name }
     }
 
-    /// The answer, with the decisions this session has not been told yet.
+    /// The answer, with the decisions about this agent's proposals it has not been told yet.
     fn answer<T>(&self, s: &Snapshot, result: T) -> Res<T> {
-        let all = &s.queue.decided;
-        let from = {
-            let mut told = self.told.lock().unwrap_or_else(|e| e.into_inner());
-            told.insert(s.key.clone(), all.len()).unwrap_or(0).min(all.len())
-        };
-        let news = all[from.max(all.len().saturating_sub(NEWS))..].to_vec();
+        let news = news(&self.told, &s.key, &self.agent_name(), &s.queue.decided);
         Ok(Json(Answer { result, news }))
+    }
+
+    /// Takes who sends this request from the request itself: its client and whether it draws
+    /// cards.
+    fn identify(&self, context: &rmcp::service::RequestContext<rmcp::RoleServer>) {
+        if let Some(info) = context.client_info() {
+            let name = info.title.as_deref().filter(|t| !t.is_empty()).unwrap_or(&info.name);
+            super::note_client(name);
+            *self.agent.lock().unwrap_or_else(|e| e.into_inner()) = name.to_string();
+        }
+        if let Some(caps) = context.client_capabilities() {
+            self.ui.store(apps::supported(&caps), std::sync::atomic::Ordering::Relaxed);
+        }
     }
 
     /// Sends `request` to the window of `tree` (the one in front by default).
@@ -1459,51 +1478,83 @@ impl GedrootsMcp {
 
     #[tool(
         name = "browse",
-        description = "Browses the archives in GEDRoots' Archives window, in tabs of your own that the user sees (marked ✦), with the user's session: reuse conditions already accepted, their sign-ins. Prefer it to any other browser for archive sites: it reads the viewers and gives the original images (`record_image`). Open a page with `url`, or a lead with `person` and `goal` (opens its where-to-look `link`, or `url`, in the lead's tab: GEDRoots notes each view you read there in the lead's log); then act in your `tab`: `click` (text or label of a link or button), `field` + `text` (+ `enter`), `back`, or nothing to read it again. Answers once the page has settled: address, title, archive and register, the text (8000 characters from `from`), links, buttons and fields. With `image`, the answer also shows the view: `glance` to skim views for the record you look for, `read` to read it (then no `record_image` is needed). One action at a time per tab: wait for the answer before the next; use several tabs for several registers. If the user took the tab over, wait for them. Never type a password or anything personal.",
+        description = "Browses the archives in GEDRoots' Archives window, in tabs of your own that the user sees (marked ✦), with the user's session: reuse conditions already accepted, their sign-ins. Prefer it to any other browser for archive sites: it reads the viewers and gives the original images (`record_image`). Open a page with `url`, or a lead with `person` and `goal` (opens its where-to-look `link`, or `url`, in the lead's tab: GEDRoots notes each view you read there in the lead's log; for an event already sourced, the register its citation points to, to read the record again); then act in your `tab`: `click` (text or label of a link or button), `field` + `text` (+ `enter`), `back`, or nothing to read it again. Answers once the page has settled: address, title, archive and register, the text (8000 characters from `from`), links, buttons and fields. With `image`, the answer also shows the view: `glance` to skim views for the record you look for, `read` to read it (then no `record_image` is needed). One action at a time per tab: wait for the answer before the next; use several tabs for several registers. If the user took the tab over, wait for them. Never type a password or anything personal.",
         annotations(read_only_hint = false, destructive_hint = false, idempotent_hint = false, open_world_hint = true),
         output_schema = rmcp::handler::server::tool::schema_for_output::<BrowseAnswer>()
     )]
     async fn browse(&self, Parameters(p): Parameters<BrowseParams>) -> Result<rmcp::model::CallToolResult, String> {
         use crate::archives::agent::{Browse, LeadAsk};
-        let lead =
-            match (&p.person, p.goal) {
-                (Some(person), Some(goal)) => {
-                    let s = self.snapshot(p.tree.as_deref()).await?;
-                    let x = person_id(&s, person)?;
-                    let spouse = person_opt(&s, p.spouse.as_deref())?;
-                    let (_, family) = owner(&s.ged, &x, goal, spouse.as_deref())?;
-                    let lead = s.ged.lead(&x, goal, family.as_deref(), current_year())?;
-                    let url = match (&p.url, p.where_index) {
+        let (mut cited, mut cited_url) = (None::<String>, None::<String>);
+        let lead = match (&p.person, p.goal) {
+            (Some(person), Some(goal)) => {
+                let s = self.snapshot(p.tree.as_deref()).await?;
+                let x = person_id(&s, person)?;
+                let spouse = person_opt(&s, p.spouse.as_deref())?;
+                let (_, family) = owner(&s.ged, &x, goal, spouse.as_deref())?;
+                let lead = match s.ged.lead(&x, goal, family.as_deref(), current_year()) {
+                    Ok(lead) => lead,
+                    // Already sourced: the agent comes to read the record again (to check a
+                    // name, a date); open the register the citation points to.
+                    Err(e) => {
+                        let Some(c) = s.ged.cited_record(&x, goal, family.as_deref()) else { return Err(e) };
+                        let lead = gedcom::leads::closed_lead(&s.ged, &x, goal, family.as_deref());
+                        let at = match c.page.is_empty() {
+                            true => String::new(),
+                            false => format!(", at `{}`", c.page),
+                        };
+                        let what = format!(
+                            "the {} of this person is already sourced: {} ({}){at}",
+                            goal.name(),
+                            c.source,
+                            c.source_id
+                        );
+                        match c.link {
+                            Some(url) => {
+                                cited = Some(format!("{what}: opened the register it cites"));
+                                cited_url = Some(url);
+                            }
+                            None if p.url.as_deref().is_some_and(|u| !u.trim().is_empty()) => {}
+                            None => {
+                                return Err(format!("{what}, with no web page: open the archive's site with `url`"));
+                            }
+                        }
+                        lead
+                    }
+                };
+                let url = match (&p.url, p.where_index) {
                     (Some(u), _) if !u.trim().is_empty() => u.trim().to_string(),
+                    (_, _) if cited_url.is_some() => cited_url.take().unwrap_or_default(),
                     (_, where_index) => match where_index {
-                    Some(n) => lead
-                        .where_to_look
-                        .get(n)
-                        .ok_or_else(|| format!("the lead has {} where_to_look entries", lead.where_to_look.len()))?
-                        .link
-                        .as_ref()
-                        .ok_or("this where_to_look entry has no `link`: open the archive's site with `url`")?
-                        .url
-                        .clone(),
-                    None => lead
-                        .where_to_look
-                        .iter()
-                        .find_map(|w| w.link.as_ref())
-                        .ok_or("no where_to_look entry of this lead has a `link`: open the archive's site with `url`")?
-                        .url
-                        .clone(),
+                        Some(n) => lead
+                            .where_to_look
+                            .get(n)
+                            .ok_or_else(|| format!("the lead has {} where_to_look entries", lead.where_to_look.len()))?
+                            .link
+                            .as_ref()
+                            .ok_or("this where_to_look entry has no `link`: open the archive's site with `url`")?
+                            .url
+                            .clone(),
+                        None => lead
+                            .where_to_look
+                            .iter()
+                            .find_map(|w| w.link.as_ref())
+                            .ok_or(
+                                "no where_to_look entry of this lead has a `link`: open the archive's site with `url`",
+                            )?
+                            .url
+                            .clone(),
                     },
                 };
-                    Some(LeadAsk {
-                        url,
-                        key: crate::workspace::lead_key(&lead),
-                        title: crate::workspace::lead_title(&lead),
-                        sosa: lead.sosa,
-                    })
-                }
-                (Some(_), None) | (None, Some(_)) => return Err("give a lead's `person` and `goal` together".into()),
-                (None, None) => None,
-            };
+                Some(LeadAsk {
+                    url,
+                    key: crate::workspace::lead_key(&lead),
+                    title: crate::workspace::lead_title(&lead),
+                    sosa: lead.sosa,
+                })
+            }
+            (Some(_), None) | (None, Some(_)) => return Err("give a lead's `person` and `goal` together".into()),
+            (None, None) => None,
+        };
         if p.text.is_some() && p.field.is_none() {
             return Err("give the `field` to type `text` in".into());
         }
@@ -1529,7 +1580,10 @@ impl GedrootsMcp {
         self.send(tree.as_deref(), Request::Browse(Box::new(b), tx))
             .await
             .map_err(|_| "GEDRoots is closing".to_string())?;
-        let page = rx.await.map_err(|_| "the tab was closed".to_string())??;
+        let mut page = rx.await.map_err(|_| "the tab was closed".to_string())??;
+        if let Some(c) = cited {
+            page.done = Some(c);
+        }
         // GEDRoots notes the view in the lead's log itself: the next search starts after it.
         if let Some(v) = page.viewed() {
             self.report(tree.as_deref(), super::Doing::Browses(Box::new(v)));
@@ -1674,6 +1728,7 @@ impl ServerHandler for GedrootsMcp {
         let args: Vec<String> = request.arguments.iter().flat_map(|a| a.keys().cloned()).collect();
         let detail = super::journal::detailed();
         let arguments = detail.then(|| serde_json::Value::Object(request.arguments.clone().unwrap_or_default()));
+        self.identify(&context);
         let client = context.client_info();
         let protocol = context.protocol_version().map(|v| v.to_string()).unwrap_or_default();
         let tcc = rmcp::handler::server::tool::ToolCallContext::new(self, request, context);
@@ -1722,6 +1777,7 @@ impl ServerHandler for GedrootsMcp {
     ) -> Result<rmcp::model::ListToolsResult, rmcp::ErrorData> {
         let cache_hints =
             context.protocol_version().is_some_and(|version| version >= rmcp::model::ProtocolVersion::V_2026_07_28);
+        self.identify(&context);
         let ui = self.ui.load(std::sync::atomic::Ordering::Relaxed);
         let mut tools = Self::tool_router().list_all();
         tools.retain(|t| ui || !apps::APP_TOOLS.contains(&t.name.as_ref()));
@@ -1739,8 +1795,9 @@ impl ServerHandler for GedrootsMcp {
     async fn list_resources(
         &self,
         _request: Option<rmcp::model::PaginatedRequestParams>,
-        _context: rmcp::service::RequestContext<rmcp::RoleServer>,
+        context: rmcp::service::RequestContext<rmcp::RoleServer>,
     ) -> Result<rmcp::model::ListResourcesResult, rmcp::ErrorData> {
+        self.identify(&context);
         let context = rmcp::model::Resource::new(CONTEXT_URI, "file_context")
             .with_title("File context")
             .with_description("How the open file is written: the user's conventions, vocabulary and latest records")
@@ -1811,8 +1868,9 @@ pub async fn serve(
 ) -> Result<(), String> {
     let mut config = StreamableHttpServerConfig::default().enforce_origin_validation();
     config.cancellation_token = cancel.child_token();
+    let told = Told::default();
     let service = StreamableHttpService::new(
-        move || Ok(GedrootsMcp::new(bridge.clone())),
+        move || Ok(GedrootsMcp::new(bridge.clone(), told.clone())),
         LocalSessionManager::default().into(),
         config,
     );
@@ -1831,6 +1889,29 @@ pub async fn serve(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn news_are_told_once_and_only_to_the_agent_that_proposed() {
+        let decision = |id: &str, agent: &str| Decision {
+            id: id.into(),
+            agent: agent.into(),
+            outcome: propose::Outcome::Saved,
+            note: String::new(),
+            new_people: Vec::new(),
+        };
+        let told = Told::default();
+        let mut all = vec![decision("P1", "Claude Code"), decision("P2", "Codex")];
+        let ids = |n: Vec<Decision>| n.into_iter().map(|d| d.id).collect::<Vec<_>>();
+        // Each request is a new server instance: what was told lives in `told`, shared.
+        assert_eq!(ids(news(&told, "tree", "Claude Code", &all)), ["P1"]);
+        assert!(news(&told, "tree", "Claude Code", &all).is_empty());
+        assert_eq!(ids(news(&told, "tree", "Codex", &all)), ["P2"]);
+        all.push(decision("P3", "Claude Code"));
+        assert_eq!(ids(news(&told, "tree", "Claude Code", &all)), ["P3"]);
+        assert!(news(&told, "tree", "Codex", &all).is_empty());
+        // Another tree has its own review page.
+        assert_eq!(ids(news(&told, "other", "Claude Code", &all)), ["P1", "P3"]);
+    }
 
     const FILE: &str = "0 HEAD\n1 GEDC\n2 VERS 7.0\n1 _GR_ROOT @I1@\n0 @I1@ INDI\n1 NAME Jean /MARCHAND/\n1 BIRT\n2 DATE 1850\n2 PLAC Rennes\n0 TRLR\n";
 

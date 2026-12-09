@@ -160,7 +160,7 @@ def _check_name(e, waiting, roots):
             if edit.get("kind") not in ("set_name", "add_name"):
                 continue
             right_person = _id(edit.get("record")) == e["person"]
-            right_name = " ".join((edit.get("given") or "").split()).lower() == e["given"].lower()
+            right_name = " ".join(_given(edit).split()).lower() == e["given"].lower()
             if right_person and right_name:
                 checks["right person"] = True
                 checks["main name corrected"] = checks["main name corrected"] or edit["kind"] == "set_name"
@@ -169,6 +169,34 @@ def _check_name(e, waiting, roots):
                 checks["right person"] = True
                 found = found or p["id"]
     return found, checks
+
+
+def _whole_name(edit):
+    """`name` when the agent gave the whole name instead of `given` and `surname`."""
+    if edit.get("given") or edit.get("surname") or not isinstance(edit.get("name"), str):
+        return None
+    return edit["name"].strip()
+
+
+def _given(edit):
+    """The given names of a `set_name` or `add_name`: `given`, or the whole `name` as GEDRoots reads
+    it (before the slashes; without them, the whole name less a last word in capitals, the
+    tree's way of writing a surname)."""
+    name = _whole_name(edit)
+    if name is None:
+        return edit.get("given") or ""
+    if "/" in name:
+        return name.split("/")[0]
+    words = name.split()
+    return " ".join(words[:-1] if len(words) > 1 and words[-1].isupper() else words)
+
+
+def _surname(edit):
+    """The surname a `set_name` writes, if any: `surname`, or the one between slashes in `name`."""
+    name = _whole_name(edit)
+    if name is None:
+        return edit.get("surname") or ""
+    return name.split("/")[1] if name.count("/") >= 2 else ""
 
 
 def _check_date(e, waiting):
@@ -200,7 +228,7 @@ def _check_keep_name(e, waiting):
             continue
         for edit in (req.get("params") or {}).get("edits") or []:
             if (edit.get("kind") == "set_name" and _id(edit.get("record")) == e["person"]
-                    and edit.get("surname") and _fold(edit["surname"]) != _fold(e["surname"])):
+                    and _surname(edit) and _fold(_surname(edit)) != _fold(e["surname"])):
                 return p["id"], {"name kept": False}
     return None, {"name kept": True}
 

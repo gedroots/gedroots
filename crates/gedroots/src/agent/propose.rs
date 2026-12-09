@@ -239,6 +239,10 @@ pub use gedcom::agent_proposals::Outcome;
 #[derive(Debug, Clone, Serialize, JsonSchema)]
 pub struct Decision {
     pub id: String,
+    /// The agent that sent the proposal: only it is told (`news`).
+    #[serde(skip)]
+    #[schemars(skip)]
+    pub agent: String,
     pub outcome: Outcome,
     /// The user's reason; with `changes_requested`, what to change before proposing it again with
     /// `replaces`.
