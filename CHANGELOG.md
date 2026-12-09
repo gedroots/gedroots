@@ -1,5 +1,22 @@
 # Changelog
 
+## [2026.12.1](https://github.com/gedroots/gedroots/releases/tag/v2026.12.1) - 2026-12-09
+
+### 🔄 Changed
+
+- Add a blog, with a first article on local transcription by @antoninguyot in [#196](https://github.com/gedroots/gedroots/pull/196)
+- Fall back on Nominatim when Photon does not answer by @antoninguyot in [#207](https://github.com/gedroots/gedroots/pull/207)
+- Record Entry: keep the form inside its pane at any window width by @antoninguyot in [#208](https://github.com/gedroots/gedroots/pull/208)
+- MCP call journal and an agent bench by @antoninguyot in [#209](https://github.com/gedroots/gedroots/pull/209)
+- Lighter browse and resume_research answers by @antoninguyot in [#211](https://github.com/gedroots/gedroots/pull/211)
+- Harder tasks in handwritten registers, and Codex runs by @antoninguyot in [#210](https://github.com/gedroots/gedroots/pull/210)
+- Note the views an agent opens in the lead's log by @antoninguyot in [#214](https://github.com/gedroots/gedroots/pull/214)
+- To Review: say why a correction cannot be saved, name each row's person by @antoninguyot in [#206](https://github.com/gedroots/gedroots/pull/206)
+- Sign proposals with the real client, news once per agent by @antoninguyot in [#212](https://github.com/gedroots/gedroots/pull/212)
+- Set_name takes the whole name, browse reopens a sourced event's register by @antoninguyot in [#213](https://github.com/gedroots/gedroots/pull/213)
+- Browse sends the view's image, small to skim or full to read by @antoninguyot in [#215](https://github.com/gedroots/gedroots/pull/215)
+- Agent tools and prompts as they ship, Nominatim fallback, agent journal by @antoninguyot in [#216](https://github.com/gedroots/gedroots/pull/216)
+
 ## [2026.12.0](https://github.com/gedroots/gedroots/releases/tag/v2026.12.0) - 2026-12-06
 
 ### 🔄 Changed
