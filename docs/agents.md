@@ -277,6 +277,22 @@ through the model, and a card never consumes the `news` meant for the agent. The
   `GEDRoots/agents` in the platform's configuration folder (`~/Library/Application Support` on
   macOS, `~/.config` on Linux, `%APPDATA%` on Windows), never in the `.ged`.
 
+## Call journal
+
+GEDRoots notes every tool call in a local file, to see where agents stumble: `agent-calls.jsonl`
+in the platform's log folder (`~/Library/Logs/GEDRoots` on macOS, `%LOCALAPPDATA%\GEDRoots\Logs`
+on Windows, `~/.local/state/gedroots/logs` on Linux), one JSON line per call, set aside as
+`agent-calls.jsonl.1` past 5 MB. A line holds what can be shared without reading the tree: the
+time, the tool, the client and its version, the protocol version, how long it took, whether it
+failed, the names of the arguments, the size of the answer (characters, images) and the id of a
+proposal. An error keeps its wording with names, quoted text, ids, numbers and addresses replaced
+by placeholders (`no person <id> in the tree`).
+
+Two variables change it: `GEDROOTS_AGENT_LOG` gives another path, and `GEDROOTS_AGENT_LOG_DETAIL=1`
+also keeps the arguments and the start of each answer (2000 characters). The detail contains the
+tree's data: it is meant for test trees, such as the bench's ([`bench/`](../bench/README.md)), which
+measures agents on fictitious research tasks.
+
 ## Changes
 
 `propose_change` (`crates/gedcom/src/change.rs`) proposes a list of typed `edits` (never raw

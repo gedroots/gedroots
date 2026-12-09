@@ -19,6 +19,7 @@ pub mod apps;
 pub mod book;
 pub mod change;
 pub mod clients;
+pub mod journal;
 pub mod mcpb;
 mod prompts;
 pub mod propose;

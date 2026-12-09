@@ -29,6 +29,10 @@ run = "cargo fmt --all"
 description = "Check the formatting"
 run = "cargo fmt --all --check"
 
+[tasks.bench]
+description = "Measure AI agents on the bench's research tasks (see bench/README.md)"
+run = ["cargo build --release -p gedroots --features webkit", "python3 -I bench/run.py"]
+
 [tasks.ci]
 description = "Every CI check"
 depends = ["fmt:check", "test", "clippy"]
