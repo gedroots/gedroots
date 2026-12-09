@@ -78,8 +78,9 @@
         if (el.form) el.form.requestSubmit ? el.form.requestSubmit() : el.form.submit();
       }
     },
-    // `from`: where the text starts, to read a long page in parts.
-    read(from) {
+    // The whole text and links: the app folds numbered runs (a viewer's list of images) and
+    // keeps the part from `from` (`agent.rs`).
+    read() {
       const text = docs()
         .map((d) => d.body.innerText)
         .join('\n')
@@ -89,7 +90,7 @@
         .filter(visible)
         .map((a) => ({ text: name(a).slice(0, 100), url: a.href }))
         .filter((l) => l.text && /^https?:/.test(l.url))
-        .slice(0, 80);
+        .slice(0, 600);
       const buttons = [...new Set(all('button, [role=button], [role=tab], input[type=submit], input[type=button]').filter(usable).map(name).filter(Boolean).map((s) => s.slice(0, 60)))].slice(0, 50);
       // With what they hold: a viewer's page number (“12” of “/ 340”) is in a field.
       const seen = new Set();
@@ -106,8 +107,7 @@
         quiet: window.__grNet ? Date.now() - window.__grNet.changed : 60000,
         url: location.href,
         title: document.title,
-        text: text.slice(from || 0, (from || 0) + 8000),
-        length: text.length,
+        text,
         links,
         buttons,
         fields,

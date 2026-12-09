@@ -80,12 +80,14 @@ pub struct PageRead {
     /// Why your action could not be done.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub failed: Option<String>,
-    /// The page's text, from `from`, at most 8000 characters.
+    /// The page's text, from `from`, at most 8000 characters. A run of numbered lines (a viewer's
+    /// list of images) is folded into its first and last line.
     pub text: String,
     /// Length of the whole text: give `from` to read further.
     pub length: usize,
     #[serde(default, skip_serializing_if = "is_zero")]
     pub from: usize,
+    /// The links, at most 80, runs of numbered links folded like the text.
     pub links: Vec<Link>,
     pub buttons: Vec<String>,
     /// The fields to type in (`field`), with what they hold now (a viewer's page number).
@@ -128,10 +130,9 @@ pub(super) struct RawRead {
     url: String,
     #[serde(default)]
     title: String,
+    /// The whole text of the page.
     #[serde(default)]
     text: String,
-    #[serde(default)]
-    length: usize,
     #[serde(default)]
     links: Vec<Link>,
     #[serde(default)]
@@ -145,11 +146,7 @@ const QUIET_MS: u64 = 600;
 
 impl RawRead {
     fn same(&self, o: &RawRead) -> bool {
-        self.url == o.url
-            && self.length == o.length
-            && self.text == o.text
-            && self.links.len() == o.links.len()
-            && self.fields == o.fields
+        self.url == o.url && self.text == o.text && self.links.len() == o.links.len() && self.fields == o.fields
     }
 
     /// Loaded, fetching nothing, unchanged for a while and as last read: what the agent reads now
@@ -523,7 +520,7 @@ impl Archives {
         let name = tab_name(id);
         let place = Place::of(&tab.url, &tab.title);
         let Some(agent) = tab.agent.as_mut() else { return false };
-        let Some(Pending::Read { polls, from, last, .. }) = agent.pending.as_mut() else { return false };
+        let Some(Pending::Read { polls, last, .. }) = agent.pending.as_mut() else { return false };
         *polls += 1;
         if *polls > MAX_POLLS {
             // The page never settled (a viewer that animates…): as it was last read.
@@ -538,9 +535,8 @@ impl Archives {
             cx.notify();
             return false;
         }
-        let from = *from;
         if let Some(p) = &tab.page {
-            p.run(&format!("{AGENT_JS};window.__grAgent.read({from})"));
+            p.run(&format!("{AGENT_JS};window.__grAgent.read()"));
         }
         true
     }
@@ -793,6 +789,8 @@ fn page_read(
     failed: Option<String>,
     loading: bool,
 ) -> PageRead {
+    let text = fold_text(&raw.text);
+    let links = fold_links(raw.links);
     PageRead {
         tab,
         url: raw.url,
@@ -802,10 +800,10 @@ fn page_read(
         detail: place.detail,
         done,
         failed,
-        text: raw.text,
-        length: raw.length,
+        text: text.chars().skip(from).take(TEXT_CHARS).collect(),
+        length: text.chars().count(),
         from,
-        links: raw.links,
+        links,
         buttons: raw.buttons,
         fields: raw.fields,
         loading,
@@ -860,9 +858,106 @@ fn captured(
     })
 }
 
+/// Text of a page given at once; `from` reads further.
+const TEXT_CHARS: usize = 8000;
+/// Links given at most, once folded.
+const LINKS: usize = 80;
+/// Shortest run of numbered lines or links that is folded.
+const RUN: usize = 4;
+
+/// A line or link text split around its last number: `GAHARD-N-1870_0012` is
+/// (`GAHARD-N-1870_`, 12, ``).
+fn numbered(s: &str) -> Option<(&str, u64, &str)> {
+    let end = s.rfind(|c: char| c.is_ascii_digit())? + 1;
+    let start = s[..end].char_indices().rev().find(|(_, c)| !c.is_ascii_digit()).map_or(0, |(i, c)| i + c.len_utf8());
+    let n = s[start..end].parse().ok()?;
+    let suffix = &s[end..];
+    (suffix.chars().count() <= 6).then_some((&s[..start], n, suffix))
+}
+
+/// Lengths of the runs of items numbered one after the other (same text around the number).
+fn runs<T>(items: &[T], key: impl Fn(&T) -> &str) -> Vec<usize> {
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < items.len() {
+        let mut j = i + 1;
+        if let Some((p, n, s)) = numbered(key(&items[i])) {
+            while j < items.len()
+                && numbered(key(&items[j])).is_some_and(|(p2, n2, s2)| p2 == p && s2 == s && n2 == n + (j - i) as u64)
+            {
+                j += 1;
+            }
+        }
+        out.push(j - i);
+        i = j;
+    }
+    out
+}
+
+/// The text with each run of numbered lines (a viewer's list of 300 images) as one line.
+fn fold_text(text: &str) -> String {
+    let lines: Vec<&str> = text.lines().collect();
+    let mut out: Vec<String> = Vec::new();
+    let mut i = 0;
+    for len in runs(&lines, |l| l.trim()) {
+        if len >= RUN {
+            out.push(format!("{} … {} ({len} lines)", lines[i].trim(), lines[i + len - 1].trim()));
+        } else {
+            out.extend(lines[i..i + len].iter().map(|l| l.to_string()));
+        }
+        i += len;
+    }
+    out.join("\n")
+}
+
+/// The links with each run of numbered links as one, then the first [`LINKS`].
+fn fold_links(links: Vec<Link>) -> Vec<Link> {
+    let mut out = Vec::new();
+    let mut i = 0;
+    for len in runs(&links, |l| l.text.as_str()) {
+        if len >= RUN {
+            let (first, last) = (&links[i], &links[i + len - 1]);
+            out.push(Link {
+                text: format!("{} … {} ({len} links, the last to {})", first.text, last.text, last.url),
+                url: first.url.clone(),
+            });
+        } else {
+            out.extend(links[i..i + len].iter().cloned());
+        }
+        i += len;
+    }
+    out.truncate(LINKS);
+    out
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{RawRead, captured, tab_id};
+    use super::{Link, RawRead, captured, fold_links, fold_text, tab_id};
+
+    #[test]
+    fn numbered_runs_are_folded() {
+        let list: Vec<String> = (1..=62).map(|i| format!("GAHARD-N-1870_{i:04}")).collect();
+        let text = format!("Naissances 1870–1879\nVue 1 / 62\n{}\nVue suivante", list.join("\n"));
+        assert_eq!(
+            fold_text(&text),
+            "Naissances 1870–1879\nVue 1 / 62\nGAHARD-N-1870_0001 … GAHARD-N-1870_0062 (62 lines)\nVue suivante"
+        );
+        // Short runs and lines that only share a number stay.
+        assert_eq!(fold_text("acte 1\nacte 2\nacte 3"), "acte 1\nacte 2\nacte 3");
+        assert_eq!(fold_text("1852\n1853 x\n1854\n1855"), "1852\n1853 x\n1854\n1855");
+        let links: Vec<Link> = (1..=62)
+            .map(|i| Link { text: format!("GAHARD-N-1870_{i:04}"), url: format!("https://a.fr/r/?pg={i}") })
+            .chain([Link { text: "Aide".into(), url: "https://a.fr/aide".into() }])
+            .collect();
+        let folded = fold_links(links);
+        assert_eq!(folded.len(), 2);
+        assert_eq!(
+            folded[0].text,
+            "GAHARD-N-1870_0001 … GAHARD-N-1870_0062 (62 links, the last to https://a.fr/r/?pg=62)"
+        );
+        assert_eq!(folded[0].url, "https://a.fr/r/?pg=1");
+        assert_eq!(folded[1].text, "Aide");
+    }
     use gpui_kit::ImageFormat;
 
     /// What is left out of an answer must not be required by its schema (MCP clients check it).
@@ -891,7 +986,6 @@ mod tests {
             url: "https://a.fr/v".into(),
             title: String::new(),
             text: text.into(),
-            length: text.len(),
             links: vec![],
             buttons: vec![],
             fields: vec![],
