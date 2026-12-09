@@ -40,8 +40,8 @@ pub struct ChangeParams {
 /// `set_repository` (record: a source; repository_id or repository, call_number),
 /// `set_media_file` (file, relative to the tree's folder), `cite_source` (record, event, source, page, quality),
 /// `set_value` (value), `delete_structure` (nothing: the structure the issue designates),
-/// `set_name` (record, given and/or surname, name), `add_name` (record, given and/or surname,
-/// name_type), `set_age` (record, event, age, person on a family event), `link_relative` and
+/// `set_name` (record, given and/or surname or the whole name, name_index), `add_name` (record,
+/// given and/or surname or the whole name, name_type), `set_age` (record, event, age, person on a family event), `link_relative` and
 /// `unlink_relative` (record, relation, person), `set_pedigree` (record, pedigree, person: a
 /// parent), `add_note` (record, event or not, text), `set_note` (record, event or not, note, text),
 /// `add_associate` (record, event, person, role, phrase), `remove_associate` (record, event,
@@ -105,9 +105,12 @@ pub struct EditParams {
     /// Given names, as the document writes them.
     pub given: Option<String>,
     pub surname: Option<String>,
-    /// For `set_name`: position of the name among the person's names (0, the main one, when left
-    /// out).
-    pub name: Option<usize>,
+    /// For `set_name` and `add_name`, instead of `given` and `surname`: the whole name as GEDCOM
+    /// writes it, the surname between slashes (`Jean Mathurin /Gernigon/`).
+    pub name: Option<NameArg>,
+    /// For `set_name`: position of the name among the person's names (`names` in `person_sheet`;
+    /// 0, the main one, when left out).
+    pub name_index: Option<usize>,
     /// For `add_name`: `AKA`, `BIRTH`, `MARRIED`, `MAIDEN`, `IMMIGRANT`, `PROFESSIONAL` or `OTHER`.
     pub name_type: Option<String>,
     /// For `set_event`: the cause (`CAUS`, of a death…); empty to remove it.
@@ -137,6 +140,15 @@ pub struct EditParams {
     pub phrase: Option<String>,
     /// For `attach_media` and `detach_media`: an existing media id (`media` in `person_sheet`).
     pub media: Option<String>,
+}
+
+/// The whole name (`Jean Mathurin /Gernigon/`); a number is read as `name_index`, as `name` was
+/// before.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(untagged)]
+pub enum NameArg {
+    Index(usize),
+    Text(String),
 }
 
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
@@ -191,11 +203,40 @@ fn id(v: &Option<String>) -> Option<String> {
     v.as_deref().map(|s| s.trim().trim_matches('@').to_string()).filter(|s| !s.is_empty())
 }
 
+/// Given names and surname of a `set_name` or `add_name`: `given` and `surname` when the agent
+/// gives them, otherwise read from the whole `name`: the surname between slashes, or the
+/// person's surname when the name ends with it, the rest being the given names.
+fn name_parts(p: &EditParams, ged: &gedcom::Gedcom, person: &str) -> (Option<String>, Option<String>) {
+    let text = match &p.name {
+        Some(NameArg::Text(t)) if p.given.is_none() && p.surname.is_none() && !t.trim().is_empty() => t.trim(),
+        _ => return (p.given.clone(), p.surname.clone()),
+    };
+    if text.parse::<usize>().is_ok() {
+        return (p.given.clone(), p.surname.clone());
+    }
+    if let Some((given, rest)) = text.split_once('/') {
+        let surname = rest.split('/').next().unwrap_or("");
+        return (Some(given.trim().to_string()), Some(surname.trim().to_string()));
+    }
+    let current = ged.individual(person).map(|i| i.surname()).unwrap_or_default();
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let tail: Vec<&str> = current.split_whitespace().collect();
+    let same = |a: &str, b: &str| a.to_lowercase() == b.to_lowercase();
+    if !tail.is_empty()
+        && words.len() > tail.len()
+        && words[words.len() - tail.len()..].iter().zip(&tail).all(|(a, b)| same(a, b))
+    {
+        let given = words[..words.len() - tail.len()].join(" ");
+        return (Some(given), Some(words[words.len() - tail.len()..].join(" ")));
+    }
+    (Some(words.join(" ")), None)
+}
+
 fn need<T>(v: Option<T>, kind: &str, field: &str) -> Result<T, String> {
     v.ok_or_else(|| format!("`{kind}` needs `{field}`"))
 }
 
-fn edit(p: &EditParams, images: bool) -> Result<Edit, String> {
+fn edit(p: &EditParams, ged: &gedcom::Gedcom, images: bool) -> Result<Edit, String> {
     let k = p.kind.trim();
     Ok(match k {
         "set_event" => {
@@ -257,18 +298,28 @@ fn edit(p: &EditParams, images: bool) -> Result<Edit, String> {
         },
         "set_value" => Edit::SetValue { value: need(p.value.clone(), k, "value")? },
         "delete_structure" => Edit::DeleteStructure,
-        "set_name" => Edit::SetName {
-            person: need(id(&p.record), k, "record")?,
-            index: p.name.unwrap_or(0),
-            given: p.given.clone(),
-            surname: p.surname.clone(),
-        },
-        "add_name" => Edit::AddName {
-            person: need(id(&p.record), k, "record")?,
-            given: p.given.clone().unwrap_or_default(),
-            surname: p.surname.clone().unwrap_or_default(),
-            kind: p.name_type.clone().unwrap_or_default(),
-        },
+        "set_name" => {
+            let person = need(id(&p.record), k, "record")?;
+            let (given, surname) = name_parts(p, ged, &person);
+            let index = match &p.name {
+                Some(NameArg::Index(i)) => Some(*i),
+                Some(NameArg::Text(t)) => t.trim().parse().ok(),
+                None => None,
+            }
+            .or(p.name_index)
+            .unwrap_or(0);
+            Edit::SetName { person, index, given, surname }
+        }
+        "add_name" => {
+            let person = need(id(&p.record), k, "record")?;
+            let (given, surname) = name_parts(p, ged, &person);
+            Edit::AddName {
+                person,
+                given: given.unwrap_or_default(),
+                surname: surname.unwrap_or_default(),
+                kind: p.name_type.clone().unwrap_or_default(),
+            }
+        }
         "set_age" => Edit::SetAge {
             record: need(id(&p.record), k, "record")?,
             index: need(p.event, k, "event")?,
@@ -388,7 +439,7 @@ pub fn to_request(p: &ChangeParams, ged: &Gedcom) -> Result<ChangeRequest, Strin
         }
         _ => {
             let images = super::propose::prefers_images(ged);
-            Action::Edit(p.edits.iter().map(|e| edit(e, images)).collect::<Result<_, _>>()?)
+            Action::Edit(p.edits.iter().map(|e| edit(e, ged, images)).collect::<Result<_, _>>()?)
         }
     };
     let evidence = p
@@ -456,6 +507,42 @@ mod tests {
         assert_eq!(to_request(&fix, &g).unwrap().action, Action::Fix);
         let mixed = params(serde_json::json!({"issue": "x", "edits": [{"kind": "hide_issue"}, {"kind": "set_sex"}]}));
         assert!(to_request(&mixed, &g).unwrap_err().contains("on its own"));
+    }
+
+    #[test]
+    fn a_name_is_given_whole_or_in_parts() {
+        let g = Gedcom::parse(
+            "0 HEAD\n1 GEDC\n2 VERS 7.0\n0 @I10@ INDI\n1 NAME Jean Marie /Gernigon/\n1 NAME Jean /Gernigon/\n0 TRLR\n",
+        )
+        .unwrap();
+        let set = |edit: serde_json::Value| {
+            let p = params(
+                serde_json::json!({"edits": [edit], "reason": "The birth record", "evidence": {"source": "S1"}}),
+            );
+            match to_request(&p, &g).unwrap().action {
+                Action::Edit(mut e) => e.remove(0),
+                a => panic!("{a:?}"),
+            }
+        };
+        let name = |index: usize, given: &str, surname: Option<&str>| Edit::SetName {
+            person: "I10".into(),
+            index,
+            given: Some(given.into()),
+            surname: surname.map(Into::into),
+        };
+        let whole = |n: &str| set(serde_json::json!({"kind": "set_name", "record": "I10", "name": n}));
+        assert_eq!(whole("Jean Mathurin /Gernigon/"), name(0, "Jean Mathurin", Some("Gernigon")));
+        assert_eq!(whole("Jean Mathurin GERNIGON"), name(0, "Jean Mathurin", Some("GERNIGON")));
+        assert_eq!(whole("Jean Mathurin"), name(0, "Jean Mathurin", None));
+        // `given` wins over a name the agent also wrote whole; a number is still the name's position.
+        let both =
+            set(serde_json::json!({"kind": "set_name", "record": "I10", "name": "Jean M.", "given": "Jean Mathurin"}));
+        assert_eq!(both, name(0, "Jean Mathurin", None));
+        let second = set(serde_json::json!({"kind": "set_name", "record": "I10", "name": 1, "given": "Jean Mathurin"}));
+        assert_eq!(second, name(1, "Jean Mathurin", None));
+        let indexed =
+            set(serde_json::json!({"kind": "set_name", "record": "I10", "name_index": 1, "given": "Jean Mathurin"}));
+        assert_eq!(indexed, name(1, "Jean Mathurin", None));
     }
 
     #[test]
