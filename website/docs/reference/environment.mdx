@@ -1,6 +1,6 @@
 ---
 title: Environment variables
-description: Optional environment variables that change where GEDRoots gets its maps, its place search and its language.
+description: Optional environment variables that change where GEDRoots gets its maps, its place search and its language, and how it logs AI agents.
 ---
 
 GEDRoots needs no configuration. These variables are for special setups, such as a computer without internet access or a private map server. Set them before starting GEDRoots.
@@ -11,6 +11,9 @@ GEDRoots needs no configuration. These variables are for special setups, such as
 | `GEDROOTS_TILE_URL` | Another map tile server, with `{z}/{x}/{y}` in the address | OpenStreetMap |
 | `GEDROOTS_TILE_CACHE` | Folder where map tiles are kept | `~/Library/Caches/GEDRoots/tiles` on macOS, `~/.cache/gedroots/tiles` on Linux, `%LOCALAPPDATA%\GEDRoots\tiles` on Windows |
 | `GEDROOTS_GEOCODER` | Another [Photon](https://github.com/komoot/photon) instance for place suggestions | `photon.komoot.io` |
+| `GEDROOTS_FALLBACK_GEOCODER` | Another [Nominatim](https://nominatim.org) instance, asked by **Locate** when Photon doesn't answer | `nominatim.openstreetmap.org` |
+| `GEDROOTS_AGENT_LOG` | Another file for the journal of AI agents' tool calls | See [MCP server](/reference/mcp-server#connection) |
+| `GEDROOTS_AGENT_LOG_DETAIL=1` | Also writes the arguments and the start of each answer in that journal, to debug one session. They contain data from your tree | Off |
 | `GEDROOTS_LANG` | Forces the interface language: `en` or `fr` | The system's preferred language |
 | `GEDROOTS_APPEARANCE` | Forces the appearance: `light` or `dark` | The system's appearance |
 
