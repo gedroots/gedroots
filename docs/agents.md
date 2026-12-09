@@ -46,7 +46,7 @@ where another stopped (`resume_research`), with no memory of its own.
 | `note_research` | Writes in a lead's log: `plan` (a lead about to be searched, with the reason; state `planned`), `search` (what was searched, whatever its result: `found`, `nothing`, `partial`; years, place, viewer page; `finished` when nothing is left), `clue` (a record that may be the one, with what speaks `for` and `against`: it stays in the Research page, never in the tree) or `handoff` (where the lead stands and the `next` search, when the agent stops) |
 | `quality_issues` | The Data Quality page's issues, filtered by category, kind or record and paged (`offset`, `limit`): message, records and places involved, whether the page fixes it in one click, whether it can be hidden, counts per category |
 | `search_sources` | Sources (register, repository, call number, number of records) and repositories, to cite an existing one |
-| `locate_place` | For one place of a record: the tree's places of that name, the located places of the events of the record's people and their relatives (closest in time first), and the gazetteer's candidates (OpenStreetMap, through Photon, biased towards those places) in the file's place format, best fit first, each with its `fit`, its reasons (`why`) and its distance to the closest of those events; for the tree's places, whether they follow the format and their completed name |
+| `locate_place` | For one place of a record: the tree's places of that name, the located places of the events of the record's people and their relatives (closest in time first), and the gazetteer's candidates (OpenStreetMap, through Photon, or Nominatim when Photon does not answer, biased towards those places) in the file's place format, best fit first, each with its `fit`, its reasons (`why`) and its distance to the closest of those events; for the tree's places, whether they follow the format and their completed name |
 | `propose_record` | Adds a record to the To Review page: event, date, place, street address, source, reference, quality of the evidence (`QUAY`), transcription (plain text, only the record), people with their role, downloaded file, and the agent's remarks on the record (shown beside it, then kept as the note of its citation). Answers its id, what it will write and the temporary id of each new person; with `replaces`, corrects a waiting proposal |
 | `withdraw_proposal` | Takes back a waiting proposal |
 | `propose_change` | Adds typed edits to the To Review page, with the reason and the evidence: a correction read in a document, a change for a Data Quality issue (the page's own fix `apply_fix`, or `hide_issue` for a correct one), or a merge of two people or places. The answer says whether it resolves its issue and lists the issues it would create; `replaces` corrects a waiting one |
@@ -276,6 +276,22 @@ through the model, and a card never consumes the `news` meant for the agent. The
 - The setting, the token and the chosen agent belong to the machine, not to the file: they are kept in
   `GEDRoots/agents` in the platform's configuration folder (`~/Library/Application Support` on
   macOS, `~/.config` on Linux, `%APPDATA%` on Windows), never in the `.ged`.
+
+## Call journal
+
+GEDRoots notes every tool call in a local file, to see where agents stumble: `agent-calls.jsonl`
+in the platform's log folder (`~/Library/Logs/GEDRoots` on macOS, `%LOCALAPPDATA%\GEDRoots\Logs`
+on Windows, `~/.local/state/gedroots/logs` on Linux), one JSON line per call, set aside as
+`agent-calls.jsonl.1` past 5 MB. A line holds what can be shared without reading the tree: the
+time, the tool, the client and its version, the protocol version, how long it took, whether it
+failed, the names of the arguments, the size of the answer (characters, images) and the id of a
+proposal. An error keeps its wording with names, quoted text, ids, numbers and addresses replaced
+by placeholders (`no person <id> in the tree`).
+
+Two variables change it: `GEDROOTS_AGENT_LOG` gives another path, and `GEDROOTS_AGENT_LOG_DETAIL=1`
+also keeps the arguments and the start of each answer (2000 characters). The detail contains the
+tree's data: it is meant for test trees, such as the bench's ([`bench/`](../bench/README.md)), which
+measures agents on fictitious research tasks.
 
 ## Changes
 

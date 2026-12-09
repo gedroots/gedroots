@@ -4348,6 +4348,7 @@ impl Render for Workspace {
             // panel.
             h_flex()
                 .flex_1()
+                .min_w_0()
                 .min_h_0()
                 .items_stretch()
                 .when(self.sidebar && !self.compact.sidebar, |d| d.child(self.render_sidebar(cx)))
@@ -4358,6 +4359,7 @@ impl Render for Workspace {
             // Records proposed by an agent: the page takes the place of the lists.
             h_flex()
                 .flex_1()
+                .min_w_0()
                 .min_h_0()
                 .items_stretch()
                 .when(self.sidebar && !self.compact.sidebar, |d| d.child(self.render_sidebar(cx)))
@@ -4366,6 +4368,7 @@ impl Render for Workspace {
         } else if self.doc.is_some() {
             h_flex()
                 .flex_1()
+                .min_w_0()
                 .min_h_0()
                 .items_stretch()
                 .when(self.sidebar && !self.compact.sidebar, |d| d.child(self.render_sidebar(cx)))

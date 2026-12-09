@@ -8,3 +8,6 @@
 !crates/gedroots/assets/sample/sample.ged
 .DS_Store
 mise.local.toml
+# Bench runs: only their summaries are committed.
+/bench/results/*/*/
+__pycache__/

@@ -475,8 +475,13 @@ pub struct Resume {
     /// records are written in). Write everything you note in the research log in it.
     pub language: String,
     /// Leads being worked on, by you or another agent or the user (planned, or with a clue or a
-    /// handoff), last worked on first, each with its whole log: carry on from there.
+    /// handoff), last worked on first: carry on from there. For one `person`, each with its whole
+    /// log; for the tree, at most `limit`, each with its clues and its last three other
+    /// entries (`person` gives the rest).
     pub in_progress: Vec<Lead>,
+    /// Number of leads in progress before the limit, for the tree.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub in_progress_total: usize,
     /// Other leads: for `focus`, those still to search, best first; for a person, all of them.
     pub other_leads: Vec<Lead>,
     /// Number of other leads before the limit.
@@ -490,6 +495,48 @@ pub struct Resume {
     pub waiting: Vec<WaitingProposal>,
     /// What became of the others, most recent first.
     pub decided: Vec<DecidedProposal>,
+}
+
+fn is_zero(n: &usize) -> bool {
+    *n == 0
+}
+
+/// Entries of a lead's log given besides its clues when the whole tree's research is resumed.
+const BRIEF_LOG: usize = 3;
+
+/// A log cut for the tree's overview: its clues (they wait for another record), then its last
+/// [`BRIEF_LOG`] other entries, in their order.
+fn brief_log(log: &mut Vec<gedcom::leads::LogEntry>) {
+    let others = log.iter().filter(|e| e.kind != gedcom::leads::LogKind::Clue).count();
+    let mut skip = others.saturating_sub(BRIEF_LOG);
+    log.retain(|e| {
+        if e.kind == gedcom::leads::LogKind::Clue || skip == 0 {
+            return true;
+        }
+        skip -= 1;
+        false
+    });
+}
+
+#[cfg(test)]
+mod brief_log_tests {
+    use gedcom::leads::{LogEntry, LogKind};
+
+    #[test]
+    fn keeps_clues_and_the_last_entries() {
+        let e = |kind, text: &str| LogEntry { kind, text: text.into(), ..Default::default() };
+        let mut log = vec![
+            e(LogKind::Search, "s1"),
+            e(LogKind::Clue, "c1"),
+            e(LogKind::Search, "s2"),
+            e(LogKind::Search, "s3"),
+            e(LogKind::Search, "s4"),
+            e(LogKind::Handoff, "h1"),
+        ];
+        super::brief_log(&mut log);
+        let kept: Vec<&str> = log.iter().map(|e| e.text.as_str()).collect();
+        assert_eq!(kept, ["c1", "s3", "s4", "h1"]);
+    }
 }
 
 /// A lead's owner: the person, or the family for a marriage.
@@ -745,7 +792,7 @@ impl GedrootsMcp {
 
     #[tool(
         name = "resume_research",
-        description = "Where the research stands, as GEDRoots' file keeps it for every agent: start every session with it, so that you carry on from where you, another agent or the user stopped, without searching anything twice. `in_progress`: the leads being worked on, each with its whole log (registers searched and what they gave, clues with what speaks for and against, the last handoff and its `next` search). `other_leads`: records still to find for the people of `focus` (births, marriages and deaths missing or without a source, parents at the end of a line), each with the estimated years and why, the places to search first, where to look (kinds of registers for that country and period, with the registers of that place the file already cites, their archive and call number). `changes_requested`: proposals the user sent back with what to change (`note`): correct them first, proposing each again with `replaces`. `waiting`: your proposals and other agents' waiting for the user, with the temporary ids of the people they create. `decided`: what became of the others (saved, rejected with the user's reason, opened in record entry, withdrawn, replaced). With `person`: everything about that person instead.",
+        description = "Where the research stands, as GEDRoots' file keeps it for every agent: start every session with it, so that you carry on from where you, another agent or the user stopped, without searching anything twice. `in_progress`: the leads being worked on (at most `limit`), each with its clues and the last entries of its log (registers searched and what they gave, clues with what speaks for and against, the last handoff and its `next` search); `person` gives a lead's whole log. `other_leads`: records still to find for the people of `focus` (births, marriages and deaths missing or without a source, parents at the end of a line), each with the estimated years and why, the places to search first, where to look (kinds of registers for that country and period, with the registers of that place the file already cites, their archive and call number). `changes_requested`: proposals the user sent back with what to change (`note`): correct them first, proposing each again with `replaces`. `waiting`: your proposals and other agents' waiting for the user, with the temporary ids of the people they create. `decided`: what became of the others (saved, rejected with the user's reason, opened in record entry, withdrawn, replaced). With `person`: everything about that person instead.",
         annotations(read_only_hint = true, open_world_hint = false)
     )]
     async fn resume_research(&self, Parameters(p): Parameters<ResumeParams>) -> Res<Resume> {
@@ -757,6 +804,7 @@ impl GedrootsMcp {
         let limit = p.limit.unwrap_or(20).min(200);
         let person = person_opt(&s, p.person.as_deref())?;
         let mut in_progress = g.leads_in_progress(year);
+        let in_progress_total = if person.is_some() { 0 } else { in_progress.len() };
         let same = |a: &Lead, b: &Lead| a.goal == b.goal && a.owner() == b.owner();
         let (other, proposals) = match &person {
             Some(x) => {
@@ -789,7 +837,10 @@ impl GedrootsMcp {
                         .filter(|l| matches!(l.state, TaskState::Suggested | TaskState::NotFound))
                         .collect()
                 };
-                in_progress.truncate(50);
+                in_progress.truncate(limit);
+                for l in &mut in_progress {
+                    brief_log(&mut l.log);
+                }
                 (leads, g.agent_proposals())
             }
         };
@@ -836,6 +887,7 @@ impl GedrootsMcp {
             Resume {
                 language: g.header.child_val("LANG").unwrap_or("").trim().to_string(),
                 in_progress,
+                in_progress_total,
                 other_leads: other.into_iter().take(limit).collect(),
                 other_total,
                 changes_requested,
@@ -1061,11 +1113,17 @@ impl GedrootsMcp {
         let q = query.clone();
         let found = tokio::task::spawn_blocking(move || {
             pace();
-            crate::gazetteer::search_near(&q, limit, near)
+            crate::gazetteer::lookup(&q, limit, near)
         })
         .await
         .map_err(|e| e.to_string())?
-        .map_err(|e| format!("the gazetteer did not answer: {e}"))?;
+        .map_err(|e| {
+            format!(
+                "no gazetteer answered ({e}). They are public services that are sometimes down: try \
+                 again in a few minutes. Meanwhile, the place can be proposed without coordinates; \
+                 the user can locate it later from its page."
+            )
+        })?;
         let ranked = gedcom::locate::rank(found, &nearby, &form, &query);
         let best = ranked.first().filter(|r| r.fit == gedcom::locate::Fit::Likely);
         let in_tree = in_tree
@@ -1496,6 +1554,57 @@ impl ServerHandler for GedrootsMcp {
         )
         .with_server_info(rmcp::model::Implementation::new("gedroots", env!("CARGO_PKG_VERSION")))
         .with_instructions(INSTRUCTIONS.to_string())
+    }
+
+    /// Every tool call, timed and written to the journal of calls ([`super::journal`]).
+    async fn call_tool(
+        &self,
+        request: rmcp::model::CallToolRequestParams,
+        context: rmcp::service::RequestContext<rmcp::RoleServer>,
+    ) -> Result<rmcp::model::CallToolResponse, rmcp::ErrorData> {
+        let start = std::time::Instant::now();
+        let tool = request.name.to_string();
+        let args: Vec<String> = request.arguments.iter().flat_map(|a| a.keys().cloned()).collect();
+        let detail = super::journal::detailed();
+        let arguments = detail.then(|| serde_json::Value::Object(request.arguments.clone().unwrap_or_default()));
+        let client = context.client_info();
+        let protocol = context.protocol_version().map(|v| v.to_string()).unwrap_or_default();
+        let tcc = rmcp::handler::server::tool::ToolCallContext::new(self, request, context);
+        let response = Self::tool_router().call(tcc).await;
+        let (ok, error, text, images, proposal) = match &response {
+            Ok(rmcp::model::CallToolResponse::Complete(r)) => {
+                let text: String = r.content.iter().filter_map(|c| c.as_text().map(|t| t.text.as_str())).collect();
+                let images = r.content.iter().filter(|c| c.as_image().is_some()).count();
+                let failed = r.is_error == Some(true);
+                let proposal = r
+                    .structured_content
+                    .as_ref()
+                    .and_then(|v| v.get("id"))
+                    .and_then(|v| v.as_str())
+                    .filter(|id| tool.starts_with("propose_") && id.starts_with('P'))
+                    .map(str::to_string);
+                (!failed, failed.then(|| super::journal::mask(&text)), text, images, proposal)
+            }
+            Ok(_) => (true, None, String::new(), 0, None),
+            Err(e) => (false, Some(super::journal::mask(&e.message)), e.message.to_string(), 0, None),
+        };
+        super::journal::write(&super::journal::Entry {
+            time: chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true),
+            tool,
+            client: client.as_ref().map(|c| c.name.clone()).unwrap_or_default(),
+            client_version: client.as_ref().map(|c| c.version.clone()).unwrap_or_default(),
+            protocol,
+            ms: start.elapsed().as_millis() as u64,
+            ok,
+            error,
+            args,
+            chars: text.chars().count(),
+            images,
+            proposal,
+            arguments,
+            answer: detail.then(|| super::journal::clip(&text)),
+        });
+        response
     }
 
     /// The tools, without those only the cards call when the host draws none.
