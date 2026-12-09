@@ -555,9 +555,16 @@ impl QualityChange {
         }
     }
 
+    /// Does the change name a record that is no longer in the tree (merged or deleted since it
+    /// was proposed)?
+    pub fn names_missing_record(&self, g: &Gedcom) -> bool {
+        let Action::Edit(edits) = &self.action else { return false };
+        edits.iter().filter_map(|e| e.record()).any(|x| g.get(x).is_none())
+    }
+
     /// Checks the change on its own: what each edit needs, a reason, and evidence for a
     /// correction without an issue.
-    fn validate(&self, g: &Gedcom) -> Result<(), String> {
+    pub fn validate(&self, g: &Gedcom) -> Result<(), String> {
         match &self.action {
             Action::Fix => {
                 let code = self.the_issue()?.code;
@@ -1216,256 +1223,266 @@ impl QualityChange {
                     })
                     .collect()
             }
-            Action::Edit(edits) => edits
-                .iter()
-                .map(|e| match e {
-                    Edit::SetEvent { record, index, value, date, place, address, cause } => {
-                        let label = g.event_title(record, *index).unwrap_or_default();
-                        let ev = g.read_event(record, *index).unwrap_or_default();
-                        let new_value = value.as_deref().map(str::trim).unwrap_or(&ev.detail).to_string();
-                        let new_date = date.as_deref().map(|d| Date::parse(d).to_gedcom()).unwrap_or(ev.date.clone());
-                        let new_place = place.as_deref().map(|p| g.known_place(p)).unwrap_or(ev.place.clone());
-                        let new_address = address.as_deref().map(str::trim).unwrap_or(&ev.address).to_string();
-                        let old_cause = event_ref(g, record, *index)
-                            .ok()
-                            .and_then(|e| e.child_val("CAUS"))
-                            .unwrap_or_default()
-                            .to_string();
-                        let new_cause = cause.as_deref().map(str::trim).unwrap_or(&old_cause).to_string();
-                        let with_cause = |text: String, cause: &str| {
-                            if cause.is_empty() { text } else { format!("{text} ({cause})") }
-                        };
-                        row(
-                            label,
-                            or_dash(with_cause(event_text(&ev.detail, &ev.date, &ev.address, &ev.place), &old_cause)),
-                            or_dash(with_cause(
-                                event_text(&new_value, &new_date, &new_address, &new_place),
-                                &new_cause,
-                            )),
-                            Change::Differs,
-                        )
-                    }
-                    Edit::SetAge { record, index, spouse, age } => {
-                        let ev = event_ref(g, record, *index).ok();
-                        let holder = match g.family(record) {
-                            Some(f) => {
-                                let t = if f.husband() == spouse.as_deref() { "HUSB" } else { "WIFE" };
-                                ev.and_then(|e| e.child(t))
-                            }
-                            None => ev,
-                        };
-                        let current = holder.and_then(|h| h.child_val("AGE")).unwrap_or_default().to_string();
-                        let who = spouse.as_deref().map(|s| format!(" · {}", g.record_label(s))).unwrap_or_default();
-                        let label = format!(
-                            "{} · {}{who}",
-                            g.event_title(record, *index).unwrap_or_default(),
-                            t!("change.age")
-                        );
-                        let proposed = age_value(age).unwrap_or_default();
-                        let change = if current.is_empty() { Change::Added } else { Change::Differs };
-                        row(label, or_dash(current), or_dash(proposed), change)
-                    }
-                    Edit::LinkRelative { person, relation, other } => {
-                        let label = format!("{} · {}", relation_label(*relation), g.record_label(person));
-                        row(label, "—".into(), g.record_label(other), Change::Added)
-                    }
-                    Edit::UnlinkRelative { person, relation, other } => {
-                        let label = format!("{} · {}", relation_label(*relation), g.record_label(person));
-                        row(label, g.record_label(other), t!("change.deleted").into(), Change::Differs)
-                    }
-                    Edit::SetPedigree { person, parent, pedigree } => {
-                        let fam = parents_family(g, person, parent.as_deref()).ok();
-                        let current = fam
-                            .and_then(|f| {
-                                let p = format!("@{f}@");
-                                g.get(person)?
-                                    .children
-                                    .iter()
-                                    .find(|c| c.tag == "FAMC" && c.val() == p)?
-                                    .child_val("PEDI")
-                                    .map(str::to_string)
-                            })
-                            .unwrap_or_default();
-                        let pedi =
-                            |v: &str| crate::schema::enum_label(v).map(|l| l.into_owned()).unwrap_or(v.to_string());
-                        let label = format!("{} · {}", t!("change.pedigree"), g.record_label(person));
-                        let change = if current.is_empty() { Change::Added } else { Change::Differs };
-                        let current = if current.is_empty() { String::new() } else { pedi(&current) };
-                        row(label, or_dash(current), pedi(&pedigree.trim().to_uppercase()), change)
-                    }
-                    Edit::AddNote { record, event, text } => {
-                        row(note_label(g, record, *event), "—".into(), text.trim().to_string(), Change::Added)
-                    }
-                    Edit::SetNote { record, event, note, text } => {
-                        let current = note_holder(g, record, *event)
-                            .ok()
-                            .and_then(|h| h.children_with("NOTE").nth(*note))
-                            .map(|n| n.text())
-                            .unwrap_or_default();
-                        let proposed = if text.trim().is_empty() {
-                            t!("change.deleted").into_owned()
-                        } else {
-                            text.trim().to_string()
-                        };
-                        row(note_label(g, record, *event), or_dash(current), proposed, Change::Differs)
-                    }
-                    Edit::AddAssociate { record, index, person, role, phrase } => {
-                        let sex = g.individual(person).map(|i| i.sex().to_string()).unwrap_or_default();
-                        let (role, detail) =
-                            crate::vital_record::association_role(&role.trim().to_uppercase(), phrase.trim(), &sex);
-                        let role = match detail {
-                            Some(d) => format!("{role}, {d}"),
-                            None => role,
-                        };
-                        let label = g.event_title(record, *index).unwrap_or_default();
-                        row(label, "—".into(), format!("{} ({role})", g.record_label(person)), Change::Added)
-                    }
-                    Edit::RemoveAssociate { record, index, person } => {
-                        let label = g.event_title(record, *index).unwrap_or_default();
-                        row(label, g.record_label(person), t!("change.deleted").into(), Change::Differs)
-                    }
-                    Edit::AttachMedia { record, event, media, file } => {
-                        let title = match (media, file) {
-                            (Some(m), _) => g.record_label(m),
-                            (None, Some(f)) => {
-                                g.media_by_file(f.trim()).map(|m| g.record_label(&m)).unwrap_or_else(|| {
-                                    // A downloaded file: its name, not where it waits.
-                                    std::path::Path::new(f.trim())
-                                        .file_name()
-                                        .map(|n| n.to_string_lossy().into_owned())
-                                        .unwrap_or_else(|| f.clone())
+            Action::Edit(edits) => with_whose(
+                g,
+                edits,
+                edits
+                    .iter()
+                    .map(|e| match e {
+                        Edit::SetEvent { record, index, value, date, place, address, cause } => {
+                            let label = g.event_title(record, *index).unwrap_or_default();
+                            let ev = g.read_event(record, *index).unwrap_or_default();
+                            let new_value = value.as_deref().map(str::trim).unwrap_or(&ev.detail).to_string();
+                            let new_date =
+                                date.as_deref().map(|d| Date::parse(d).to_gedcom()).unwrap_or(ev.date.clone());
+                            let new_place = place.as_deref().map(|p| g.known_place(p)).unwrap_or(ev.place.clone());
+                            let new_address = address.as_deref().map(str::trim).unwrap_or(&ev.address).to_string();
+                            let old_cause = event_ref(g, record, *index)
+                                .ok()
+                                .and_then(|e| e.child_val("CAUS"))
+                                .unwrap_or_default()
+                                .to_string();
+                            let new_cause = cause.as_deref().map(str::trim).unwrap_or(&old_cause).to_string();
+                            let with_cause = |text: String, cause: &str| {
+                                if cause.is_empty() { text } else { format!("{text} ({cause})") }
+                            };
+                            row(
+                                label,
+                                or_dash(with_cause(
+                                    event_text(&ev.detail, &ev.date, &ev.address, &ev.place),
+                                    &old_cause,
+                                )),
+                                or_dash(with_cause(
+                                    event_text(&new_value, &new_date, &new_address, &new_place),
+                                    &new_cause,
+                                )),
+                                Change::Differs,
+                            )
+                        }
+                        Edit::SetAge { record, index, spouse, age } => {
+                            let ev = event_ref(g, record, *index).ok();
+                            let holder = match g.family(record) {
+                                Some(f) => {
+                                    let t = if f.husband() == spouse.as_deref() { "HUSB" } else { "WIFE" };
+                                    ev.and_then(|e| e.child(t))
+                                }
+                                None => ev,
+                            };
+                            let current = holder.and_then(|h| h.child_val("AGE")).unwrap_or_default().to_string();
+                            let who =
+                                spouse.as_deref().map(|s| format!(" · {}", g.record_label(s))).unwrap_or_default();
+                            let label = format!(
+                                "{} · {}{who}",
+                                g.event_title(record, *index).unwrap_or_default(),
+                                t!("change.age")
+                            );
+                            let proposed = age_value(age).unwrap_or_default();
+                            let change = if current.is_empty() { Change::Added } else { Change::Differs };
+                            row(label, or_dash(current), or_dash(proposed), change)
+                        }
+                        Edit::LinkRelative { person, relation, other } => {
+                            let label = format!("{} · {}", relation_label(*relation), g.record_label(person));
+                            row(label, "—".into(), g.record_label(other), Change::Added)
+                        }
+                        Edit::UnlinkRelative { person, relation, other } => {
+                            let label = format!("{} · {}", relation_label(*relation), g.record_label(person));
+                            row(label, g.record_label(other), t!("change.deleted").into(), Change::Differs)
+                        }
+                        Edit::SetPedigree { person, parent, pedigree } => {
+                            let fam = parents_family(g, person, parent.as_deref()).ok();
+                            let current = fam
+                                .and_then(|f| {
+                                    let p = format!("@{f}@");
+                                    g.get(person)?
+                                        .children
+                                        .iter()
+                                        .find(|c| c.tag == "FAMC" && c.val() == p)?
+                                        .child_val("PEDI")
+                                        .map(str::to_string)
                                 })
-                            }
-                            (None, None) => String::new(),
-                        };
-                        row(media_label(g, record, *event), "—".into(), or_dash(title), Change::Added)
-                    }
-                    Edit::DetachMedia { record, event, media } => row(
-                        media_label(g, record, *event),
-                        g.record_label(media),
-                        t!("change.deleted").into(),
-                        Change::Differs,
-                    ),
-                    Edit::AddEvent { tag, value, date, place, address, .. } => {
-                        let label = crate::model::event_label(&tag.trim().to_uppercase())
-                            .map(|l| l.to_string())
-                            .unwrap_or_else(|| tag.clone());
-                        row(
-                            label,
-                            "—".into(),
-                            or_dash(event_text(value, &Date::parse(date).to_gedcom(), address, place)),
-                            Change::Added,
-                        )
-                    }
-                    Edit::DeleteEvent { record, index } => {
-                        let label = g.event_title(record, *index).unwrap_or_default();
-                        let ev = g.read_event(record, *index).unwrap_or_default();
-                        let d = if ev.date.is_empty() { String::new() } else { Date::parse(&ev.date).display() };
-                        row(label, or_dash(d), t!("change.deleted").into(), Change::Differs)
-                    }
-                    Edit::SetSex { person, sex } => {
-                        let current = g.individual(person).map(|i| i.sex_label().into_owned()).unwrap_or_default();
-                        row(g.record_label(person), current, sex_label(sex), Change::Differs)
-                    }
-                    Edit::SetRepository { source, repository, new, call_number } => {
-                        let src = g.get(source).map(crate::model::Source::new);
-                        let name_of = |x: &str| g.get(x).and_then(|n| n.child_val("NAME")).unwrap_or(x).to_string();
-                        let with_caln = |name: String, caln: &str| {
-                            if caln.trim().is_empty() { name } else { format!("{name} · {}", caln.trim()) }
-                        };
-                        let current = src
-                            .and_then(|s| {
-                                Some(with_caln(name_of(s.repository()?), s.call_number().unwrap_or_default()))
-                            })
-                            .unwrap_or_default();
-                        let caln = call_number
-                            .clone()
-                            .or_else(|| src.and_then(|s| s.call_number()).map(str::to_string))
-                            .unwrap_or_default();
-                        let (name, created) = match (repository, new) {
-                            (Some(r), _) => (name_of(r), false),
-                            (None, Some(n)) => match g.repository_named(&n.name) {
-                                Some(r) => (name_of(&r), false),
-                                None => (n.name.trim().to_string(), true),
-                            },
-                            (None, None) => (String::new(), false),
-                        };
-                        let name = if created { t!("change.new_repository", name = name).into_owned() } else { name };
-                        let label =
-                            format!("{} · {}", t!("change.repository"), src.map(|s| s.title()).unwrap_or_default());
-                        let change = if current.is_empty() { Change::Added } else { Change::Differs };
-                        row(label, or_dash(current), with_caln(name, &caln), change)
-                    }
-                    Edit::SetCoordinates { place, latitude, longitude, .. } => {
-                        let current = g
-                            .places()
-                            .into_iter()
-                            .find(|p| &p.name == place)
-                            .and_then(|p| Some(format!("{}, {}", p.latitude?, p.longitude?)))
-                            .unwrap_or_default();
-                        let proposed = format!("{}, {}", format_latitude(*latitude), format_longitude(*longitude));
-                        let change = if current.is_empty() { Change::Added } else { Change::Differs };
-                        row(crate::short_place(place), or_dash(current), proposed, change)
-                    }
-                    Edit::RenamePlace { place, name } => {
-                        row(t!("change.place").into(), place.clone(), name.trim().to_string(), Change::Differs)
-                    }
-                    Edit::SetMediaFile { file } => {
-                        let current = self
-                            .issue
-                            .as_ref()
-                            .and_then(|issue| g.get(&issue.xref).zip(issue.path.first()))
-                            .and_then(|(m, i)| m.children.get(*i))
-                            .map(|f| f.val().to_string())
-                            .unwrap_or_default();
-                        row(t!("change.file").into(), or_dash(current), file.clone(), Change::Differs)
-                    }
-                    Edit::CiteSource { record, index, source, page, quality } => {
-                        let label = g.event_title(record, *index).unwrap_or_default();
-                        let proposed = [g.record_label(source), page.trim().to_string(), quality_label(*quality)]
-                            .into_iter()
-                            .filter(|s| !s.is_empty())
-                            .collect::<Vec<_>>()
-                            .join(" · ");
-                        row(label, t!("change.no_source").into(), proposed, Change::Added)
-                    }
-                    Edit::SetValue { value } => {
-                        let current = self.issue_node(g);
-                        let label = current.map(|n| n.tag.clone()).unwrap_or_default();
-                        let current = current.map(|n| n.val().to_string()).unwrap_or_default();
-                        row(label, or_dash(current), or_dash(value.clone()), Change::Differs)
-                    }
-                    Edit::DeleteStructure => {
-                        let current = self.issue_node(g);
-                        let label = current.map(|n| n.tag.clone()).unwrap_or_default();
-                        let current = current.map(|n| n.val().to_string()).unwrap_or_default();
-                        row(label, or_dash(current), t!("change.deleted").into(), Change::Differs)
-                    }
-                    Edit::SetName { person, index, given, surname } => {
-                        let current = g
-                            .get(person)
-                            .and_then(|r| r.children_with("NAME").nth(*index).map(NameForm::read))
-                            .unwrap_or_default();
-                        let mut new = current.clone();
-                        if let Some(v) = given {
-                            new.given = v.trim().to_string();
+                                .unwrap_or_default();
+                            let pedi =
+                                |v: &str| crate::schema::enum_label(v).map(|l| l.into_owned()).unwrap_or(v.to_string());
+                            let label = format!("{} · {}", t!("change.pedigree"), g.record_label(person));
+                            let change = if current.is_empty() { Change::Added } else { Change::Differs };
+                            let current = if current.is_empty() { String::new() } else { pedi(&current) };
+                            row(label, or_dash(current), pedi(&pedigree.trim().to_uppercase()), change)
                         }
-                        if let Some(v) = surname {
-                            new.surname = v.trim().to_string();
+                        Edit::AddNote { record, event, text } => {
+                            row(note_label(g, record, *event), "—".into(), text.trim().to_string(), Change::Added)
                         }
-                        row(
-                            t!("change.name").into(),
-                            or_dash(name_text(&current)),
-                            or_dash(name_text(&new)),
+                        Edit::SetNote { record, event, note, text } => {
+                            let current = note_holder(g, record, *event)
+                                .ok()
+                                .and_then(|h| h.children_with("NOTE").nth(*note))
+                                .map(|n| n.text())
+                                .unwrap_or_default();
+                            let proposed = if text.trim().is_empty() {
+                                t!("change.deleted").into_owned()
+                            } else {
+                                text.trim().to_string()
+                            };
+                            row(note_label(g, record, *event), or_dash(current), proposed, Change::Differs)
+                        }
+                        Edit::AddAssociate { record, index, person, role, phrase } => {
+                            let sex = g.individual(person).map(|i| i.sex().to_string()).unwrap_or_default();
+                            let (role, detail) =
+                                crate::vital_record::association_role(&role.trim().to_uppercase(), phrase.trim(), &sex);
+                            let role = match detail {
+                                Some(d) => format!("{role}, {d}"),
+                                None => role,
+                            };
+                            let label = g.event_title(record, *index).unwrap_or_default();
+                            row(label, "—".into(), format!("{} ({role})", g.record_label(person)), Change::Added)
+                        }
+                        Edit::RemoveAssociate { record, index, person } => {
+                            let label = g.event_title(record, *index).unwrap_or_default();
+                            row(label, g.record_label(person), t!("change.deleted").into(), Change::Differs)
+                        }
+                        Edit::AttachMedia { record, event, media, file } => {
+                            let title = match (media, file) {
+                                (Some(m), _) => g.record_label(m),
+                                (None, Some(f)) => {
+                                    g.media_by_file(f.trim()).map(|m| g.record_label(&m)).unwrap_or_else(|| {
+                                        // A downloaded file: its name, not where it waits.
+                                        std::path::Path::new(f.trim())
+                                            .file_name()
+                                            .map(|n| n.to_string_lossy().into_owned())
+                                            .unwrap_or_else(|| f.clone())
+                                    })
+                                }
+                                (None, None) => String::new(),
+                            };
+                            row(media_label(g, record, *event), "—".into(), or_dash(title), Change::Added)
+                        }
+                        Edit::DetachMedia { record, event, media } => row(
+                            media_label(g, record, *event),
+                            g.record_label(media),
+                            t!("change.deleted").into(),
                             Change::Differs,
-                        )
-                    }
-                    Edit::AddName { given, surname, .. } => {
-                        let new = NameForm { given: given.clone(), surname: surname.clone(), ..Default::default() };
-                        row(t!("change.other_name").into(), "—".into(), or_dash(name_text(&new)), Change::Added)
-                    }
-                })
-                .collect(),
+                        ),
+                        Edit::AddEvent { tag, value, date, place, address, .. } => {
+                            let label = crate::model::event_label(&tag.trim().to_uppercase())
+                                .map(|l| l.to_string())
+                                .unwrap_or_else(|| tag.clone());
+                            row(
+                                label,
+                                "—".into(),
+                                or_dash(event_text(value, &Date::parse(date).to_gedcom(), address, place)),
+                                Change::Added,
+                            )
+                        }
+                        Edit::DeleteEvent { record, index } => {
+                            let label = g.event_title(record, *index).unwrap_or_default();
+                            let ev = g.read_event(record, *index).unwrap_or_default();
+                            let d = if ev.date.is_empty() { String::new() } else { Date::parse(&ev.date).display() };
+                            row(label, or_dash(d), t!("change.deleted").into(), Change::Differs)
+                        }
+                        Edit::SetSex { person, sex } => {
+                            let current = g.individual(person).map(|i| i.sex_label().into_owned()).unwrap_or_default();
+                            row(g.record_label(person), current, sex_label(sex), Change::Differs)
+                        }
+                        Edit::SetRepository { source, repository, new, call_number } => {
+                            let src = g.get(source).map(crate::model::Source::new);
+                            let name_of = |x: &str| g.get(x).and_then(|n| n.child_val("NAME")).unwrap_or(x).to_string();
+                            let with_caln = |name: String, caln: &str| {
+                                if caln.trim().is_empty() { name } else { format!("{name} · {}", caln.trim()) }
+                            };
+                            let current = src
+                                .and_then(|s| {
+                                    Some(with_caln(name_of(s.repository()?), s.call_number().unwrap_or_default()))
+                                })
+                                .unwrap_or_default();
+                            let caln = call_number
+                                .clone()
+                                .or_else(|| src.and_then(|s| s.call_number()).map(str::to_string))
+                                .unwrap_or_default();
+                            let (name, created) = match (repository, new) {
+                                (Some(r), _) => (name_of(r), false),
+                                (None, Some(n)) => match g.repository_named(&n.name) {
+                                    Some(r) => (name_of(&r), false),
+                                    None => (n.name.trim().to_string(), true),
+                                },
+                                (None, None) => (String::new(), false),
+                            };
+                            let name =
+                                if created { t!("change.new_repository", name = name).into_owned() } else { name };
+                            let label =
+                                format!("{} · {}", t!("change.repository"), src.map(|s| s.title()).unwrap_or_default());
+                            let change = if current.is_empty() { Change::Added } else { Change::Differs };
+                            row(label, or_dash(current), with_caln(name, &caln), change)
+                        }
+                        Edit::SetCoordinates { place, latitude, longitude, .. } => {
+                            let current = g
+                                .places()
+                                .into_iter()
+                                .find(|p| &p.name == place)
+                                .and_then(|p| Some(format!("{}, {}", p.latitude?, p.longitude?)))
+                                .unwrap_or_default();
+                            let proposed = format!("{}, {}", format_latitude(*latitude), format_longitude(*longitude));
+                            let change = if current.is_empty() { Change::Added } else { Change::Differs };
+                            row(crate::short_place(place), or_dash(current), proposed, change)
+                        }
+                        Edit::RenamePlace { place, name } => {
+                            row(t!("change.place").into(), place.clone(), name.trim().to_string(), Change::Differs)
+                        }
+                        Edit::SetMediaFile { file } => {
+                            let current = self
+                                .issue
+                                .as_ref()
+                                .and_then(|issue| g.get(&issue.xref).zip(issue.path.first()))
+                                .and_then(|(m, i)| m.children.get(*i))
+                                .map(|f| f.val().to_string())
+                                .unwrap_or_default();
+                            row(t!("change.file").into(), or_dash(current), file.clone(), Change::Differs)
+                        }
+                        Edit::CiteSource { record, index, source, page, quality } => {
+                            let label = g.event_title(record, *index).unwrap_or_default();
+                            let proposed = [g.record_label(source), page.trim().to_string(), quality_label(*quality)]
+                                .into_iter()
+                                .filter(|s| !s.is_empty())
+                                .collect::<Vec<_>>()
+                                .join(" · ");
+                            row(label, t!("change.no_source").into(), proposed, Change::Added)
+                        }
+                        Edit::SetValue { value } => {
+                            let current = self.issue_node(g);
+                            let label = current.map(|n| n.tag.clone()).unwrap_or_default();
+                            let current = current.map(|n| n.val().to_string()).unwrap_or_default();
+                            row(label, or_dash(current), or_dash(value.clone()), Change::Differs)
+                        }
+                        Edit::DeleteStructure => {
+                            let current = self.issue_node(g);
+                            let label = current.map(|n| n.tag.clone()).unwrap_or_default();
+                            let current = current.map(|n| n.val().to_string()).unwrap_or_default();
+                            row(label, or_dash(current), t!("change.deleted").into(), Change::Differs)
+                        }
+                        Edit::SetName { person, index, given, surname } => {
+                            let current = g
+                                .get(person)
+                                .and_then(|r| r.children_with("NAME").nth(*index).map(NameForm::read))
+                                .unwrap_or_default();
+                            let mut new = current.clone();
+                            if let Some(v) = given {
+                                new.given = v.trim().to_string();
+                            }
+                            if let Some(v) = surname {
+                                new.surname = v.trim().to_string();
+                            }
+                            row(
+                                t!("change.name").into(),
+                                or_dash(name_text(&current)),
+                                or_dash(name_text(&new)),
+                                Change::Differs,
+                            )
+                        }
+                        Edit::AddName { given, surname, .. } => {
+                            let new = NameForm { given: given.clone(), surname: surname.clone(), ..Default::default() };
+                            row(t!("change.other_name").into(), "—".into(), or_dash(name_text(&new)), Change::Added)
+                        }
+                    })
+                    .collect(),
+            ),
         }
     }
 
@@ -1684,6 +1701,31 @@ fn name_text(n: &NameForm) -> String {
         .filter(|s| !s.is_empty())
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+/// The rows of a correction that changes several people: each row about someone other than the
+/// person the correction is titled after names them (“Death · Maria”), so a death is never read
+/// as the wrong person's. Rows that already name their person are left as they are.
+fn with_whose(g: &Gedcom, edits: &[Edit], mut rows: Vec<ChangeRow>) -> Vec<ChangeRow> {
+    let subject = edits.iter().find_map(|e| e.record());
+    for (e, r) in edits.iter().zip(rows.iter_mut()) {
+        let unnamed = matches!(
+            e,
+            Edit::SetEvent { .. }
+                | Edit::AddEvent { .. }
+                | Edit::DeleteEvent { .. }
+                | Edit::CiteSource { .. }
+                | Edit::SetAge { .. }
+                | Edit::AddAssociate { .. }
+                | Edit::RemoveAssociate { .. }
+                | Edit::SetName { .. }
+                | Edit::AddName { .. }
+        );
+        if let Some(x) = e.record().filter(|x| unnamed && Some(*x) != subject) {
+            r.label = format!("{} · {}", r.label, g.record_label(x));
+        }
+    }
+    rows
 }
 
 fn or_dash(s: String) -> String {
