@@ -112,7 +112,7 @@ pub enum Doing {
         text: String,
     },
     /// Opened a view in its Archives tab.
-    Browses(Viewed),
+    Browses(Box<Viewed>),
     /// Proposes a record (the keys of the leads it answers), a correction or a chapter.
     ProposesVitalRecord(Vec<String>),
     ProposesChange,

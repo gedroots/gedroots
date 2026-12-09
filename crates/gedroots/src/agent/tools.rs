@@ -1443,7 +1443,7 @@ impl GedrootsMcp {
         let page = rx.await.map_err(|_| "the tab was closed".to_string())??;
         // GEDRoots notes the view in the lead's log itself: the next search starts after it.
         if let Some(v) = page.viewed() {
-            self.report(tree.as_deref(), super::Doing::Browses(v));
+            self.report(tree.as_deref(), super::Doing::Browses(Box::new(v)));
         }
         Ok(Json(page))
     }

@@ -276,7 +276,7 @@ impl Workspace {
             Doing::ProposesVitalRecord(leads) => (t!("research.activity.vital_record"), leads.into_iter().next()),
             Doing::Browses(v) => {
                 let (what, lead) = (v.register.clone(), v.lead.clone());
-                self.agent_viewed(&a.agent, v, cx);
+                self.agent_viewed(&a.agent, *v, cx);
                 (t!("research.activity.browse", what = what), lead)
             }
             Doing::ProposesChange => (t!("research.activity.change"), None),
