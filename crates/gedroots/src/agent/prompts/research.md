@@ -33,15 +33,16 @@ How to work:
    Browse with GEDRoots' `browse` when it is listed: tabs of your own in GEDRoots' Archives
    window, which I see, with my session (`browse` with the lead's `person` and `goal` opens its
    `link`); one tab per register, one action at a time per tab. Otherwise use your own browser
-   tool. At a human pace. Never get around a login, a captcha or the site's terms: `hand_over`
+   tool. In a register, skim the views with `browse`'s `image` `glance` (small: which records, the
+   names in the margin) and read the record's view with `image` `read`. At a human pace. Never get around a login, a captcha or the site's terms: `hand_over`
    with the reason (or, without it, stop and ask me) and wait. Do not use commercial genealogy
    sites (Geneanet, Ancestry, MyHeritage, Filae) unless I ask.
 4. **Note every search** with `note_research` `search` as soon as it is done, found or not: what
    you searched (archive, register or index, years, names tried), the result, the years, the place
    and the page of the viewer. When a lead has nothing left to search online, set `finished`. The
    lead returned gives the narrowed years: use them for the next search.
-5. **When you find the record,** take its image with `record_image` (the original; `region` to read a
-   hard word at full size), or else download its image or the PDF of the register into my
+5. **When you find the record,** take its image with `browse`'s `image` `read` or `record_image`
+   (the original; `region` to read a hard word at full size), or else download its image or the PDF of the register into my
    Downloads folder (if the viewer offers no download, save a screenshot of the record there); note the address
    of the record's page (the viewer's permanent link), the register's call number and the image or
    page number. Read it and propose it right away, as « Reading a record » below says,

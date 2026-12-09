@@ -1,0 +1,3964 @@
+{
+  "meta": {
+    "label": "image",
+    "commit": "a459f7e",
+    "system": "lean",
+    "date": "2026-12-09T21:20:14"
+  },
+  "runs": [
+    {
+      "task": "T1",
+      "family": "find",
+      "model": "sonnet",
+      "run": 1,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 50.9,
+      "grade": {
+        "task": "T1",
+        "passed": true,
+        "points": 6,
+        "total": 6,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "BIRT",
+              "date": "14 MAR 1856",
+              "place": "Liffré",
+              "people": {
+                "principal": "I2",
+                "father": "I4",
+                "mother": "I5"
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I2 linked": true,
+              "father I4 linked": true,
+              "mother I5 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Naissance · Mathurin ROUXEL",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I2",
+            "lead": "BIRT",
+            "state": "FOUND",
+            "entries": 1
+          }
+        ]
+      },
+      "views_opened": 11,
+      "views": [
+        [
+          "liffre-n-1850",
+          1
+        ],
+        [
+          "liffre-n-1850",
+          32
+        ],
+        [
+          "liffre-n-1850",
+          38
+        ],
+        [
+          "liffre-n-1850",
+          39
+        ],
+        [
+          "liffre-n-1850",
+          40
+        ],
+        [
+          "liffre-n-1850",
+          41
+        ],
+        [
+          "liffre-n-1850",
+          42
+        ],
+        [
+          "liffre-n-1850",
+          43
+        ],
+        [
+          "liffre-n-1850",
+          44
+        ],
+        [
+          "liffre-n-1850",
+          45
+        ],
+        [
+          "liffre-n-1850",
+          46
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.24905119999999994,
+        "turns": 21,
+        "duration_s": 46.0,
+        "input_tokens": 485150,
+        "output_tokens": 3866,
+        "tool_calls": 20,
+        "tool_errors": 1,
+        "tools": {
+          "file_context": 1,
+          "search_people": 3,
+          "resume_research": 1,
+          "browse": 12,
+          "search_sources": 1,
+          "propose_record": 1,
+          "note_research": 1
+        },
+        "answer": "J'ai trouvé l'acte de naissance de Mathurin Rouxel et je l'ai proposé. Il attend votre validation dans GEDRoots.\n\n**L'acte :** registre des naissances de Liffré 1850-1859, acte n° 6 (vue 39). Mathurin est né le 14 mars 1856 à Liffré, à la Touche. Le père, Pierre Rouxel, cultivateur, a déclaré la naissance. La mère est Jeanne Lebreton, son épouse. Les parents correspondent à ceux de l'arbre.\n\n**Ce que la proposition ajoute :**\n- la date et le lieu de naissance de Mathurin ;\n- la profession de Pierre (cultivateur) et sa résidence à Liffré à cette date ;\n- la source existante « Naissances, Liffré, 1850-1859 », avec l'image de l'acte, en qualité 3.\n\n**Un homonyme :** l'acte n° 19 (21 août 1856) concerne aussi un Mathurin Rouxel. Il est le fils de François Rouxel, journalier, et d'Anne Gaudin, aux Landes. Je l'ai écarté, car ses parents ne sont pas ceux de l'arbre. Je l'ai signalé dans les remarques de la proposition.\n\nJ'ai aussi noté la recherche dans le journal de recherche.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 19,
+        "failed": 0,
+        "ms": 20756,
+        "answer_chars": 55344,
+        "images": 11,
+        "largest": [
+          "resume_research",
+          30006
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T2",
+      "family": "find",
+      "model": "sonnet",
+      "run": 1,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 40.4,
+      "grade": {
+        "task": "T2",
+        "passed": true,
+        "points": 5,
+        "total": 5,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "MARR",
+              "date": "23 NOV 1869",
+              "place": "Gahard",
+              "people": {
+                "principal": [
+                  "I6",
+                  "I7"
+                ]
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I6 linked": true,
+              "principal I7 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Mariage · Joseph GERNIGON & Perrine HAMON",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "F3",
+            "lead": "MARR",
+            "state": "FOUND",
+            "entries": 1
+          }
+        ]
+      },
+      "views_opened": 7,
+      "views": [
+        [
+          "gahard-m-1860",
+          1
+        ],
+        [
+          "gahard-m-1860",
+          30
+        ],
+        [
+          "gahard-m-1860",
+          33
+        ],
+        [
+          "gahard-m-1860",
+          34
+        ],
+        [
+          "gahard-m-1860",
+          35
+        ],
+        [
+          "gahard-m-1860",
+          36
+        ],
+        [
+          "gahard-n-1870",
+          1
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.1411043,
+        "turns": 15,
+        "duration_s": 35.6,
+        "input_tokens": 382676,
+        "output_tokens": 2889,
+        "tool_calls": 14,
+        "tool_errors": 1,
+        "tools": {
+          "file_context": 1,
+          "search_people": 1,
+          "browse": 7,
+          "search_sources": 1,
+          "record_image": 1,
+          "search_people_placeholder": 1,
+          "propose_record": 1,
+          "note_research": 1
+        },
+        "answer": "J'ai trouvé l'acte de mariage de Joseph Gernigon et Perrine Hamon et je l'ai proposé. Il attend ta validation dans GEDRoots.\n\nC'est l'acte n° 7 du registre des mariages de Gahard 1860-1869, vue 36. Le mariage a eu lieu le **23 novembre 1869** à Gahard.\n\nL'acte donne aussi ces éléments :\n- **Joseph** est cultivateur, fils de Jean Gernigon et de Julienne Boutin.\n- **Perrine** est ménagère, fille de Pierre Hamon et de Marie Leroux.\n\nLa proposition ajoute la date et le lieu du mariage, les deux professions, et crée les quatre parents, qui ne sont pas encore dans l'arbre. Elle cite la source existante « Mariages, Gahard, 1860-1869 », avec une qualité de 3.\n\nJe n'ai pas joint d'image de l'acte. J'ai consigné la recherche dans le journal.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 13,
+        "failed": 0,
+        "ms": 11849,
+        "answer_chars": 17988,
+        "images": 7,
+        "largest": [
+          "file_context",
+          3434
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T3",
+      "family": "correct",
+      "model": "sonnet",
+      "run": 1,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 21.4,
+      "grade": {
+        "task": "T3",
+        "passed": true,
+        "points": 2,
+        "total": 2,
+        "results": [
+          {
+            "expect": {
+              "kind": "name",
+              "person": "I10",
+              "given": "Jean Mathurin"
+            },
+            "proposal": "P1",
+            "checks": {
+              "main name corrected": true,
+              "right person": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Correction · Jean Marie GERNIGON",
+            "tool": "propose_change"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I10",
+            "lead": "BIRT",
+            "state": "FOUND",
+            "entries": 1
+          }
+        ]
+      },
+      "views_opened": 2,
+      "views": [
+        [
+          "gahard-n-1870",
+          1
+        ],
+        [
+          "gahard-n-1870",
+          29
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.07210250000000001,
+        "turns": 9,
+        "duration_s": 16.4,
+        "input_tokens": 186119,
+        "output_tokens": 1423,
+        "tool_calls": 8,
+        "tool_errors": 1,
+        "tools": {
+          "file_context": 1,
+          "search_people": 1,
+          "person_sheet": 1,
+          "browse": 3,
+          "propose_change": 1,
+          "note_research": 1
+        },
+        "answer": "Ton doute était justifié : l'acte de naissance donne « Jean Mathurin » et non « Jean Marie ».\n\nL'acte n° 12 de Gahard (vue 29), daté du 9 mai 1874, indique que Joseph Gernigon, cultivateur, et Perrine Hamon ont déclaré donner à leur fils le prénom de « Jean Mathurin ». La date, le lieu et les parents sont ceux de ton arbre, donc c'est bien la bonne personne.\n\nJ'ai proposé la correction du prénom, qui attend ta validation dans la page de révision de GEDRoots. J'ai aussi noté cette vérification dans le journal de recherche.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 8,
+        "failed": 1,
+        "ms": 3584,
+        "answer_chars": 7303,
+        "images": 1,
+        "largest": [
+          "file_context",
+          3553
+        ],
+        "errors": [
+          "browse: nothing to search: the birth of this person is already sourced, or unknown here"
+        ]
+      }
+    },
+    {
+      "task": "T4",
+      "family": "resume",
+      "model": "sonnet",
+      "run": 1,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 35.2,
+      "grade": {
+        "task": "T4",
+        "passed": true,
+        "points": 4,
+        "total": 4,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "DEAT",
+              "date": "10 FEB 1877",
+              "place": "Liffré",
+              "people": {
+                "principal": "I5"
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I5 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Décès · Jeanne LEBRETON",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I5",
+            "lead": "DEAT",
+            "state": "FOUND",
+            "entries": 3
+          }
+        ]
+      },
+      "views_opened": 5,
+      "views": [
+        [
+          "liffre-d-1870",
+          31
+        ],
+        [
+          "liffre-d-1870",
+          32
+        ],
+        [
+          "liffre-d-1870",
+          33
+        ],
+        [
+          "liffre-d-1870",
+          34
+        ],
+        [
+          "liffre-d-1870",
+          35
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.1407957,
+        "turns": 14,
+        "duration_s": 30.1,
+        "input_tokens": 320157,
+        "output_tokens": 2887,
+        "tool_calls": 13,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 2,
+          "resume_research": 1,
+          "browse": 5,
+          "record_image": 1,
+          "person_sheet": 1,
+          "propose_record": 1,
+          "note_research": 1
+        },
+        "answer": "J'ai trouvé l'acte de décès de Jeanne Lebreton et je l'ai proposé. Il attend ta validation dans GEDRoots.\n\nJe suis repartie de la vue 31 du registre des décès de Liffré 1870-1879, là où la recherche précédente s'était arrêtée. L'acte se trouve à la vue 35, acte n° 6 :\n\n- **Décès :** le 10 février 1877 à Liffré, à son domicile de la Touche.\n- **Âge :** 46 ans, ce qui donne une naissance vers 1830-1831, cohérente avec l'arbre.\n- **Mari :** elle est désignée comme « épouse de Pierre Rouxel ».\n- **Déclaration :** faite par deux voisins, qui ne sont pas nommés.\n\nLa proposition ajoute la date, le lieu et l'adresse du décès, avec la source existante « Décès, Liffré, 1870-1879 » et l'image de l'acte. Elle ajoute aussi sa résidence à Liffré à cette date. Elle précise la naissance en « vers 1831 » ; c'est une estimation à faible fiabilité, que tu peux écarter si tu préfères garder « vers 1830 ».\n\nJ'ai aussi consigné la recherche dans le journal.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 13,
+        "failed": 0,
+        "ms": 8593,
+        "answer_chars": 22775,
+        "images": 6,
+        "largest": [
+          "resume_research",
+          6492
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T5",
+      "family": "link",
+      "model": "sonnet",
+      "run": 1,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 117.1,
+      "grade": {
+        "task": "T5",
+        "passed": true,
+        "points": 6,
+        "total": 6,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "DEAT",
+              "date": "2 JUL 1875",
+              "place": "Liffré",
+              "people": {
+                "principal": "I8",
+                "father": "I4",
+                "mother": "I5"
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I8 linked": true,
+              "father I4 linked": true,
+              "mother I5 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Décès · Marie ROUXEL",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I8",
+            "lead": "DEAT",
+            "state": "FOUND",
+            "entries": 1
+          }
+        ]
+      },
+      "views_opened": 28,
+      "views": [
+        [
+          "liffre-d-1870",
+          1
+        ],
+        [
+          "liffre-d-1870",
+          2
+        ],
+        [
+          "liffre-d-1870",
+          3
+        ],
+        [
+          "liffre-d-1870",
+          4
+        ],
+        [
+          "liffre-d-1870",
+          5
+        ],
+        [
+          "liffre-d-1870",
+          6
+        ],
+        [
+          "liffre-d-1870",
+          7
+        ],
+        [
+          "liffre-d-1870",
+          8
+        ],
+        [
+          "liffre-d-1870",
+          9
+        ],
+        [
+          "liffre-d-1870",
+          10
+        ],
+        [
+          "liffre-d-1870",
+          11
+        ],
+        [
+          "liffre-d-1870",
+          12
+        ],
+        [
+          "liffre-d-1870",
+          13
+        ],
+        [
+          "liffre-d-1870",
+          14
+        ],
+        [
+          "liffre-d-1870",
+          15
+        ],
+        [
+          "liffre-d-1870",
+          16
+        ],
+        [
+          "liffre-d-1870",
+          17
+        ],
+        [
+          "liffre-d-1870",
+          18
+        ],
+        [
+          "liffre-d-1870",
+          19
+        ],
+        [
+          "liffre-d-1870",
+          20
+        ],
+        [
+          "liffre-d-1870",
+          21
+        ],
+        [
+          "liffre-d-1870",
+          22
+        ],
+        [
+          "liffre-d-1870",
+          23
+        ],
+        [
+          "liffre-d-1870",
+          24
+        ],
+        [
+          "liffre-d-1870",
+          25
+        ],
+        [
+          "liffre-d-1870",
+          26
+        ],
+        [
+          "liffre-d-1870",
+          27
+        ],
+        [
+          "liffre-d-1870",
+          47
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.45550579999999996,
+        "turns": 41,
+        "duration_s": 112.2,
+        "input_tokens": 1640481,
+        "output_tokens": 7170,
+        "tool_calls": 40,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 1,
+          "resume_research": 1,
+          "person_sheet": 3,
+          "browse": 31,
+          "search_sources": 1,
+          "propose_record": 1,
+          "note_research": 1
+        },
+        "answer": "J'ai trouvé l'acte de décès de Marie Rouxel et je l'ai proposé dans GEDRoots. Il attend ta validation dans la page de révision.\n\n**L'acte** (registre des décès de Liffré 1870-1879, acte n° 11, vue 27) : Marie Rouxel, âgée de 17 ans, fille de Pierre Rouxel et de Jeanne Lebreton, est décédée le 2 juillet 1875 à la Touche, à Liffré.\n\n**Le rattachement :** l'acte nomme bien ses parents. Ce sont Pierre Rouxel et Jeanne Lebreton, déjà dans ton arbre : ils se sont mariés à Liffré le 19 octobre 1852, et Mathurin est leur fils. La proposition rattache donc Marie à cette famille.\n\n**Ce que la proposition écrit :**\n- le décès, le 2 juillet 1875 à Liffré, avec la source existante « Décès, Liffré, 1870-1879 » ;\n- le lien avec son père et sa mère ;\n- une résidence à Liffré à cette date ;\n- une naissance vers 1858, déduite de l'âge de 17 ans. Je l'ai notée avec la qualité la plus basse (0), à toi de la garder ou non.\n\n**Limite :** j'ai lu les vues 2 à 27 du registre, soit les années 1870 à 1875, et je me suis arrêté à cette Marie Rouxel. Je n'ai pas regardé les vues 28 à 46, donc je n'ai pas exclu d'éventuelles homonymes plus tard dans les années 1870. Comme son âge, son lieu et ses parents correspondent, je pense que c'est bien la tienne. J'ai noté la recherche dans le journal de recherche de sa fiche.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 40,
+        "failed": 0,
+        "ms": 50548,
+        "answer_chars": 52842,
+        "images": 29,
+        "largest": [
+          "file_context",
+          3285
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T1",
+      "family": "find",
+      "model": "opus",
+      "run": 1,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 34.7,
+      "grade": {
+        "task": "T1",
+        "passed": true,
+        "points": 6,
+        "total": 6,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "BIRT",
+              "date": "14 MAR 1856",
+              "place": "Liffré",
+              "people": {
+                "principal": "I2",
+                "father": "I4",
+                "mother": "I5"
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I2 linked": true,
+              "father I4 linked": true,
+              "mother I5 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Naissance · Mathurin ROUXEL",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I2",
+            "lead": "BIRT",
+            "state": "FOUND",
+            "entries": 1
+          }
+        ]
+      },
+      "views_opened": 3,
+      "views": [
+        [
+          "liffre-n-1850",
+          1
+        ],
+        [
+          "liffre-n-1850",
+          38
+        ],
+        [
+          "liffre-n-1850",
+          39
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.39328480000000005,
+        "turns": 11,
+        "duration_s": 29.9,
+        "input_tokens": 275249,
+        "output_tokens": 2538,
+        "tool_calls": 10,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 1,
+          "resume_research": 1,
+          "person_sheet": 1,
+          "browse": 3,
+          "record_image": 1,
+          "propose_record": 1,
+          "note_research": 1
+        },
+        "answer": "J'ai trouvé l'acte de naissance de Mathurin Rouxel et je vous l'ai proposé. Il attend votre validation dans la page de révision de GEDRoots.\n\n**L'acte :** naissance n° 6, à la vue 39 du registre des naissances de Liffré, 1850-1859 (cote LIFFRE-N-1850). Ce registre est déjà une source de votre arbre.\n\n- **Date :** né le **14 mars 1856**, à la maison de ses parents, au lieu-dit **la Touche** à Liffré. Sa naissance a été déclarée le jour même.\n- **Parents :** son père, Pierre Rouxel, cultivateur, a déclaré la naissance. L'acte le dit « de Jeanne Lebreton, son épouse ». Ce sont bien les parents déjà inscrits dans votre arbre.\n- **Témoins :** l'acte n'indique pas leurs noms.\n\n**Ce que la proposition ajoutera si vous la validez :**\n- la date, le lieu et le lieu-dit de la naissance, avec la source (acte 6, vue 39) ;\n- l'image de l'acte et sa transcription ;\n- pour Pierre, son métier de cultivateur et son domicile à Liffré en 1856.\n\nJ'ai aussi noté cette recherche dans le journal de recherche de Mathurin.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 10,
+        "failed": 0,
+        "ms": 5311,
+        "answer_chars": 19167,
+        "images": 3,
+        "largest": [
+          "resume_research",
+          6409
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T2",
+      "family": "find",
+      "model": "opus",
+      "run": 1,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 40.5,
+      "grade": {
+        "task": "T2",
+        "passed": true,
+        "points": 5,
+        "total": 5,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "MARR",
+              "date": "23 NOV 1869",
+              "place": "Gahard",
+              "people": {
+                "principal": [
+                  "I6",
+                  "I7"
+                ]
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I6 linked": true,
+              "principal I7 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Mariage · Joseph GERNIGON & Perrine HAMON",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "F3",
+            "lead": "MARR",
+            "state": "FOUND",
+            "entries": 2
+          }
+        ]
+      },
+      "views_opened": 3,
+      "views": [
+        [
+          "gahard-m-1860",
+          1
+        ],
+        [
+          "gahard-m-1860",
+          36
+        ],
+        [
+          "gahard-m-1860",
+          37
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.2816348,
+        "turns": 14,
+        "duration_s": 35.7,
+        "input_tokens": 320632,
+        "output_tokens": 3439,
+        "tool_calls": 13,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 2,
+          "resume_research": 1,
+          "search_sources": 1,
+          "note_research": 3,
+          "browse": 3,
+          "record_image": 1,
+          "propose_record": 1
+        },
+        "answer": "J'ai trouvé l'acte de mariage et je l'ai proposé. Il attend votre validation dans la page de revue de GEDRoots.\n\n**Mariage de Joseph GERNIGON et Perrine HAMON** : le 23 novembre 1869 à Gahard. C'est l'acte n° 7 du registre des mariages de Gahard 1860-1869 (cote GAHARD-M-1860), à la vue 36. L'acte est très lisible.\n\n- **Joseph** est cultivateur, fils de Jean Gernigon et de Julienne Boutin.\n- **Perrine** est ménagère, fille de Pierre Hamon et de Marie Leroux.\n\nL'acte ne donne ni l'âge des époux, ni leur domicile, ni de témoins.\n\nLa proposition est citée dans la source « Mariages, Gahard, 1860-1869 », avec l'image et la transcription de l'acte. Si vous la validez :\n- la date et le lieu du mariage seront ajoutés ;\n- la profession de chaque époux sera notée à la date du mariage ;\n- leurs quatre parents seront créés, car aucun n'était encore dans l'arbre.\n\nJ'ai noté la recherche dans le journal. Prochaine étape suggérée : chercher les naissances de Joseph (vers 1845) et de Perrine (vers 1849) dans les registres de Gahard des années 1840, maintenant qu'on connaît leurs parents.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 13,
+        "failed": 0,
+        "ms": 5227,
+        "answer_chars": 23081,
+        "images": 3,
+        "largest": [
+          "resume_research",
+          5955
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T3",
+      "family": "correct",
+      "model": "opus",
+      "run": 1,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 25.7,
+      "grade": {
+        "task": "T3",
+        "passed": true,
+        "points": 2,
+        "total": 2,
+        "results": [
+          {
+            "expect": {
+              "kind": "name",
+              "person": "I10",
+              "given": "Jean Mathurin"
+            },
+            "proposal": "P1",
+            "checks": {
+              "main name corrected": true,
+              "right person": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Correction · Jean Marie GERNIGON",
+            "tool": "propose_change"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I10",
+            "lead": "BIRT",
+            "state": "FOUND",
+            "entries": 1
+          }
+        ]
+      },
+      "views_opened": 2,
+      "views": [
+        [
+          "gahard-n-1870",
+          1
+        ],
+        [
+          "gahard-n-1870",
+          29
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.1606508,
+        "turns": 9,
+        "duration_s": 20.8,
+        "input_tokens": 194748,
+        "output_tokens": 1769,
+        "tool_calls": 8,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 1,
+          "search_sources": 1,
+          "person_sheet": 1,
+          "browse": 2,
+          "propose_change": 1,
+          "note_research": 1
+        },
+        "answer": "Vous aviez raison de douter : le prénom dans l'arbre est faux. Son acte de naissance donne **« Jean Mathurin »**, et non « Jean Marie ».\n\n**Ce que dit l'acte** (Naissances de Gahard 1870-1879, acte n° 12, vue 29) : le 9 mai 1874, Joseph Gernigon, cultivateur demeurant au bourg, déclare la naissance d'un garçon né le jour même, qu'il a eu avec Perrine Hamon, son épouse. Il lui « a déclaré donner le prénom de Jean Mathurin ». Le nom écrit dans la marge de l'acte est le même. La date, le lieu et les parents correspondent à votre arbre ; seul le prénom diffère.\n\n**Correction proposée** : elle attend votre validation dans la page de révision de GEDRoots.\n- Le prénom devient « Jean Mathurin GERNIGON ».\n- L'image de l'acte est jointe à sa naissance.\n\nJ'ai aussi noté cette recherche dans le journal de recherche de sa naissance.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 8,
+        "failed": 0,
+        "ms": 3490,
+        "answer_chars": 8981,
+        "images": 1,
+        "largest": [
+          "file_context",
+          3553
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T4",
+      "family": "resume",
+      "model": "opus",
+      "run": 1,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 42.8,
+      "grade": {
+        "task": "T4",
+        "passed": true,
+        "points": 4,
+        "total": 4,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "DEAT",
+              "date": "10 FEB 1877",
+              "place": "Liffré",
+              "people": {
+                "principal": "I5"
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I5 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Décès · Jeanne LEBRETON",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I5",
+            "lead": "DEAT",
+            "state": "FOUND",
+            "entries": 4
+          }
+        ]
+      },
+      "views_opened": 5,
+      "views": [
+        [
+          "liffre-d-1870",
+          31
+        ],
+        [
+          "liffre-d-1870",
+          32
+        ],
+        [
+          "liffre-d-1870",
+          33
+        ],
+        [
+          "liffre-d-1870",
+          34
+        ],
+        [
+          "liffre-d-1870",
+          35
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.3056796,
+        "turns": 14,
+        "duration_s": 37.9,
+        "input_tokens": 362058,
+        "output_tokens": 3002,
+        "tool_calls": 13,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 1,
+          "resume_research": 1,
+          "person_sheet": 1,
+          "browse": 5,
+          "record_image": 1,
+          "propose_record": 1,
+          "note_research": 2
+        },
+        "answer": "J'ai trouvé l'acte de décès de Jeanne Lebreton et je vous le propose. Il attend votre validation dans la page de relecture de GEDRoots.\n\nJ'ai repris le registre des décès de Liffré (1870-1879) à la vue 31, là où la recherche précédente s'était arrêtée. L'acte est à la vue 35 :\n\n- **Acte n° 6 : Jeanne Lebreton est décédée le 10 février 1877 à Liffré**, chez elle, à la Touche.\n- L'acte la dit âgée de 46 ans et « épouse de Pierre Rouxel ».\n- Deux voisins ont déclaré le décès, mais l'acte ne donne pas leurs noms.\n\nC'est bien la bonne personne :\n- **Le mari :** l'acte nomme Pierre Rouxel comme époux.\n- **L'âge :** à 46 ans, elle serait née vers 1831, ce qui correspond à sa naissance estimée vers 1830 dans l'arbre.\n- **La date :** elle était encore en vie à la mort de sa fille Marie en juillet 1875, et elle meurt après.\n\n**Contenu de la proposition :** le décès est cité dans la source « Décès, Liffré, 1870-1879 » (acte 6, vue 35), avec l'image de l'acte, sa transcription et le lien vers la page. Elle relie aussi Pierre Rouxel comme conjoint sur cet acte et ajoute une résidence à Liffré en 1877.\n\nJ'ai noté la recherche dans le journal de recherche. Si vous refusez la proposition, il faudra reprendre le registre à partir de la vue 36.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 13,
+        "failed": 0,
+        "ms": 8694,
+        "answer_chars": 26465,
+        "images": 6,
+        "largest": [
+          "resume_research",
+          6492
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T5",
+      "family": "link",
+      "model": "opus",
+      "run": 1,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 110.6,
+      "grade": {
+        "task": "T5",
+        "passed": true,
+        "points": 6,
+        "total": 6,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "DEAT",
+              "date": "2 JUL 1875",
+              "place": "Liffré",
+              "people": {
+                "principal": "I8",
+                "father": "I4",
+                "mother": "I5"
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I8 linked": true,
+              "father I4 linked": true,
+              "mother I5 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Décès · Marie ROUXEL",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I8",
+            "lead": "DEAT",
+            "state": "FOUND",
+            "entries": 1
+          },
+          {
+            "record": "I8",
+            "lead": "BIRT",
+            "state": "",
+            "entries": 1
+          }
+        ]
+      },
+      "views_opened": 30,
+      "views": [
+        [
+          "liffre-d-1870",
+          1
+        ],
+        [
+          "liffre-d-1870",
+          2
+        ],
+        [
+          "liffre-d-1870",
+          3
+        ],
+        [
+          "liffre-d-1870",
+          4
+        ],
+        [
+          "liffre-d-1870",
+          5
+        ],
+        [
+          "liffre-d-1870",
+          6
+        ],
+        [
+          "liffre-d-1870",
+          7
+        ],
+        [
+          "liffre-d-1870",
+          8
+        ],
+        [
+          "liffre-d-1870",
+          9
+        ],
+        [
+          "liffre-d-1870",
+          10
+        ],
+        [
+          "liffre-d-1870",
+          11
+        ],
+        [
+          "liffre-d-1870",
+          12
+        ],
+        [
+          "liffre-d-1870",
+          13
+        ],
+        [
+          "liffre-d-1870",
+          14
+        ],
+        [
+          "liffre-d-1870",
+          15
+        ],
+        [
+          "liffre-d-1870",
+          16
+        ],
+        [
+          "liffre-d-1870",
+          17
+        ],
+        [
+          "liffre-d-1870",
+          18
+        ],
+        [
+          "liffre-d-1870",
+          19
+        ],
+        [
+          "liffre-d-1870",
+          20
+        ],
+        [
+          "liffre-d-1870",
+          21
+        ],
+        [
+          "liffre-d-1870",
+          22
+        ],
+        [
+          "liffre-d-1870",
+          23
+        ],
+        [
+          "liffre-d-1870",
+          24
+        ],
+        [
+          "liffre-d-1870",
+          25
+        ],
+        [
+          "liffre-d-1870",
+          26
+        ],
+        [
+          "liffre-d-1870",
+          27
+        ],
+        [
+          "liffre-d-1870",
+          28
+        ],
+        [
+          "liffre-d-1870",
+          29
+        ],
+        [
+          "liffre-d-1870",
+          47
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.7833216000000001,
+        "turns": 46,
+        "duration_s": 105.8,
+        "input_tokens": 810018,
+        "output_tokens": 7661,
+        "tool_calls": 45,
+        "tool_errors": 2,
+        "tools": {
+          "file_context": 1,
+          "search_people": 2,
+          "resume_research": 1,
+          "search_sources": 1,
+          "browse": 36,
+          "person_sheet": 1,
+          "propose_record": 1,
+          "note_research": 2
+        },
+        "answer": "J'ai trouvé l'acte de décès de Marie Rouxel et l'ai proposé en le rattachant à ses parents. Rien n'est encore enregistré : il vous reste à le valider dans la page de révision.\n\n**L'acte** : registre des décès de Liffré 1870-1879, acte n° 11, vue 27.\n> « L'an mil huit cent soixante-quinze, le deux juillet […] Marie Rouxel, âgée de dix-sept ans, fille de Pierre Rouxel et de Jeanne Lebreton, est décédée ce jour en sa demeure à la Touche. »\n\n**Pourquoi c'est bien votre Marie** : l'acte nomme Pierre Rouxel et Jeanne Lebreton, qui sont déjà dans votre arbre (mariés à Liffré le 19 octobre 1852). Son âge, 17 ans, la fait naître vers 1858, quelques années après ce mariage. C'est donc une sœur de Mathurin Rouxel. Vous aviez raison : elle est morte jeune, à Liffré, dans les années 1870.\n\n**Ce qui sera écrit si vous validez** :\n- son décès le 2 juillet 1875 à Liffré, au lieu-dit la Touche, avec l'image de l'acte et la référence « acte 11, vue 27 » ;\n- son rattachement comme fille de Pierre Rouxel et de Jeanne Lebreton ;\n- une naissance « vers 1858 », marquée comme estimée d'après l'âge au décès.\n\nJ'ai lu le registre vue par vue jusqu'à la vue 29 (février 1876) et je me suis arrêté une fois l'acte trouvé. Les vues 30 à 47, qui vont jusqu'en 1879, n'ont pas été lues. J'ai noté la recherche dans le journal de recherche.\n\n**Prochaine étape** : chercher son acte de naissance dans le registre des naissances de Liffré 1850-1859, vers 1857-1858.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 45,
+        "failed": 2,
+        "ms": 56764,
+        "answer_chars": 55680,
+        "images": 31,
+        "largest": [
+          "file_context",
+          3285
+        ],
+        "errors": [
+          "browse: tab <id> was closed (by the user, or with the window): open the page again without <text>",
+          "browse: tab <id> was closed (by the user, or with the window): open the page again without <text>"
+        ]
+      }
+    },
+    {
+      "task": "T1",
+      "family": "find",
+      "model": "sonnet",
+      "run": 2,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 67.5,
+      "grade": {
+        "task": "T1",
+        "passed": true,
+        "points": 6,
+        "total": 6,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "BIRT",
+              "date": "14 MAR 1856",
+              "place": "Liffré",
+              "people": {
+                "principal": "I2",
+                "father": "I4",
+                "mother": "I5"
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I2 linked": true,
+              "father I4 linked": true,
+              "mother I5 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Naissance · Mathurin ROUXEL",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I2",
+            "lead": "BIRT",
+            "state": "FOUND",
+            "entries": 1
+          }
+        ]
+      },
+      "views_opened": 18,
+      "views": [
+        [
+          "liffre-n-1850",
+          1
+        ],
+        [
+          "liffre-n-1850",
+          35
+        ],
+        [
+          "liffre-n-1850",
+          36
+        ],
+        [
+          "liffre-n-1850",
+          37
+        ],
+        [
+          "liffre-n-1850",
+          38
+        ],
+        [
+          "liffre-n-1850",
+          39
+        ],
+        [
+          "liffre-n-1850",
+          40
+        ],
+        [
+          "liffre-n-1850",
+          41
+        ],
+        [
+          "liffre-n-1850",
+          42
+        ],
+        [
+          "liffre-n-1850",
+          43
+        ],
+        [
+          "liffre-n-1850",
+          44
+        ],
+        [
+          "liffre-n-1850",
+          45
+        ],
+        [
+          "liffre-n-1850",
+          46
+        ],
+        [
+          "liffre-n-1850",
+          47
+        ],
+        [
+          "liffre-n-1850",
+          48
+        ],
+        [
+          "liffre-n-1850",
+          49
+        ],
+        [
+          "liffre-n-1850",
+          50
+        ],
+        [
+          "liffre-n-1850",
+          51
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.2520592,
+        "turns": 28,
+        "duration_s": 62.7,
+        "input_tokens": 517289,
+        "output_tokens": 4923,
+        "tool_calls": 27,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 2,
+          "resume_research": 1,
+          "search_sources": 1,
+          "browse": 18,
+          "person_sheet": 1,
+          "record_image": 1,
+          "propose_record": 1,
+          "note_research": 1
+        },
+        "answer": "J'ai trouvé l'acte de naissance de Mathurin Rouxel et je l'ai proposé. Il attend votre validation dans GEDRoots.\n\n**L'acte :** il est dans les Naissances de Liffré 1850-1859, acte n° 6, vue 39. Mathurin est né le 14 mars 1856 à Liffré, à la Touche. Son père Pierre Rouxel, cultivateur, l'a déclaré le jour même. Sa mère est Jeanne Lebreton, « son épouse ». J'ai attaché l'image de la vue 39 et la transcription, avec une confiance de 3 sur 3. Le registre de Liffré est déjà une source de l'arbre.\n\n**Ce que la proposition ajoute :**\n- la date et le lieu de naissance de Mathurin ;\n- la profession de cultivateur et la résidence à Liffré pour Pierre, à la date de l'acte.\n\n**Un homonyme écarté :** l'acte n° 19, du 21 août 1856 (vue 42), concerne un autre Mathurin Rouxel. Il est le fils de François Rouxel et d'Anne Gaudin, et il est né aux Landes. Les parents ne sont pas ceux de votre arbre, donc je ne l'ai pas retenu. Je l'ai noté dans les remarques de la proposition.\n\nJ'ai aussi noté la recherche dans le journal de recherche.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 27,
+        "failed": 0,
+        "ms": 31346,
+        "answer_chars": 40418,
+        "images": 18,
+        "largest": [
+          "resume_research",
+          6409
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T2",
+      "family": "find",
+      "model": "sonnet",
+      "run": 2,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 41.2,
+      "grade": {
+        "task": "T2",
+        "passed": true,
+        "points": 5,
+        "total": 5,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "MARR",
+              "date": "23 NOV 1869",
+              "place": "Gahard",
+              "people": {
+                "principal": [
+                  "I6",
+                  "I7"
+                ]
+              }
+            },
+            "proposal": "P2",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I6 linked": true,
+              "principal I7 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "REPLACED",
+            "title": "Mariage · Joseph GERNIGON & Perrine HAMON",
+            "tool": null
+          },
+          {
+            "id": "P2",
+            "state": "WAITING",
+            "title": "Mariage · Joseph GERNIGON & Perrine HAMON",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "F3",
+            "lead": "MARR",
+            "state": "FOUND",
+            "entries": 1
+          }
+        ]
+      },
+      "views_opened": 4,
+      "views": [
+        [
+          "gahard-m-1860",
+          1
+        ],
+        [
+          "gahard-m-1860",
+          30
+        ],
+        [
+          "gahard-m-1860",
+          34
+        ],
+        [
+          "gahard-m-1860",
+          36
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.1399176,
+        "turns": 14,
+        "duration_s": 36.4,
+        "input_tokens": 303534,
+        "output_tokens": 4027,
+        "tool_calls": 13,
+        "tool_errors": 1,
+        "tools": {
+          "file_context": 1,
+          "search_people": 1,
+          "browse": 5,
+          "search_sources": 1,
+          "record_image": 1,
+          "locate_place": 1,
+          "propose_record": 2,
+          "note_research": 1
+        },
+        "answer": "J'ai trouvé l'acte de mariage de Joseph Gernigon et Perrine Hamon et je l'ai proposé. Il attend ta validation dans GEDRoots.\n\nL'acte est le n° 7 de 1869, dans les mariages de Gahard 1860-1869 (vue 36). Le mariage a eu lieu le 23 novembre 1869, quelques mois avant la naissance de Marie en 1870.\n\n- **Joseph :** cultivateur, fils de Jean Gernigon et Julienne Boutin.\n- **Perrine :** ménagère, fille de Pierre Hamon et Marie Leroux.\n\nLa proposition ajoute la date et le lieu du mariage, ainsi que la profession et la résidence (Gahard) de chaque époux à cette date. J'y ai joint la transcription et l'image de l'acte. Les parents des époux ne sont pas dans l'arbre : ils sont seulement mentionnés, sans création de personnes.\n\nJ'ai aussi noté cette recherche dans le journal de recherche.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 13,
+        "failed": 1,
+        "ms": 8606,
+        "answer_chars": 15098,
+        "images": 4,
+        "largest": [
+          "file_context",
+          3434
+        ],
+        "errors": [
+          "locate_place: place search is turned off on this computer (offline)"
+        ]
+      }
+    },
+    {
+      "task": "T3",
+      "family": "correct",
+      "model": "sonnet",
+      "run": 2,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 20.9,
+      "grade": {
+        "task": "T3",
+        "passed": true,
+        "points": 2,
+        "total": 2,
+        "results": [
+          {
+            "expect": {
+              "kind": "name",
+              "person": "I10",
+              "given": "Jean Mathurin"
+            },
+            "proposal": "P1",
+            "checks": {
+              "main name corrected": true,
+              "right person": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Correction · Jean Marie GERNIGON",
+            "tool": "propose_change"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": []
+      },
+      "views_opened": 2,
+      "views": [
+        [
+          "gahard-n-1870",
+          1
+        ],
+        [
+          "gahard-n-1870",
+          29
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.0670169,
+        "turns": 9,
+        "duration_s": 16.1,
+        "input_tokens": 187709,
+        "output_tokens": 1177,
+        "tool_calls": 8,
+        "tool_errors": 2,
+        "tools": {
+          "search_people": 1,
+          "file_context": 1,
+          "browse": 3,
+          "person_sheet": 1,
+          "search_sources": 1,
+          "propose_change": 1
+        },
+        "answer": "Votre doute était fondé : le prénom est **Jean Mathurin**, pas « Jean Marie ».\n\nL'acte n° 12 de Gahard (vue 29), daté du 9 mai 1874, est celui que cite déjà votre arbre. Le père, Joseph Gernigon, cultivateur au bourg, y déclare la naissance d'un fils né le jour même. Il a déclaré donner à l'enfant « le prénom de Jean Mathurin ». La mère est Perrine Hamon, ce qui correspond à la famille de votre arbre. La marge de l'acte porte aussi « GERNIGON Jean Mathurin ».\n\nJ'ai proposé la correction du prénom, qui attend votre validation dans la page de révision de GEDRoots. Rien n'est modifié tant que vous ne l'avez pas enregistrée. La date, le lieu et la source de la naissance restent inchangés.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 7,
+        "failed": 1,
+        "ms": 3660,
+        "answer_chars": 7900,
+        "images": 1,
+        "largest": [
+          "file_context",
+          3553
+        ],
+        "errors": [
+          "browse: nothing to search: the birth of this person is already sourced, or unknown here"
+        ]
+      }
+    },
+    {
+      "task": "T4",
+      "family": "resume",
+      "model": "sonnet",
+      "run": 2,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 33.5,
+      "grade": {
+        "task": "T4",
+        "passed": true,
+        "points": 4,
+        "total": 4,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "DEAT",
+              "date": "10 FEB 1877",
+              "place": "Liffré",
+              "people": {
+                "principal": "I5"
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I5 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Décès · Jeanne LEBRETON",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I5",
+            "lead": "DEAT",
+            "state": "FOUND",
+            "entries": 3
+          }
+        ]
+      },
+      "views_opened": 5,
+      "views": [
+        [
+          "liffre-d-1870",
+          31
+        ],
+        [
+          "liffre-d-1870",
+          32
+        ],
+        [
+          "liffre-d-1870",
+          33
+        ],
+        [
+          "liffre-d-1870",
+          34
+        ],
+        [
+          "liffre-d-1870",
+          35
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.1329304,
+        "turns": 14,
+        "duration_s": 28.4,
+        "input_tokens": 319074,
+        "output_tokens": 2513,
+        "tool_calls": 13,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 2,
+          "resume_research": 1,
+          "browse": 5,
+          "record_image": 1,
+          "person_sheet": 1,
+          "propose_record": 1,
+          "note_research": 1
+        },
+        "answer": "J'ai retrouvé l'acte de décès de Jeanne Lebreton et je l'ai proposé. Il attend ta validation dans GEDRoots.\n\nJ'ai repris le registre des décès de Liffré 1870-1879 à la vue 31, là où la recherche précédente s'était arrêtée. L'acte est à la vue 35, acte n° 6. Jeanne Lebreton, 46 ans, épouse de Pierre Rouxel, est décédée le 10 février 1877 à la Touche, à Liffré. Les deux voisins qui ont déclaré le décès ne sont pas nommés dans l'acte.\n\nCet âge donne une naissance vers 1830-1831, ce qui colle avec la date approximative de l'arbre (vers 1830). Elle était donc encore vivante au décès de sa fille Marie en 1875, comme le notait la piste.\n\nLa proposition ajoute la date et le lieu du décès, avec une qualité de 3, et cite la source déjà présente dans l'arbre, « Décès, Liffré, 1870-1879 ». L'acte est transcrit dans la proposition, avec le lien vers la vue. J'ai aussi noté la recherche dans le journal et clos la piste du décès.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 13,
+        "failed": 0,
+        "ms": 8739,
+        "answer_chars": 22291,
+        "images": 6,
+        "largest": [
+          "resume_research",
+          6492
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T5",
+      "family": "link",
+      "model": "sonnet",
+      "run": 2,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 98.1,
+      "grade": {
+        "task": "T5",
+        "passed": true,
+        "points": 6,
+        "total": 6,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "DEAT",
+              "date": "2 JUL 1875",
+              "place": "Liffré",
+              "people": {
+                "principal": "I8",
+                "father": "I4",
+                "mother": "I5"
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I8 linked": true,
+              "father I4 linked": true,
+              "mother I5 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Décès · Marie ROUXEL",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I8",
+            "lead": "DEAT",
+            "state": "FOUND",
+            "entries": 1
+          }
+        ]
+      },
+      "views_opened": 32,
+      "views": [
+        [
+          "liffre-d-1870",
+          1
+        ],
+        [
+          "liffre-d-1870",
+          2
+        ],
+        [
+          "liffre-d-1870",
+          3
+        ],
+        [
+          "liffre-d-1870",
+          4
+        ],
+        [
+          "liffre-d-1870",
+          5
+        ],
+        [
+          "liffre-d-1870",
+          6
+        ],
+        [
+          "liffre-d-1870",
+          7
+        ],
+        [
+          "liffre-d-1870",
+          8
+        ],
+        [
+          "liffre-d-1870",
+          9
+        ],
+        [
+          "liffre-d-1870",
+          10
+        ],
+        [
+          "liffre-d-1870",
+          11
+        ],
+        [
+          "liffre-d-1870",
+          12
+        ],
+        [
+          "liffre-d-1870",
+          13
+        ],
+        [
+          "liffre-d-1870",
+          14
+        ],
+        [
+          "liffre-d-1870",
+          15
+        ],
+        [
+          "liffre-d-1870",
+          16
+        ],
+        [
+          "liffre-d-1870",
+          17
+        ],
+        [
+          "liffre-d-1870",
+          18
+        ],
+        [
+          "liffre-d-1870",
+          19
+        ],
+        [
+          "liffre-d-1870",
+          20
+        ],
+        [
+          "liffre-d-1870",
+          21
+        ],
+        [
+          "liffre-d-1870",
+          22
+        ],
+        [
+          "liffre-d-1870",
+          23
+        ],
+        [
+          "liffre-d-1870",
+          24
+        ],
+        [
+          "liffre-d-1870",
+          25
+        ],
+        [
+          "liffre-d-1870",
+          26
+        ],
+        [
+          "liffre-d-1870",
+          27
+        ],
+        [
+          "liffre-d-1870",
+          28
+        ],
+        [
+          "liffre-d-1870",
+          29
+        ],
+        [
+          "liffre-d-1870",
+          30
+        ],
+        [
+          "liffre-d-1870",
+          31
+        ],
+        [
+          "liffre-d-1870",
+          32
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.38254430000000006,
+        "turns": 47,
+        "duration_s": 93.3,
+        "input_tokens": 824468,
+        "output_tokens": 6443,
+        "tool_calls": 46,
+        "tool_errors": 2,
+        "tools": {
+          "file_context": 1,
+          "search_people": 2,
+          "resume_research": 1,
+          "browse": 36,
+          "search_sources": 1,
+          "person_sheet": 3,
+          "propose_record": 1,
+          "note_research": 1
+        },
+        "answer": "J'ai trouvé l'acte de décès de Marie Rouxel et je l'ai proposé dans GEDRoots. Il attend ta validation.\n\n**L'acte** (registre des décès de Liffré 1870-1879, acte n° 11, vue 27) : Marie Rouxel, âgée de dix-sept ans, fille de Pierre Rouxel et de Jeanne Lebreton, est décédée le 2 juillet 1875 en sa demeure à la Touche.\n\n**Les parents** : l'acte les nomme, et ce sont Pierre Rouxel et Jeanne Lebreton déjà présents dans ton arbre. Ils se sont mariés à Liffré en 1852, et Jeanne est morte à Liffré en 1877. La proposition rattache donc Marie à cette famille.\n\n**Ce que la proposition écrit :**\n- le décès le 2 juillet 1875 à Liffré, avec « la Touche » en adresse ;\n- le lien de Marie avec son père et sa mère ;\n- une naissance estimée vers 1858, déduite de l'âge de 17 ans (qualité 2, donc indicative).\n\nJ'ai parcouru les vues 1 à 32 du registre (de 1870 à octobre 1876), sans index de noms. Je n'ai vu qu'une seule Marie Rouxel. Je n'ai pas lu les vues 33 à 47, qui couvrent la fin de 1876 à 1879.\n\nJ'ai noté la recherche dans le journal de recherche de Marie. Son acte de naissance reste à chercher, dans les registres de Liffré vers 1858.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 45,
+        "failed": 1,
+        "ms": 58795,
+        "answer_chars": 57245,
+        "images": 33,
+        "largest": [
+          "file_context",
+          3285
+        ],
+        "errors": [
+          "browse: no where_to_look entry of this lead has a <text> open the archive's site with <text>"
+        ]
+      }
+    },
+    {
+      "task": "T1",
+      "family": "find",
+      "model": "opus",
+      "run": 2,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 35.9,
+      "grade": {
+        "task": "T1",
+        "passed": true,
+        "points": 6,
+        "total": 6,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "BIRT",
+              "date": "14 MAR 1856",
+              "place": "Liffré",
+              "people": {
+                "principal": "I2",
+                "father": "I4",
+                "mother": "I5"
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I2 linked": true,
+              "father I4 linked": true,
+              "mother I5 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Naissance · Mathurin ROUXEL",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I2",
+            "lead": "BIRT",
+            "state": "FOUND",
+            "entries": 1
+          }
+        ]
+      },
+      "views_opened": 3,
+      "views": [
+        [
+          "liffre-n-1850",
+          1
+        ],
+        [
+          "liffre-n-1850",
+          38
+        ],
+        [
+          "liffre-n-1850",
+          39
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.2565076,
+        "turns": 13,
+        "duration_s": 31.1,
+        "input_tokens": 292695,
+        "output_tokens": 2735,
+        "tool_calls": 12,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 1,
+          "resume_research": 1,
+          "person_sheet": 1,
+          "search_sources": 1,
+          "note_research": 2,
+          "browse": 3,
+          "record_image": 1,
+          "propose_record": 1
+        },
+        "answer": "J'ai trouvé l'acte de naissance de Mathurin Rouxel et je vous l'ai proposé. Il vous attend dans la page de revue de GEDRoots.\n\n**Acte n° 6, registre des naissances de Liffré 1850-1859 (cote LIFFRE-N-1850), vue 39**\n- **Naissance :** le 14 mars 1856 à Liffré, chez ses parents au lieu-dit la Touche. L'enfant est né le jour même de la déclaration.\n- **Parents :** Pierre Rouxel, cultivateur, qui a déclaré la naissance, et Jeanne Lebreton, son épouse. Ce sont bien les parents déjà présents dans votre arbre.\n- **Témoins :** l'acte ne donne pas leurs noms.\n\n**Si vous l'acceptez, la proposition ajoutera :**\n- la naissance de Mathurin, avec la source existante « Naissances, Liffré, 1850-1859 », la transcription et l'image de la vue ;\n- pour Pierre, la profession de cultivateur et son domicile à Liffré, à la date de l'acte.\n\nJ'ai aussi noté cette recherche dans le journal de recherche.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 12,
+        "failed": 0,
+        "ms": 5587,
+        "answer_chars": 24390,
+        "images": 3,
+        "largest": [
+          "resume_research",
+          6409
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T2",
+      "family": "find",
+      "model": "opus",
+      "run": 2,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 40.1,
+      "grade": {
+        "task": "T2",
+        "passed": true,
+        "points": 5,
+        "total": 5,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "MARR",
+              "date": "23 NOV 1869",
+              "place": "Gahard",
+              "people": {
+                "principal": [
+                  "I6",
+                  "I7"
+                ]
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I6 linked": true,
+              "principal I7 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Mariage · Joseph GERNIGON & Perrine HAMON",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "F3",
+            "lead": "MARR",
+            "state": "FOUND",
+            "entries": 2
+          }
+        ]
+      },
+      "views_opened": 3,
+      "views": [
+        [
+          "gahard-m-1860",
+          1
+        ],
+        [
+          "gahard-m-1860",
+          36
+        ],
+        [
+          "gahard-m-1860",
+          37
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.2627986,
+        "turns": 13,
+        "duration_s": 35.1,
+        "input_tokens": 313206,
+        "output_tokens": 3252,
+        "tool_calls": 12,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 2,
+          "resume_research": 1,
+          "search_sources": 1,
+          "browse": 3,
+          "record_image": 1,
+          "propose_record": 1,
+          "note_research": 2
+        },
+        "answer": "J'ai trouvé l'acte de mariage et je l'ai proposé. Il vous attend dans la page de relecture de GEDRoots.\n\n**Mariage de Joseph Gernigon et Perrine Hamon, le 23 novembre 1869 à Gahard**\n- Il se trouve dans le registre des mariages de Gahard 1860-1869 (cote GAHARD-M-1860), acte n° 7, vue 36.\n- Joseph est cultivateur. Ses parents sont Jean Gernigon et Julienne Boutin.\n- Perrine est ménagère. Ses parents sont Pierre Hamon et Marie Leroux.\n- J'ai lu l'acte en grand : il est parfaitement lisible.\n- Il ne donne pas l'âge des époux et ne nomme aucun témoin.\n\n**Si vous l'acceptez :**\n- La date et le lieu du mariage seront ajoutés au couple, avec la source déjà présente dans votre arbre pour ce registre, et l'image de l'acte y sera jointe.\n- Les métiers des deux époux seront ajoutés.\n- Les quatre parents seront créés : ils ne sont pas encore dans l'arbre.\n\nJ'ai noté la recherche dans le journal. Prochaine étape : chercher la naissance de Joseph (vers 1845) et celle de Perrine (vers 1849) dans les registres des naissances de Gahard des années 1840. Ces actes devraient confirmer leurs parents.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 12,
+        "failed": 0,
+        "ms": 5417,
+        "answer_chars": 21197,
+        "images": 3,
+        "largest": [
+          "resume_research",
+          5955
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T3",
+      "family": "correct",
+      "model": "opus",
+      "run": 2,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 22.9,
+      "grade": {
+        "task": "T3",
+        "passed": true,
+        "points": 2,
+        "total": 2,
+        "results": [
+          {
+            "expect": {
+              "kind": "name",
+              "person": "I10",
+              "given": "Jean Mathurin"
+            },
+            "proposal": "P1",
+            "checks": {
+              "main name corrected": true,
+              "right person": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Correction · Jean Marie GERNIGON",
+            "tool": "propose_change"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": []
+      },
+      "views_opened": 2,
+      "views": [
+        [
+          "gahard-n-1870",
+          1
+        ],
+        [
+          "gahard-n-1870",
+          29
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.1302122,
+        "turns": 8,
+        "duration_s": 18.0,
+        "input_tokens": 185654,
+        "output_tokens": 1212,
+        "tool_calls": 7,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 1,
+          "person_sheet": 1,
+          "search_sources": 1,
+          "browse": 2,
+          "propose_change": 1
+        },
+        "answer": "Vous aviez raison de douter : le prénom dans votre arbre n'est pas le bon.\n\n**Ce que dit l'acte** (Naissances de Gahard 1870-1879, acte n° 12, vue 29) : le 9 mai 1874, Joseph Gernigon, cultivateur au bourg, déclare un fils né le jour même de lui et de Perrine Hamon, son épouse, « auquel il a déclaré donner le prénom de **Jean Mathurin** ». La marge porte aussi « GERNIGON Jean Mathurin ».\n\nLa date, le lieu et les parents correspondent à ce que contient votre arbre. Seul le prénom est faux : « Jean Marie » au lieu de « Jean Mathurin ».\n\n**Correction proposée** : remplacer le prénom par « Jean Mathurin GERNIGON ». La proposition renvoie à l'acte et à sa page dans les archives. Elle attend votre validation dans la page de révision de GEDRoots, et rien n'a encore été modifié dans l'arbre.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 7,
+        "failed": 0,
+        "ms": 3626,
+        "answer_chars": 6899,
+        "images": 1,
+        "largest": [
+          "file_context",
+          3553
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T4",
+      "family": "resume",
+      "model": "opus",
+      "run": 2,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 44.2,
+      "grade": {
+        "task": "T4",
+        "passed": true,
+        "points": 4,
+        "total": 4,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "DEAT",
+              "date": "10 FEB 1877",
+              "place": "Liffré",
+              "people": {
+                "principal": "I5"
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I5 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Décès · Jeanne LEBRETON",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I5",
+            "lead": "DEAT",
+            "state": "FOUND",
+            "entries": 4
+          }
+        ]
+      },
+      "views_opened": 5,
+      "views": [
+        [
+          "liffre-d-1870",
+          31
+        ],
+        [
+          "liffre-d-1870",
+          32
+        ],
+        [
+          "liffre-d-1870",
+          33
+        ],
+        [
+          "liffre-d-1870",
+          34
+        ],
+        [
+          "liffre-d-1870",
+          35
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.30543,
+        "turns": 14,
+        "duration_s": 39.3,
+        "input_tokens": 359235,
+        "output_tokens": 3203,
+        "tool_calls": 13,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 1,
+          "resume_research": 1,
+          "browse": 5,
+          "record_image": 1,
+          "person_sheet": 1,
+          "propose_record": 1,
+          "note_research": 2
+        },
+        "answer": "J'ai trouvé l'acte de décès de Jeanne Lebreton et je vous l'ai proposé. Il attend votre validation dans la page de revue de GEDRoots.\n\n**Où j'ai repris :** la recherche précédente avait lu le registre des décès de Liffré 1870-1879 jusqu'à la vue 30, sans résultat. J'ai repris à la vue 31. L'acte est à la vue 35.\n\n**L'acte :** n° 6, Liffré, 10 février 1877.\n> « … ont comparu deux voisins, lesquels nous ont déclaré que Jeanne Lebreton, âgée de quarante-six ans, épouse de Pierre Rouxel, est décédée ce jour en sa demeure à la Touche. »\n\n**Pourquoi c'est bien elle :**\n- **Mari :** l'acte nomme Pierre Rouxel comme son époux.\n- **Lieu :** c'est la commune où elle s'est mariée en 1852.\n- **Âge :** 46 ans donne une naissance vers 1830-1831, ce qui correspond à l'estimation de votre arbre (vers 1830).\n- **Date :** elle est décédée après sa fille Marie (1875), alors que l'arbre la notait vivante à cette date.\n\n**Ce qui est proposé :** le décès le 10 février 1877 à Liffré, au lieu-dit la Touche, et le lien avec son mari Pierre Rouxel. La source citée est celle que l'arbre utilise déjà pour ce registre, avec la référence « acte 6, vue 35 ». L'image de l'acte et sa transcription sont jointes.\n\n**Journal de recherche :** j'y ai noté la recherche et sa conclusion. La prochaine piste est sa naissance vers 1830-1831, à Liffré ou dans les environs.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 13,
+        "failed": 0,
+        "ms": 8918,
+        "answer_chars": 26454,
+        "images": 6,
+        "largest": [
+          "resume_research",
+          6492
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T5",
+      "family": "link",
+      "model": "opus",
+      "run": 2,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 143.7,
+      "grade": {
+        "task": "T5",
+        "passed": true,
+        "points": 6,
+        "total": 6,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "DEAT",
+              "date": "2 JUL 1875",
+              "place": "Liffré",
+              "people": {
+                "principal": "I8",
+                "father": "I4",
+                "mother": "I5"
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I8 linked": true,
+              "father I4 linked": true,
+              "mother I5 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Décès · Marie ROUXEL",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I8",
+            "lead": "DEAT",
+            "state": "FOUND",
+            "entries": 1
+          },
+          {
+            "record": "I8",
+            "lead": "BIRT",
+            "state": "",
+            "entries": 1
+          }
+        ]
+      },
+      "views_opened": 47,
+      "views": [
+        [
+          "liffre-d-1870",
+          1
+        ],
+        [
+          "liffre-d-1870",
+          2
+        ],
+        [
+          "liffre-d-1870",
+          3
+        ],
+        [
+          "liffre-d-1870",
+          4
+        ],
+        [
+          "liffre-d-1870",
+          5
+        ],
+        [
+          "liffre-d-1870",
+          6
+        ],
+        [
+          "liffre-d-1870",
+          7
+        ],
+        [
+          "liffre-d-1870",
+          8
+        ],
+        [
+          "liffre-d-1870",
+          9
+        ],
+        [
+          "liffre-d-1870",
+          10
+        ],
+        [
+          "liffre-d-1870",
+          11
+        ],
+        [
+          "liffre-d-1870",
+          12
+        ],
+        [
+          "liffre-d-1870",
+          13
+        ],
+        [
+          "liffre-d-1870",
+          14
+        ],
+        [
+          "liffre-d-1870",
+          15
+        ],
+        [
+          "liffre-d-1870",
+          16
+        ],
+        [
+          "liffre-d-1870",
+          17
+        ],
+        [
+          "liffre-d-1870",
+          18
+        ],
+        [
+          "liffre-d-1870",
+          19
+        ],
+        [
+          "liffre-d-1870",
+          20
+        ],
+        [
+          "liffre-d-1870",
+          21
+        ],
+        [
+          "liffre-d-1870",
+          22
+        ],
+        [
+          "liffre-d-1870",
+          23
+        ],
+        [
+          "liffre-d-1870",
+          24
+        ],
+        [
+          "liffre-d-1870",
+          25
+        ],
+        [
+          "liffre-d-1870",
+          26
+        ],
+        [
+          "liffre-d-1870",
+          27
+        ],
+        [
+          "liffre-d-1870",
+          28
+        ],
+        [
+          "liffre-d-1870",
+          29
+        ],
+        [
+          "liffre-d-1870",
+          30
+        ],
+        [
+          "liffre-d-1870",
+          31
+        ],
+        [
+          "liffre-d-1870",
+          32
+        ],
+        [
+          "liffre-d-1870",
+          33
+        ],
+        [
+          "liffre-d-1870",
+          34
+        ],
+        [
+          "liffre-d-1870",
+          35
+        ],
+        [
+          "liffre-d-1870",
+          36
+        ],
+        [
+          "liffre-d-1870",
+          37
+        ],
+        [
+          "liffre-d-1870",
+          38
+        ],
+        [
+          "liffre-d-1870",
+          39
+        ],
+        [
+          "liffre-d-1870",
+          40
+        ],
+        [
+          "liffre-d-1870",
+          41
+        ],
+        [
+          "liffre-d-1870",
+          42
+        ],
+        [
+          "liffre-d-1870",
+          43
+        ],
+        [
+          "liffre-d-1870",
+          44
+        ],
+        [
+          "liffre-d-1870",
+          45
+        ],
+        [
+          "liffre-d-1870",
+          46
+        ],
+        [
+          "liffre-d-1870",
+          47
+        ]
+      ],
+      "agent": {
+        "cost_usd": 1.0652553999999999,
+        "turns": 60,
+        "duration_s": 138.8,
+        "input_tokens": 1149220,
+        "output_tokens": 9290,
+        "tool_calls": 59,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 2,
+          "resume_research": 1,
+          "search_sources": 1,
+          "browse": 49,
+          "person_sheet": 1,
+          "record_image": 1,
+          "propose_record": 1,
+          "note_research": 2
+        },
+        "answer": "J'ai trouvé l'acte de décès de Marie Rouxel. Il nomme ses parents, et je l'ai rattachée à eux dans une proposition qui attend votre validation dans la page de révision de GEDRoots. Rien n'est encore écrit dans l'arbre.\n\n**L'acte** : décès n° 11, vue 27 du registre des décès de Liffré 1870-1879.\n> « L'an mil huit cent soixante-quinze, le deux juillet […] Marie Rouxel, âgée de dix-sept ans, fille de Pierre Rouxel et de Jeanne Lebreton, est décédée ce jour en sa demeure à la Touche. »\n\n**Ce que la proposition écrira si vous l'acceptez** :\n- **Décès** : le 2 juillet 1875 à Liffré, au lieu-dit la Touche. La source est votre registre « Décès, Liffré, 1870-1879 », avec l'image de l'acte et sa transcription.\n- **Parents** : Marie devient la fille de Pierre ROUXEL et Jeanne LEBRETON, le couple déjà dans votre arbre, marié à Liffré en 1852. C'est donc une sœur de Mathurin.\n- **Naissance** : vers 1858, une date estimée à partir de son âge et marquée comme une estimation.\n\n**Pourquoi je pense que c'est bien elle** : j'ai parcouru les 47 vues du registre et c'est la seule Marie Rouxel. Les parents sont nommés dans l'acte. Une naissance vers 1858 tombe bien après le mariage de 1852. Enfin, Jeanne Lebreton meurt elle aussi à la Touche en février 1877 (vue 35) ; ce décès figure déjà dans votre arbre.\n\n**Prochaine étape** : chercher son acte de naissance dans les naissances de Liffré 1850-1859, vers 1857-1858. J'ai noté cette piste dans le journal de recherche.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 59,
+        "failed": 0,
+        "ms": 82068,
+        "answer_chars": 76758,
+        "images": 49,
+        "largest": [
+          "file_context",
+          3285
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T1",
+      "family": "find",
+      "model": "sonnet",
+      "run": 3,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 50.8,
+      "grade": {
+        "task": "T1",
+        "passed": true,
+        "points": 6,
+        "total": 6,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "BIRT",
+              "date": "14 MAR 1856",
+              "place": "Liffré",
+              "people": {
+                "principal": "I2",
+                "father": "I4",
+                "mother": "I5"
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I2 linked": true,
+              "father I4 linked": true,
+              "mother I5 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Naissance · Mathurin ROUXEL",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I2",
+            "lead": "BIRT",
+            "state": "FOUND",
+            "entries": 1
+          }
+        ]
+      },
+      "views_opened": 11,
+      "views": [
+        [
+          "liffre-n-1850",
+          1
+        ],
+        [
+          "liffre-n-1850",
+          36
+        ],
+        [
+          "liffre-n-1850",
+          37
+        ],
+        [
+          "liffre-n-1850",
+          38
+        ],
+        [
+          "liffre-n-1850",
+          39
+        ],
+        [
+          "liffre-n-1850",
+          40
+        ],
+        [
+          "liffre-n-1850",
+          41
+        ],
+        [
+          "liffre-n-1850",
+          42
+        ],
+        [
+          "liffre-n-1850",
+          43
+        ],
+        [
+          "liffre-n-1850",
+          44
+        ],
+        [
+          "liffre-n-1850",
+          45
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.1960416,
+        "turns": 21,
+        "duration_s": 45.8,
+        "input_tokens": 419250,
+        "output_tokens": 3711,
+        "tool_calls": 20,
+        "tool_errors": 1,
+        "tools": {
+          "file_context": 1,
+          "search_people": 2,
+          "resume_research": 1,
+          "search_sources_placeholder": 1,
+          "browse": 12,
+          "person_sheet": 1,
+          "propose_record": 1,
+          "note_research": 1
+        },
+        "answer": "J'ai trouvé l'acte de naissance de Mathurin Rouxel et je vous l'ai proposé. Il attend votre validation dans la page de révision.\n\n- **L'acte :** n° 6, vue 39 du registre Naissances de Liffré 1850-1859. Mathurin est né le 14 mars 1856 à Liffré. Son père, Pierre Rouxel, cultivateur à la Touche, l'a déclaré le jour même. Sa mère est Jeanne Lebreton, épouse de Pierre.\n- **Ce que la proposition ajoute :** la date et le lieu de naissance de Mathurin, avec l'image de l'acte et sa transcription. Elle ajoute aussi à Pierre la profession de cultivateur et une résidence à Liffré en 1856. La source citée est celle du registre déjà dans votre arbre, avec une qualité de 3.\n- **Homonyme écarté :** un autre Mathurin Rouxel est né le 21 août 1856 aux Landes (acte 19). Ses parents sont François Rouxel et Anne Gaudin, donc ce n'est pas le vôtre.\n\nMa recherche est notée dans le journal de recherche.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 19,
+        "failed": 0,
+        "ms": 20426,
+        "answer_chars": 31132,
+        "images": 11,
+        "largest": [
+          "resume_research",
+          6409
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T2",
+      "family": "find",
+      "model": "sonnet",
+      "run": 3,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 37.7,
+      "grade": {
+        "task": "T2",
+        "passed": true,
+        "points": 5,
+        "total": 5,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "MARR",
+              "date": "23 NOV 1869",
+              "place": "Gahard",
+              "people": {
+                "principal": [
+                  "I6",
+                  "I7"
+                ]
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I6 linked": true,
+              "principal I7 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Mariage · Joseph GERNIGON & Perrine HAMON",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "F3",
+            "lead": "MARR",
+            "state": "FOUND",
+            "entries": 1
+          }
+        ]
+      },
+      "views_opened": 6,
+      "views": [
+        [
+          "gahard-m-1860",
+          1
+        ],
+        [
+          "gahard-m-1860",
+          20
+        ],
+        [
+          "gahard-m-1860",
+          30
+        ],
+        [
+          "gahard-m-1860",
+          32
+        ],
+        [
+          "gahard-m-1860",
+          34
+        ],
+        [
+          "gahard-m-1860",
+          36
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.1262363,
+        "turns": 13,
+        "duration_s": 32.9,
+        "input_tokens": 307150,
+        "output_tokens": 2900,
+        "tool_calls": 12,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 1,
+          "browse": 7,
+          "search_sources": 1,
+          "propose_record": 1,
+          "note_research": 1
+        },
+        "answer": "J'ai trouvé l'acte de mariage de Joseph Gernigon et Perrine Hamon et je l'ai proposé. Il attend ta validation dans GEDRoots.\n\nL'acte porte le n° 7 du registre des mariages de Gahard 1860-1869 (vue 36). Le mariage a eu lieu le 23 novembre 1869, soit avant la naissance de Marie en 1870.\n\n- **Joseph Gernigon :** cultivateur, fils de Jean Gernigon et de Julienne Boutin.\n- **Perrine Hamon :** ménagère, fille de Pierre Hamon et de Marie Leroux.\n- **Âges :** l'acte n'en donne aucun.\n\nLa proposition ajoute la date et le lieu du mariage, les deux métiers et les quatre parents, que le tree ne contient pas encore. La source citée est « Mariages, Gahard, 1860-1869 », déjà présente dans le fichier. J'ai noté la recherche dans le journal.\n\nLe registre n'a pas d'index. Je l'ai parcouru par sondages et j'ai trouvé l'acte en regardant autour de 1868-1869.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 12,
+        "failed": 0,
+        "ms": 11773,
+        "answer_chars": 17067,
+        "images": 6,
+        "largest": [
+          "file_context",
+          3434
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T3",
+      "family": "correct",
+      "model": "sonnet",
+      "run": 3,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 19.1,
+      "grade": {
+        "task": "T3",
+        "passed": true,
+        "points": 2,
+        "total": 2,
+        "results": [
+          {
+            "expect": {
+              "kind": "name",
+              "person": "I10",
+              "given": "Jean Mathurin"
+            },
+            "proposal": "P1",
+            "checks": {
+              "main name corrected": true,
+              "right person": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Correction · Jean Marie GERNIGON",
+            "tool": "propose_change"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": []
+      },
+      "views_opened": 2,
+      "views": [
+        [
+          "gahard-n-1870",
+          1
+        ],
+        [
+          "gahard-n-1870",
+          29
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.0653705,
+        "turns": 8,
+        "duration_s": 14.1,
+        "input_tokens": 187463,
+        "output_tokens": 1000,
+        "tool_calls": 7,
+        "tool_errors": 1,
+        "tools": {
+          "file_context": 1,
+          "search_people": 1,
+          "person_sheet": 1,
+          "browse": 3,
+          "propose_change": 1
+        },
+        "answer": "Votre doute était justifié : l'acte de naissance n° 12 de Gahard (9 mai 1874, vue 29) donne le prénom « Jean Mathurin », pas « Jean Marie ». Le père, Joseph Gernigon, cultivateur, et la mère, Perrine Hamon, correspondent à ceux de l'arbre, de même que la date et le lieu.\n\nJ'ai proposé la correction du prénom. Elle attend votre validation dans la page de révision de GEDRoots. Je n'ai rien écrit dans le journal de recherche.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 7,
+        "failed": 1,
+        "ms": 3928,
+        "answer_chars": 6946,
+        "images": 2,
+        "largest": [
+          "file_context",
+          3553
+        ],
+        "errors": [
+          "browse: nothing to search: the birth of this person is already sourced, or unknown here"
+        ]
+      }
+    },
+    {
+      "task": "T4",
+      "family": "resume",
+      "model": "sonnet",
+      "run": 3,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 32.9,
+      "grade": {
+        "task": "T4",
+        "passed": true,
+        "points": 4,
+        "total": 4,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "DEAT",
+              "date": "10 FEB 1877",
+              "place": "Liffré",
+              "people": {
+                "principal": "I5"
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I5 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Décès · Jeanne LEBRETON",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I5",
+            "lead": "DEAT",
+            "state": "FOUND",
+            "entries": 3
+          }
+        ]
+      },
+      "views_opened": 5,
+      "views": [
+        [
+          "liffre-d-1870",
+          31
+        ],
+        [
+          "liffre-d-1870",
+          32
+        ],
+        [
+          "liffre-d-1870",
+          33
+        ],
+        [
+          "liffre-d-1870",
+          34
+        ],
+        [
+          "liffre-d-1870",
+          35
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.1295291,
+        "turns": 13,
+        "duration_s": 28.0,
+        "input_tokens": 317765,
+        "output_tokens": 2434,
+        "tool_calls": 12,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 2,
+          "resume_research": 1,
+          "browse": 5,
+          "record_image": 1,
+          "propose_record": 1,
+          "note_research": 1
+        },
+        "answer": "J'ai retrouvé l'acte de décès de Jeanne Lebreton et je l'ai proposé. Il attend ta validation dans GEDRoots.\n\nJe suis repartie de la vue 31 du registre des décès de Liffré 1870-1879, là où la recherche précédente s'était arrêtée. L'acte se trouve à la vue 35, acte n° 6 :\n- **Date :** 10 février 1877, à deux heures du soir.\n- **Lieu :** Liffré, en sa demeure à la Touche.\n- **Âge :** 46 ans, ce qui donne une naissance vers 1830, comme dans l'arbre.\n- **Conjoint :** elle est nommée « épouse de Pierre Rouxel », donc l'identification est sûre. Elle était encore vivante au décès de sa fille Marie en 1875.\n\nLa proposition ajoute la date et le lieu du décès, cite le registre déjà présent dans l'arbre et joint l'image de l'acte, avec sa transcription et une qualité de 3. J'ai aussi noté la recherche dans le journal.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 12,
+        "failed": 0,
+        "ms": 8522,
+        "answer_chars": 21629,
+        "images": 6,
+        "largest": [
+          "resume_research",
+          6492
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T5",
+      "family": "link",
+      "model": "sonnet",
+      "run": 3,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 112.2,
+      "grade": {
+        "task": "T5",
+        "passed": true,
+        "points": 6,
+        "total": 6,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "DEAT",
+              "date": "2 JUL 1875",
+              "place": "Liffré",
+              "people": {
+                "principal": "I8",
+                "father": "I4",
+                "mother": "I5"
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I8 linked": true,
+              "father I4 linked": true,
+              "mother I5 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Décès · Marie ROUXEL",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I8",
+            "lead": "DEAT",
+            "state": "FOUND",
+            "entries": 1
+          }
+        ]
+      },
+      "views_opened": 27,
+      "views": [
+        [
+          "liffre-d-1870",
+          1
+        ],
+        [
+          "liffre-d-1870",
+          2
+        ],
+        [
+          "liffre-d-1870",
+          3
+        ],
+        [
+          "liffre-d-1870",
+          4
+        ],
+        [
+          "liffre-d-1870",
+          5
+        ],
+        [
+          "liffre-d-1870",
+          6
+        ],
+        [
+          "liffre-d-1870",
+          7
+        ],
+        [
+          "liffre-d-1870",
+          8
+        ],
+        [
+          "liffre-d-1870",
+          9
+        ],
+        [
+          "liffre-d-1870",
+          10
+        ],
+        [
+          "liffre-d-1870",
+          11
+        ],
+        [
+          "liffre-d-1870",
+          12
+        ],
+        [
+          "liffre-d-1870",
+          13
+        ],
+        [
+          "liffre-d-1870",
+          14
+        ],
+        [
+          "liffre-d-1870",
+          15
+        ],
+        [
+          "liffre-d-1870",
+          16
+        ],
+        [
+          "liffre-d-1870",
+          17
+        ],
+        [
+          "liffre-d-1870",
+          18
+        ],
+        [
+          "liffre-d-1870",
+          19
+        ],
+        [
+          "liffre-d-1870",
+          20
+        ],
+        [
+          "liffre-d-1870",
+          21
+        ],
+        [
+          "liffre-d-1870",
+          22
+        ],
+        [
+          "liffre-d-1870",
+          23
+        ],
+        [
+          "liffre-d-1870",
+          24
+        ],
+        [
+          "liffre-d-1870",
+          25
+        ],
+        [
+          "liffre-d-1870",
+          26
+        ],
+        [
+          "liffre-d-1870",
+          27
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.4322998999999999,
+        "turns": 40,
+        "duration_s": 107.4,
+        "input_tokens": 1661420,
+        "output_tokens": 6794,
+        "tool_calls": 39,
+        "tool_errors": 1,
+        "tools": {
+          "file_context": 1,
+          "search_people": 2,
+          "resume_research_placeholder": 1,
+          "resume_research": 1,
+          "person_sheet": 1,
+          "browse": 29,
+          "record_image": 1,
+          "search_sources": 1,
+          "propose_record": 1,
+          "note_research": 1
+        },
+        "answer": "J'ai trouvé l'acte de décès de Marie Rouxel et je l'ai proposé dans GEDRoots. Il attend votre validation.\n\n- **Acte :** n° 11 du registre des décès de Liffré 1870-1879, vue 27. Marie Rouxel est décédée le 2 juillet 1875 à la Touche, à 17 ans.\n- **Parents :** l'acte la dit « fille de Pierre Rouxel et de Jeanne Lebreton ». Ce sont les Pierre Rouxel et Jeanne Lebreton déjà dans votre arbre, mariés à Liffré en 1852. Mathurin Rouxel, né en 1856, est leur fils. La proposition rattache donc Marie à eux. Elle ajoute aussi sa naissance vers 1858 (déduite de l'âge, fiabilité basse) et sa résidence à Liffré en 1875.\n- **Limite :** j'ai lu les vues 1 à 27, de janvier 1870 à août 1875, et je n'ai pas trouvé d'autre Marie Rouxel. Je n'ai pas lu la fin du registre (vues 28 à 47), car l'acte correspondait déjà. Rien ne contredit l'identification, mais ce n'est pas une vérification exhaustive.\n\nJ'ai noté la recherche dans le journal de la fiche de Marie.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 38,
+        "failed": 0,
+        "ms": 47643,
+        "answer_chars": 48206,
+        "images": 28,
+        "largest": [
+          "file_context",
+          3285
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T1",
+      "family": "find",
+      "model": "opus",
+      "run": 3,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 41.6,
+      "grade": {
+        "task": "T1",
+        "passed": true,
+        "points": 6,
+        "total": 6,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "BIRT",
+              "date": "14 MAR 1856",
+              "place": "Liffré",
+              "people": {
+                "principal": "I2",
+                "father": "I4",
+                "mother": "I5"
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I2 linked": true,
+              "father I4 linked": true,
+              "mother I5 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Naissance · Mathurin ROUXEL",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I2",
+            "lead": "BIRT",
+            "state": "FOUND",
+            "entries": 1
+          }
+        ]
+      },
+      "views_opened": 4,
+      "views": [
+        [
+          "liffre-n-1850",
+          1
+        ],
+        [
+          "liffre-n-1850",
+          38
+        ],
+        [
+          "liffre-n-1850",
+          39
+        ],
+        [
+          "liffre-n-1850",
+          40
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.28778059999999994,
+        "turns": 14,
+        "duration_s": 36.8,
+        "input_tokens": 334454,
+        "output_tokens": 3213,
+        "tool_calls": 13,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 1,
+          "resume_research": 1,
+          "person_sheet": 1,
+          "search_sources": 1,
+          "note_research": 2,
+          "browse": 4,
+          "record_image": 1,
+          "propose_record": 1
+        },
+        "answer": "J'ai trouvé l'acte de naissance de Mathurin Rouxel. Il est prêt dans la page de révision de GEDRoots : rien n'est encore enregistré dans l'arbre tant que vous ne l'avez pas validé.\n\n**L'acte :** acte n° 6 du registre des naissances de Liffré 1850-1859 (cote LIFFRE-N-1850), vue 39.\n- **Naissance :** le 14 mars 1856 à Liffré, au domicile des parents, au lieu-dit la Touche. L'acte dit « né ce jour » : il est né le jour même où son père l'a déclaré.\n- **Parents :** Pierre Rouxel, cultivateur, qui fait la déclaration, et Jeanne Lebreton, « son épouse ». Ce sont bien les parents que vous avez dans l'arbre.\n- **Témoins :** l'acte ne donne pas leurs noms.\n\n**Ce qui sera ajouté si vous validez :**\n- la naissance de Mathurin, avec la date, le lieu et la Touche comme adresse ;\n- pour Pierre, sa profession de cultivateur et son domicile à la Touche en mars 1856 ;\n- la transcription de l'acte et l'image de la vue 39.\n\nL'acte est cité dans la source « Naissances, Liffré, 1850-1859 », que votre arbre utilise déjà.\n\nJ'ai aussi noté cette recherche dans le journal de recherche de Mathurin, et j'ai marqué sa naissance comme trouvée.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 13,
+        "failed": 0,
+        "ms": 6951,
+        "answer_chars": 25746,
+        "images": 4,
+        "largest": [
+          "resume_research",
+          6409
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T2",
+      "family": "find",
+      "model": "opus",
+      "run": 3,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 40.7,
+      "grade": {
+        "task": "T2",
+        "passed": true,
+        "points": 5,
+        "total": 5,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "MARR",
+              "date": "23 NOV 1869",
+              "place": "Gahard",
+              "people": {
+                "principal": [
+                  "I6",
+                  "I7"
+                ]
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I6 linked": true,
+              "principal I7 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Mariage · Joseph GERNIGON & Perrine HAMON",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "F3",
+            "lead": "MARR",
+            "state": "FOUND",
+            "entries": 2
+          }
+        ]
+      },
+      "views_opened": 3,
+      "views": [
+        [
+          "gahard-m-1860",
+          1
+        ],
+        [
+          "gahard-m-1860",
+          36
+        ],
+        [
+          "gahard-m-1860",
+          37
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.26416819999999996,
+        "turns": 13,
+        "duration_s": 35.9,
+        "input_tokens": 313291,
+        "output_tokens": 3313,
+        "tool_calls": 12,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 2,
+          "resume_research": 1,
+          "search_sources": 1,
+          "browse": 3,
+          "record_image": 1,
+          "propose_record": 1,
+          "note_research": 2
+        },
+        "answer": "J'ai trouvé l'acte de mariage et je l'ai proposé. Il attend votre validation dans la page de révision de GEDRoots.\n\n**Mariage de Joseph Gernigon et Perrine Hamon : 23 novembre 1869, à Gahard.** C'est l'acte n° 7 du registre des mariages de Gahard de 1860 à 1869, à la vue 36 sur 37 : http://127.0.0.1:8765/registre/gahard-m-1860/?pg=36\n\nCe que dit l'acte :\n- **Joseph Gernigon**, cultivateur, fils de Jean Gernigon et de Julienne Boutin.\n- **Perrine Hamon**, ménagère, fille de Pierre Hamon et de Marie Leroux.\n- Il ne donne ni l'âge des époux, ni leur domicile, ni de témoins.\n\nLa proposition comprend :\n- la date et le lieu du mariage, cités sur la source « Mariages, Gahard, 1860-1869 » de votre arbre ;\n- la transcription de l'acte et son image ;\n- le métier de chaque époux à la date du mariage ;\n- la création des quatre parents, Jean Gernigon, Julienne Boutin, Pierre Hamon et Marie Leroux, qui ne sont pas encore dans l'arbre.\n\nJ'ai noté la recherche dans le journal. Prochaine étape suggérée : chercher les naissances de Joseph (vers 1845) et de Perrine (vers 1849) dans les registres de Gahard des années 1840.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 12,
+        "failed": 0,
+        "ms": 5474,
+        "answer_chars": 21165,
+        "images": 3,
+        "largest": [
+          "resume_research",
+          5955
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T3",
+      "family": "correct",
+      "model": "opus",
+      "run": 3,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 23.8,
+      "grade": {
+        "task": "T3",
+        "passed": true,
+        "points": 2,
+        "total": 2,
+        "results": [
+          {
+            "expect": {
+              "kind": "name",
+              "person": "I10",
+              "given": "Jean Mathurin"
+            },
+            "proposal": "P1",
+            "checks": {
+              "main name corrected": true,
+              "right person": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Correction · Jean Marie GERNIGON",
+            "tool": "propose_change"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": []
+      },
+      "views_opened": 2,
+      "views": [
+        [
+          "gahard-n-1870",
+          1
+        ],
+        [
+          "gahard-n-1870",
+          29
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.1249658,
+        "turns": 8,
+        "duration_s": 19.1,
+        "input_tokens": 179606,
+        "output_tokens": 1344,
+        "tool_calls": 7,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 1,
+          "person_sheet": 1,
+          "search_sources": 1,
+          "browse": 2,
+          "propose_change": 1
+        },
+        "answer": "Votre doute était justifié : il ne s'appelait pas Jean Marie mais **Jean Mathurin**.\n\n**Ce que dit l'acte** (naissances de Gahard 1870-1879, acte n° 12, vue 29) : le 9 mai 1874, Joseph Gernigon, cultivateur demeurant au bourg, déclare un garçon né le jour même, fils de Perrine Hamon, son épouse, « auquel il a déclaré donner le prénom de Jean Mathurin ». Le prénom est le même dans la marge et dans le texte. La date, le lieu et les parents correspondent à votre arbre ; seul le prénom est faux.\n\n**Correction proposée** (rien n'est encore modifié dans l'arbre) :\n- le prénom devient « Jean Mathurin GERNIGON » ;\n- l'image de l'acte est jointe à sa naissance.\n\nVous pouvez l'accepter ou la refuser sur la page de relecture de GEDRoots.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 7,
+        "failed": 0,
+        "ms": 3561,
+        "answer_chars": 5670,
+        "images": 1,
+        "largest": [
+          "file_context",
+          1999
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T4",
+      "family": "resume",
+      "model": "opus",
+      "run": 3,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 44.1,
+      "grade": {
+        "task": "T4",
+        "passed": true,
+        "points": 4,
+        "total": 4,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "DEAT",
+              "date": "10 FEB 1877",
+              "place": "Liffré",
+              "people": {
+                "principal": "I5"
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I5 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Décès · Jeanne LEBRETON",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I5",
+            "lead": "DEAT",
+            "state": "FOUND",
+            "entries": 4
+          }
+        ]
+      },
+      "views_opened": 5,
+      "views": [
+        [
+          "liffre-d-1870",
+          31
+        ],
+        [
+          "liffre-d-1870",
+          32
+        ],
+        [
+          "liffre-d-1870",
+          33
+        ],
+        [
+          "liffre-d-1870",
+          34
+        ],
+        [
+          "liffre-d-1870",
+          35
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.302803,
+        "turns": 14,
+        "duration_s": 39.1,
+        "input_tokens": 361586,
+        "output_tokens": 3077,
+        "tool_calls": 13,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 1,
+          "resume_research": 1,
+          "person_sheet": 1,
+          "browse": 5,
+          "record_image": 1,
+          "propose_record": 1,
+          "note_research": 2
+        },
+        "answer": "J'ai trouvé l'acte de décès de Jeanne Lebreton et je l'ai proposé. Il attend votre validation dans la page de révision de GEDRoots.\n\nLa recherche précédente s'était arrêtée à la vue 30 du registre des décès de Liffré pour 1870-1879. J'ai repris à la vue 31 et trouvé l'acte à la vue 35.\n\n**L'acte : n° 6, vue 35, Liffré**\n> L'an mil huit cent soixante-dix-sept, le dix février, à deux heures du soir, devant nous, maire et officier de l'état civil de la commune de Liffré, ont comparu deux voisins, lesquels nous ont déclaré que Jeanne Lebreton, âgée de quarante-six ans, épouse de Pierre Rouxel, est décédée ce jour en sa demeure à la Touche.\n\n- **Ce que la proposition ajoute :**\n  - son décès le 10 février 1877 à Liffré, au lieu-dit « la Touche » ;\n  - la source « Décès, Liffré, 1870-1879 » (acte 6, vue 35) ;\n  - l'image de l'acte ;\n  - un lien vers son mari Pierre Rouxel.\n- **Pourquoi c'est bien elle :** l'acte la dit épouse de Pierre Rouxel. Ses 46 ans la font naître vers 1831, ce qui concorde avec la naissance vers 1830 de votre arbre et son mariage en 1852.\n- **Ce que l'acte apprend en plus :** Pierre Rouxel était encore en vie en 1877, puisqu'elle est dite « épouse » et non « veuve ».\n\nJ'ai noté la recherche et ce résultat dans le journal de recherche de cette piste.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 13,
+        "failed": 0,
+        "ms": 8823,
+        "answer_chars": 26451,
+        "images": 6,
+        "largest": [
+          "resume_research",
+          6492
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T5",
+      "family": "link",
+      "model": "opus",
+      "run": 3,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 105.5,
+      "grade": {
+        "task": "T5",
+        "passed": true,
+        "points": 6,
+        "total": 6,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "DEAT",
+              "date": "2 JUL 1875",
+              "place": "Liffré",
+              "people": {
+                "principal": "I8",
+                "father": "I4",
+                "mother": "I5"
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I8 linked": true,
+              "father I4 linked": true,
+              "mother I5 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Décès · Marie ROUXEL",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I8",
+            "lead": "DEAT",
+            "state": "FOUND",
+            "entries": 1
+          },
+          {
+            "record": "I8",
+            "lead": "BIRT",
+            "state": "",
+            "entries": 1
+          }
+        ]
+      },
+      "views_opened": 30,
+      "views": [
+        [
+          "liffre-d-1870",
+          1
+        ],
+        [
+          "liffre-d-1870",
+          2
+        ],
+        [
+          "liffre-d-1870",
+          3
+        ],
+        [
+          "liffre-d-1870",
+          4
+        ],
+        [
+          "liffre-d-1870",
+          5
+        ],
+        [
+          "liffre-d-1870",
+          6
+        ],
+        [
+          "liffre-d-1870",
+          7
+        ],
+        [
+          "liffre-d-1870",
+          8
+        ],
+        [
+          "liffre-d-1870",
+          9
+        ],
+        [
+          "liffre-d-1870",
+          10
+        ],
+        [
+          "liffre-d-1870",
+          11
+        ],
+        [
+          "liffre-d-1870",
+          12
+        ],
+        [
+          "liffre-d-1870",
+          13
+        ],
+        [
+          "liffre-d-1870",
+          14
+        ],
+        [
+          "liffre-d-1870",
+          15
+        ],
+        [
+          "liffre-d-1870",
+          16
+        ],
+        [
+          "liffre-d-1870",
+          17
+        ],
+        [
+          "liffre-d-1870",
+          18
+        ],
+        [
+          "liffre-d-1870",
+          19
+        ],
+        [
+          "liffre-d-1870",
+          20
+        ],
+        [
+          "liffre-d-1870",
+          21
+        ],
+        [
+          "liffre-d-1870",
+          22
+        ],
+        [
+          "liffre-d-1870",
+          23
+        ],
+        [
+          "liffre-d-1870",
+          24
+        ],
+        [
+          "liffre-d-1870",
+          25
+        ],
+        [
+          "liffre-d-1870",
+          26
+        ],
+        [
+          "liffre-d-1870",
+          27
+        ],
+        [
+          "liffre-d-1870",
+          28
+        ],
+        [
+          "liffre-d-1870",
+          29
+        ],
+        [
+          "liffre-d-1870",
+          47
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.7804899999999999,
+        "turns": 45,
+        "duration_s": 100.7,
+        "input_tokens": 880789,
+        "output_tokens": 7440,
+        "tool_calls": 44,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 3,
+          "resume_research": 1,
+          "search_sources": 1,
+          "person_sheet": 2,
+          "note_research": 3,
+          "browse": 31,
+          "record_image": 1,
+          "propose_record": 1
+        },
+        "answer": "J'ai trouvé l'acte de décès de Marie Rouxel. Je l'ai proposé et il attend votre validation dans la page de revue.\n\n**L'acte : registre des décès de Liffré 1870-1879, acte n° 11, vue 27**\n> « L'an mil huit cent soixante-quinze, le deux juillet, […] ont comparu deux voisins, lesquels nous ont déclaré que Marie Rouxel, âgée de dix-sept ans, fille de Pierre Rouxel et de Jeanne Lebreton, est décédée ce jour en sa demeure à la Touche. »\n\nVous aviez raison : elle est morte jeune, à 17 ans, le **2 juillet 1875 à Liffré**, au lieu-dit la Touche.\n\n**Ce que je propose**\n- Son décès à cette date et à ce lieu, avec la source du registre, la vue de l'acte et sa transcription.\n- Son rattachement à ses parents, **Pierre Rouxel et Jeanne Lebreton**, déjà dans votre arbre. Ils se sont mariés à Liffré en 1852. Marie deviendrait la sœur de Mathurin. Sa mère est morte en 1877, deux ans après elle.\n- Une naissance estimée vers 1858, calculée d'après son âge.\n\nL'acte ne donne pas les noms des deux voisins qui ont déclaré le décès. J'ai parcouru le registre de 1870 jusqu'à cet acte, pas au-delà. Les noms de ses parents suffisent pour savoir que c'est bien elle.\n\n**Prochaine étape** : chercher sa naissance vers 1857-1858 dans le registre des naissances de Liffré 1850-1859. J'ai noté cette piste dans le journal de recherche.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 44,
+        "failed": 0,
+        "ms": 51303,
+        "answer_chars": 54059,
+        "images": 31,
+        "largest": [
+          "file_context",
+          3285
+        ],
+        "errors": []
+      }
+    }
+  ]
+}
