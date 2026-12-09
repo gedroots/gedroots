@@ -1341,30 +1341,35 @@ impl VitalRecordEditor {
         }
         let running = self.transcribing.as_ref().map(|t| (t.job.phase(), t.started.elapsed().as_secs(), t.area));
         let can_read = self.readable_image().is_some();
-        let header = h_flex()
-            .gap_2()
-            .items_center()
-            .child(div().flex_1().child(caps(t!("vital_record.transcription"))))
-            .child(
-                Button::new("auto-text")
-                    .ghost()
-                    .xsmall()
-                    .label(t!("vital_record.summary"))
-                    .on_click(cx.listener(|this, _, w, cx| this.fill_transcription(w, cx))),
-            )
-            .child(
-                Button::new("transcribe-image")
-                    .outline()
-                    .xsmall()
-                    .icon(IconName::ScanText)
-                    .label(t!("vital_record.transcribe"))
-                    .tooltip(t!(
-                        "vital_record.transcribe_tooltip",
-                        key = if cfg!(target_os = "macos") { "⌥" } else { "Alt" }
-                    ))
-                    .disabled(!can_read || running.is_some())
-                    .on_click(cx.listener(|this, _, w, cx| this.transcribe_image(w, cx))),
-            );
+        // In a narrow pane the buttons wrap under the title.
+        let header = h_flex().flex_wrap().gap_2().items_center().child(caps(t!("vital_record.transcription"))).child(
+            h_flex()
+                .ml_auto()
+                .flex_wrap()
+                .justify_end()
+                .gap_2()
+                .items_center()
+                .child(
+                    Button::new("auto-text")
+                        .ghost()
+                        .xsmall()
+                        .label(t!("vital_record.summary"))
+                        .on_click(cx.listener(|this, _, w, cx| this.fill_transcription(w, cx))),
+                )
+                .child(
+                    Button::new("transcribe-image")
+                        .outline()
+                        .xsmall()
+                        .icon(IconName::ScanText)
+                        .label(t!("vital_record.transcribe"))
+                        .tooltip(t!(
+                            "vital_record.transcribe_tooltip",
+                            key = if cfg!(target_os = "macos") { "⌥" } else { "Alt" }
+                        ))
+                        .disabled(!can_read || running.is_some())
+                        .on_click(cx.listener(|this, _, w, cx| this.transcribe_image(w, cx))),
+                ),
+        );
         let field = Editor::new(&self.transcription)
             .h(px(150.))
             .font_family(theme::FONT_FAMILY)
@@ -1827,20 +1832,31 @@ impl VitalRecordEditor {
         let rows = row.facts.iter().enumerate().map(|(k, f)| {
             let label =
                 if f.tag == "EVEN" && !f.event_type.is_empty() { f.event_type.clone() } else { event_name(&f.tag) };
+            // In a narrow pane the value (and address) wrap under the fact and its date.
             h_flex()
+                .flex_wrap()
                 .gap_2()
                 .items_center()
                 .child(div().w(px(96.)).flex_none().text_sm().text_color(theme::muted()).child(label))
                 .child(div().w(px(150.)).flex_none().child(f.date.clone()))
-                .child(div().flex_1().min_w_0().child(Input::new(&f.text).small()))
-                .when_some(f.address.as_ref(), |d, a| d.child(div().flex_1().min_w_0().child(Input::new(a).small())))
                 .child(
-                    Button::new(SharedString::from(format!("remove-fact-{idx}-{k}")))
-                        .ghost()
-                        .xsmall()
-                        .icon(IconName::Close)
-                        .tooltip(t!("vital_record.remove_fact"))
-                        .on_click(cx.listener(move |this, _, w, cx| this.remove_fact(idx, k, w, cx))),
+                    h_flex()
+                        .flex_1()
+                        .min_w(px(200.))
+                        .gap_2()
+                        .items_center()
+                        .child(div().flex_1().min_w_0().child(Input::new(&f.text).small()))
+                        .when_some(f.address.as_ref(), |d, a| {
+                            d.child(div().flex_1().min_w_0().child(Input::new(a).small()))
+                        })
+                        .child(
+                            Button::new(SharedString::from(format!("remove-fact-{idx}-{k}")))
+                                .ghost()
+                                .xsmall()
+                                .icon(IconName::Close)
+                                .tooltip(t!("vital_record.remove_fact"))
+                                .on_click(cx.listener(move |this, _, w, cx| this.remove_fact(idx, k, w, cx))),
+                        ),
                 )
         });
         Some(v_flex().gap_1().child(caps(t!("vital_record.other_facts"))).children(rows).into_any_element())
@@ -1885,15 +1901,22 @@ impl VitalRecordEditor {
             .gap_2()
             .py_2()
             .when(idx > 0, |d| d.border_t_1().border_color(theme::border()))
+            // In a narrow pane the sex and “+” wrap under the role and status.
             .child(
                 h_flex()
+                    .flex_wrap()
                     .gap_2()
                     .items_center()
                     .child(self.role_label(vital_record, idx, row, cx))
                     .child(self.status_button(idx, row, cx))
-                    .child(div().flex_1())
-                    .when_some(sex, |d, s| d.child(s))
-                    .when(can_have_facts, |d| d.child(self.add_fact_button(idx, cx))),
+                    .child(
+                        h_flex()
+                            .ml_auto()
+                            .gap_2()
+                            .items_center()
+                            .when_some(sex, |d, s| d.child(s))
+                            .when(can_have_facts, |d| d.child(self.add_fact_button(idx, cx))),
+                    ),
             )
             .child(
                 div().grid().grid_cols(PERSON_GRID).gap_2().children(
@@ -1978,10 +2001,29 @@ impl VitalRecordEditor {
             .bg(theme::panel())
             .border_t_1()
             .border_color(theme::border())
+            // The counts and the error give way to the buttons, which always stay visible.
             .child(
-                div().text_xs().text_color(if to_decide > 0 { theme::warn() } else { theme::muted() }).child(summary),
+                div()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .text_xs()
+                    .text_color(if to_decide > 0 { theme::warn() } else { theme::muted() })
+                    .child(summary),
             )
-            .when_some(self.error.clone(), |d, e| d.child(div().text_xs().text_color(theme::danger()).child(e)))
+            .when_some(self.error.clone(), |d, e| {
+                d.child(
+                    div()
+                        .min_w_0()
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .text_xs()
+                        .text_color(theme::danger())
+                        .child(e),
+                )
+            })
             .child(div().flex_1())
             .child(
                 Button::new("save-vital-record")
@@ -2031,8 +2073,18 @@ impl Render for VitalRecordEditor {
                     .tooltip(t!("vital_record.back"))
                     .on_click(cx.listener(|_, _, _, cx| cx.emit(VitalRecordEditorEvent::Close))),
             )
-            .child(div().text_color(theme::muted()).child("›"))
-            .child(div().font_weight(FontWeight::SEMIBOLD).child(title));
+            .child(div().flex_none().text_color(theme::muted()).child("›"))
+            // A long title (every person of the record) is cut, never wider than the pane.
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(title),
+            );
 
         let preview = self.preview.clone();
         let form =
