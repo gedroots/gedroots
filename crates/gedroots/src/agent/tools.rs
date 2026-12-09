@@ -111,7 +111,8 @@ pub struct BrowseParams {
     /// Page to open.
     pub url: Option<String>,
     /// A lead to search: its person's id (for a marriage, either spouse) and `goal`, as
-    /// `resume_research` gives them. Opens the `link` of its `where_to_look` in the lead's tab.
+    /// `resume_research` gives them. Opens `url`, or the `link` of its `where_to_look`, in the
+    /// lead's tab; the views read there go in the lead's log.
     pub person: Option<String>,
     pub goal: Option<Goal>,
     /// For a marriage of someone with several unions: the spouse's id.
@@ -564,6 +565,33 @@ fn owner(
     }
 }
 
+/// The leads a proposed record answers (`owner|GOAL`): the birth, marriage or death of its
+/// principals already in the tree.
+fn leads_answered(g: &gedcom::Gedcom, p: &propose::ProposeParams) -> Vec<String> {
+    let goal = match p.event.trim().to_uppercase().as_str() {
+        "BIRT" | "BAPM" | "CHR" => Goal::Birth,
+        "MARR" => Goal::Marriage,
+        "DEAT" | "BURI" | "CREM" => Goal::Death,
+        _ => return Vec::new(),
+    };
+    let principals: Vec<String> = p
+        .people
+        .iter()
+        .filter(|x| x.role.trim().eq_ignore_ascii_case("principal"))
+        .filter_map(|x| x.id.as_deref().map(clean_id).map(str::to_string))
+        .filter(|x| g.individual(x).is_some())
+        .collect();
+    let key = |owner: &str| format!("{owner}|{}", goal.tag());
+    match goal {
+        Goal::Marriage => match principals.as_slice() {
+            [a, b, ..] => owner(g, a, goal, Some(b)).map(|(o, _)| vec![key(&o)]).unwrap_or_default(),
+            [a] => owner(g, a, goal, None).map(|(o, _)| vec![key(&o)]).unwrap_or_default(),
+            [] => Vec::new(),
+        },
+        _ => principals.iter().map(|x| key(x)).collect(),
+    }
+}
+
 fn clean_id(id: &str) -> &str {
     id.trim().trim_matches('@')
 }
@@ -792,17 +820,17 @@ impl GedrootsMcp {
 
     #[tool(
         name = "resume_research",
-        description = "Where the research stands, as GEDRoots' file keeps it for every agent: start every session with it, so that you carry on from where you, another agent or the user stopped, without searching anything twice. `in_progress`: the leads being worked on (at most `limit`), each with its clues and the last entries of its log (registers searched and what they gave, clues with what speaks for and against, the last handoff and its `next` search); `person` gives a lead's whole log. `other_leads`: records still to find for the people of `focus` (births, marriages and deaths missing or without a source, parents at the end of a line), each with the estimated years and why, the places to search first, where to look (kinds of registers for that country and period, with the registers of that place the file already cites, their archive and call number). `changes_requested`: proposals the user sent back with what to change (`note`): correct them first, proposing each again with `replaces`. `waiting`: your proposals and other agents' waiting for the user, with the temporary ids of the people they create. `decided`: what became of the others (saved, rejected with the user's reason, opened in record entry, withdrawn, replaced). With `person`: everything about that person instead.",
+        description = "Where the research stands, as GEDRoots' file keeps it for every agent: start every session with it, so that you carry on from where you, another agent or the user stopped, without searching anything twice. `in_progress`: the leads being worked on (at most `limit`), each with its clues and the last entries of its log (registers searched and what they gave, the views of each register opened in the Archives window (`views`), clues with what speaks for and against, the last handoff and its `next` search); `person` gives a lead's whole log. `other_leads`: records still to find for the people of `focus` (births, marriages and deaths missing or without a source, parents at the end of a line), each with the estimated years and why, the places to search first, where to look (kinds of registers for that country and period, with the registers of that place the file already cites, their archive and call number). `changes_requested`: proposals the user sent back with what to change (`note`): correct them first, proposing each again with `replaces`. `waiting`: your proposals and other agents' waiting for the user, with the temporary ids of the people they create. `decided`: what became of the others (saved, rejected with the user's reason, opened in record entry, withdrawn, replaced). With `person`: everything about that person instead.",
         annotations(read_only_hint = true, open_world_hint = false)
     )]
     async fn resume_research(&self, Parameters(p): Parameters<ResumeParams>) -> Res<Resume> {
         let tree = p.tree.clone();
-        self.report(tree.as_deref(), super::Doing::Resume);
         let s = self.snapshot(tree.as_deref()).await?;
         let g = &s.ged;
         let year = current_year();
         let limit = p.limit.unwrap_or(20).min(200);
         let person = person_opt(&s, p.person.as_deref())?;
+        self.report(tree.as_deref(), super::Doing::Resume(person.clone()));
         let mut in_progress = g.leads_in_progress(year);
         let in_progress_total = if person.is_some() { 0 } else { in_progress.len() };
         let same = |a: &Lead, b: &Lead| a.goal == b.goal && a.owner() == b.owner();
@@ -1183,8 +1211,8 @@ impl GedrootsMcp {
     )]
     async fn propose(&self, Parameters(p): Parameters<ProposeParams>) -> Res<Proposed> {
         let tree = p.tree.clone();
-        self.report(tree.as_deref(), super::Doing::ProposesVitalRecord);
         let s = self.snapshot(tree.as_deref()).await?;
+        self.report(tree.as_deref(), super::Doing::ProposesVitalRecord(leads_answered(&s.ged, &p)));
         let agent = self.agent_name();
         let (ged, queue) = (s.ged.clone(), s.queue.clone());
         let built = tokio::task::spawn_blocking(move || propose::build(&p, &ged, &queue, &agent))
@@ -1392,7 +1420,7 @@ impl GedrootsMcp {
 
     #[tool(
         name = "browse",
-        description = "Browses the archives in GEDRoots' Archives window, in tabs of your own that the user sees (marked ✦), with the user's session: reuse conditions already accepted, their sign-ins. Prefer it to any other browser for archive sites: it reads the viewers and gives the original images (`record_image`). Open a page with `url`, or a lead with `person` and `goal` (opens its where-to-look `link` in the lead's tab); then act in your `tab`: `click` (text or label of a link or button), `field` + `text` (+ `enter`), `back`, or nothing to read it again. Answers once the page has settled: address, title, archive and register, the text (8000 characters from `from`), links, buttons and fields. One action at a time per tab: wait for the answer before the next; use several tabs for several registers. If the user took the tab over, wait for them. Never type a password or anything personal.",
+        description = "Browses the archives in GEDRoots' Archives window, in tabs of your own that the user sees (marked ✦), with the user's session: reuse conditions already accepted, their sign-ins. Prefer it to any other browser for archive sites: it reads the viewers and gives the original images (`record_image`). Open a page with `url`, or a lead with `person` and `goal` (opens its where-to-look `link`, or `url`, in the lead's tab: GEDRoots notes each view you read there in the lead's log); then act in your `tab`: `click` (text or label of a link or button), `field` + `text` (+ `enter`), `back`, or nothing to read it again. Answers once the page has settled: address, title, archive and register, the text (8000 characters from `from`), links, buttons and fields. One action at a time per tab: wait for the answer before the next; use several tabs for several registers. If the user took the tab over, wait for them. Never type a password or anything personal.",
         annotations(read_only_hint = false, destructive_hint = false, idempotent_hint = false, open_world_hint = true)
     )]
     async fn browse(
@@ -1400,14 +1428,17 @@ impl GedrootsMcp {
         Parameters(p): Parameters<BrowseParams>,
     ) -> Result<Json<crate::archives::agent::PageRead>, String> {
         use crate::archives::agent::{Browse, LeadAsk};
-        let lead = match (&p.person, p.goal) {
-            (Some(person), Some(goal)) => {
-                let s = self.snapshot(p.tree.as_deref()).await?;
-                let x = person_id(&s, person)?;
-                let spouse = person_opt(&s, p.spouse.as_deref())?;
-                let (_, family) = owner(&s.ged, &x, goal, spouse.as_deref())?;
-                let lead = s.ged.lead(&x, goal, family.as_deref(), current_year())?;
-                let url = match p.where_index {
+        let lead =
+            match (&p.person, p.goal) {
+                (Some(person), Some(goal)) => {
+                    let s = self.snapshot(p.tree.as_deref()).await?;
+                    let x = person_id(&s, person)?;
+                    let spouse = person_opt(&s, p.spouse.as_deref())?;
+                    let (_, family) = owner(&s.ged, &x, goal, spouse.as_deref())?;
+                    let lead = s.ged.lead(&x, goal, family.as_deref(), current_year())?;
+                    let url = match (&p.url, p.where_index) {
+                    (Some(u), _) if !u.trim().is_empty() => u.trim().to_string(),
+                    (_, where_index) => match where_index {
                     Some(n) => lead
                         .where_to_look
                         .get(n)
@@ -1424,27 +1455,25 @@ impl GedrootsMcp {
                         .ok_or("no where_to_look entry of this lead has a `link`: open the archive's site with `url`")?
                         .url
                         .clone(),
+                    },
                 };
-                Some(LeadAsk {
-                    url,
-                    key: crate::workspace::lead_key(&lead),
-                    title: crate::workspace::lead_title(&lead),
-                    sosa: lead.sosa,
-                })
-            }
-            (Some(_), None) | (None, Some(_)) => return Err("give a lead's `person` and `goal` together".into()),
-            (None, None) => None,
-        };
-        if p.url.is_some() && lead.is_some() {
-            return Err("give `url` or a lead, not both".into());
-        }
+                    Some(LeadAsk {
+                        url,
+                        key: crate::workspace::lead_key(&lead),
+                        title: crate::workspace::lead_title(&lead),
+                        sosa: lead.sosa,
+                    })
+                }
+                (Some(_), None) | (None, Some(_)) => return Err("give a lead's `person` and `goal` together".into()),
+                (None, None) => None,
+            };
         if p.text.is_some() && p.field.is_none() {
             return Err("give the `field` to type `text` in".into());
         }
         let b = Browse {
             agent: self.agent_name(),
             tab: p.tab,
-            url: p.url.map(|u| u.trim().to_string()).filter(|u| !u.is_empty()),
+            url: if lead.is_some() { None } else { p.url.map(|u| u.trim().to_string()).filter(|u| !u.is_empty()) },
             lead,
             click: p.click,
             field: p.field,
@@ -1459,10 +1488,16 @@ impl GedrootsMcp {
             return Err("`url` must start with https:// or http://".into());
         }
         let (tx, rx) = tokio::sync::oneshot::channel();
-        self.send(p.tree.as_deref(), Request::Browse(Box::new(b), tx))
+        let tree = p.tree.clone();
+        self.send(tree.as_deref(), Request::Browse(Box::new(b), tx))
             .await
             .map_err(|_| "GEDRoots is closing".to_string())?;
-        Ok(Json(rx.await.map_err(|_| "the tab was closed".to_string())??))
+        let page = rx.await.map_err(|_| "the tab was closed".to_string())??;
+        // GEDRoots notes the view in the lead's log itself: the next search starts after it.
+        if let Some(v) = page.viewed() {
+            self.report(tree.as_deref(), super::Doing::Browses(Box::new(v)));
+        }
+        Ok(Json(page))
     }
 
     #[tool(
@@ -1520,7 +1555,7 @@ To search records, call `resume_research`: the leads in progress with everything
 and the last handoff, the records still to find, and what became of every proposal (saved, rejected \
 with the user's reason). When the user asks for changes on a proposal (`changes_requested`, in `news` or \
 `resume_research`), do what their `note` says before anything else and propose it again with `replaces`. Carry on from there, never search a register twice, note every search with \
-`note_research`, found or not, and before you stop, note a `handoff` on each lead you worked on, with \
+`note_research`, found or not (GEDRoots notes the views you open with `browse` itself), and before you stop, note a `handoff` on each lead you worked on, with \
 the `next` search. Browse the archives with `browse` (GEDRoots' Archives window, with the user's \
 session) when it is listed, take a record's image with `record_image`, and `hand_over` a captcha or a sign-in \
 to the user. A record you cannot tie to the person is a `clue` (with what speaks for and \

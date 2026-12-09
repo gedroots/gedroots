@@ -276,7 +276,8 @@ def grade(task, ged_text, views_opened=()):
                    for p in props],
         duplicates=_duplicates(task, waiting),
         views_reopened=reopened,
-        logs=[dict(record=lg["record"], lead=lg["lead"], state=lg["state"], entries=len(lg["log"]))
+        logs=[dict(record=lg["record"], lead=lg["lead"], state=lg["state"], entries=len(lg["log"]),
+                   kinds=[e.get("_GR_KIND", "SEARCH") for e in lg["log"]], agent=[e.get("_GR_AGENT", "") for e in lg["log"]])
               for lg in research_logs(roots)],
     )
 

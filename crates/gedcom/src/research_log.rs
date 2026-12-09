@@ -51,6 +51,7 @@ const KIND_TAG: &str = "_GR_KIND";
 const FOR_TAG: &str = "_GR_FOR";
 const AGAINST_TAG: &str = "_GR_AGNST";
 const NEXT_TAG: &str = "_GR_NEXT";
+const VIEWS_TAG: &str = "_GR_VIEWS";
 /// Name written when the agent did not say who it is.
 pub const UNKNOWN_AGENT: &str = "AI agent";
 const URI: &str = extension_uri!("_gr_task");
@@ -159,6 +160,7 @@ impl LogKind {
             LogKind::Search => None,
             LogKind::Clue => Some("CLUE"),
             LogKind::Handoff => Some("HANDOFF"),
+            LogKind::Views => Some("VIEWS"),
         }
     }
 
@@ -166,6 +168,7 @@ impl LogKind {
         match v {
             "CLUE" => LogKind::Clue,
             "HANDOFF" => LogKind::Handoff,
+            "VIEWS" => LogKind::Views,
             _ => LogKind::Search,
         }
     }
@@ -205,6 +208,7 @@ fn read_task(n: &Node) -> Option<Task> {
             evidence_for: text(l, FOR_TAG),
             against: text(l, AGAINST_TAG),
             next: text(l, NEXT_TAG),
+            views: l.child_val(VIEWS_TAG).unwrap_or("").to_string(),
             agent: l
                 .child(AGENT_TAG)
                 .map(|a| match a.val().trim() {
@@ -234,8 +238,19 @@ impl Gedcom {
     }
 
     fn declare_task_tags(&mut self) {
-        for tag in [TASK_TAG, STAT_TAG, LOG_TAG, RES_TAG, SPAN_TAG, AGENT_TAG, KIND_TAG, FOR_TAG, AGAINST_TAG, NEXT_TAG]
-        {
+        for tag in [
+            TASK_TAG,
+            STAT_TAG,
+            LOG_TAG,
+            RES_TAG,
+            SPAN_TAG,
+            AGENT_TAG,
+            KIND_TAG,
+            FOR_TAG,
+            AGAINST_TAG,
+            NEXT_TAG,
+            VIEWS_TAG,
+        ] {
             self.declare_extension(tag, URI);
         }
     }
@@ -337,6 +352,101 @@ impl Gedcom {
         }
         true
     }
+
+    /// Notes the views of a register an agent opened for a lead ([`LogKind::Views`]): added to
+    /// the entry of the same register, agent and day when there is one (moved to the end of the
+    /// log, as the last thing done), otherwise a new entry. `register` names it (archive,
+    /// register, call number), `views` are their numbers in the viewer (none when the viewer does
+    /// not number them), `url` the last one. A lead only suggested becomes planned.
+    pub fn note_views(
+        &mut self,
+        owner: &str,
+        goal: Goal,
+        register: &str,
+        views: &[u32],
+        url: &str,
+        agent: &str,
+    ) -> bool {
+        if self.get(owner).is_none() || register.trim().is_empty() {
+            return false;
+        }
+        self.declare_task_tags();
+        let Some(task) = self.task_mut(owner, goal) else { return false };
+        let (date, time) = crate::node::now_gedcom();
+        let agent = if agent.trim().is_empty() { UNKNOWN_AGENT } else { agent.trim() };
+        let same = |l: &Node| {
+            l.tag == LOG_TAG
+                && l.child_val(KIND_TAG) == Some("VIEWS")
+                && l.child("TEXT").map(Node::text).as_deref() == Some(register.trim())
+                && l.child_val(AGENT_TAG).map(str::trim) == Some(agent)
+                && l.child_val("DATE") == Some(date.as_str())
+        };
+        let mut seen: Vec<u32> = views.to_vec();
+        if let Some(i) = task.children.iter().position(same) {
+            let old = task.children.remove(i);
+            seen.extend(parse_views(old.child_val(VIEWS_TAG).unwrap_or("")));
+        }
+        let mut log = Node::new(LOG_TAG).push(Node::with_value("DATE", date).push(Node::with_value("TIME", time)));
+        log.children.push(Node::with_value(KIND_TAG, "VIEWS"));
+        let mut text = Node::new("TEXT");
+        text.set_text(register.trim());
+        log.children.push(text);
+        let spec = views_spec(&seen);
+        if !spec.is_empty() {
+            log.children.push(Node::with_value(VIEWS_TAG, spec));
+        }
+        if !url.trim().is_empty() {
+            log.children.push(Node::with_value("WWW", url.trim()));
+        }
+        log.children.push(Node::with_value(AGENT_TAG, agent));
+        task.children.push(log);
+        if TaskState::parse(task.child_val(STAT_TAG).unwrap_or("")) == TaskState::Suggested {
+            task.set_child_val(STAT_TAG, TaskState::Planned.value());
+            if let Some(i) = task.children.iter().position(|c| c.tag == STAT_TAG) {
+                let stat = task.children.remove(i);
+                task.children.insert(0, stat);
+            }
+        }
+        true
+    }
+}
+
+/// `[2, 3, 4, 9]` → `2-4, 9`.
+pub fn views_spec(views: &[u32]) -> String {
+    let mut v = views.to_vec();
+    v.sort_unstable();
+    v.dedup();
+    let mut out: Vec<String> = Vec::new();
+    let mut i = 0;
+    while i < v.len() {
+        let mut j = i;
+        while j + 1 < v.len() && v[j + 1] == v[j] + 1 {
+            j += 1;
+        }
+        out.push(if i == j { v[i].to_string() } else { format!("{}-{}", v[i], v[j]) });
+        i = j + 1;
+    }
+    out.join(", ")
+}
+
+/// `2-4, 9` → `[2, 3, 4, 9]`.
+pub fn parse_views(spec: &str) -> Vec<u32> {
+    let mut out = Vec::new();
+    for part in spec.split(',') {
+        let part = part.trim();
+        match part.split_once(['-', '–']) {
+            Some((a, b)) => {
+                if let (Ok(a), Ok(b)) = (a.trim().parse::<u32>(), b.trim().parse::<u32>())
+                    && a <= b
+                    && b - a < 100_000
+                {
+                    out.extend(a..=b);
+                }
+            }
+            None => out.extend(part.parse::<u32>().ok()),
+        }
+    }
+    out
 }
 
 #[cfg(test)]
@@ -468,5 +578,33 @@ mod tests {
         // Listed once.
         let page = g.research_page("durand", 2026);
         assert_eq!(page.iter().filter(|l| l.person.id == "I2" && l.goal == Goal::Death).count(), 1);
+    }
+
+    #[test]
+    fn views_merge_by_register_agent_and_day() {
+        let mut g = Gedcom::parse(FILE).unwrap();
+        assert_eq!(views_spec(&[9, 2, 3, 4, 3]), "2-4, 9");
+        assert_eq!(parse_views("2-4, 9"), [2, 3, 4, 9]);
+        let reg = "Archives · Décès 1870–1879 · LIF_D_1870";
+        assert!(g.note_views("I1", Goal::Death, reg, &[31], "https://x/?pg=31", "Claude Code"));
+        assert!(g.note_views("I1", Goal::Death, "Other register", &[1], "", "Claude Code"));
+        assert!(g.note_views("I1", Goal::Death, reg, &[32, 33], "https://x/?pg=33", "Claude Code"));
+        let t = g.research_task("I1", Goal::Death).unwrap();
+        // A lead only suggested is now planned, and in progress.
+        assert_eq!(t.state, TaskState::Planned);
+        assert_eq!(t.log.len(), 2);
+        let last = &t.log[1];
+        assert_eq!((last.kind, last.text.as_str(), last.views.as_str()), (LogKind::Views, reg, "31-33"));
+        assert_eq!(last.url, "https://x/?pg=33");
+        assert_eq!(g.leads_in_progress(2026).len(), 1);
+        // Another agent has its own entry.
+        assert!(g.note_views("I1", Goal::Death, reg, &[40], "", "Codex"));
+        assert_eq!(g.research_task("I1", Goal::Death).unwrap().log.len(), 3);
+        let text = g.to_gedcom_string();
+        assert!(text.contains("3 _GR_KIND VIEWS\n3 TEXT Archives"), "{text}");
+        assert!(text.contains("3 _GR_VIEWS 31-33\n"), "{text}");
+        assert!(text.contains("2 TAG _GR_VIEWS "));
+        let again = Gedcom::parse(&text).unwrap().research_task("I1", Goal::Death).unwrap();
+        assert_eq!(again.log[1].views, "31-33");
     }
 }
