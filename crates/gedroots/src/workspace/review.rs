@@ -287,7 +287,14 @@ impl Workspace {
             doc.dirty = true;
         }
         let note = note.trim().to_string();
-        self.review.decided.push(propose::Decision { id: id.to_string(), outcome, note, new_people: Vec::new() });
+        let agent = self.doc.as_ref().and_then(|d| d.ged.agent_proposal(id)).map(|p| p.agent).unwrap_or_default();
+        self.review.decided.push(propose::Decision {
+            id: id.to_string(),
+            agent,
+            outcome,
+            note,
+            new_people: Vec::new(),
+        });
     }
 
     /// The proposal `id` corrects after the user asked for changes, and what they asked.
