@@ -396,6 +396,18 @@ impl Workspace {
         let first = &group.items[0];
         let c = &first.change;
         let mut body = v_flex().gap_4();
+        // Computed on a copy of the tree: a change that no longer fits it (a person it names was
+        // merged or deleted since) stays visible with the reason, and cannot be saved.
+        let diff = (!batch).then(|| c.diff(g));
+        let problem = match &diff {
+            Some(Err(e)) => {
+                Some(if c.names_missing_record(g) { t!("review.record_gone").into_owned() } else { e.clone() })
+            }
+            _ => None,
+        };
+        if let Some(e) = &problem {
+            body = body.child(div().text_sm().text_color(theme::danger()).child(e.clone()));
+        }
 
         if batch {
             // One line per fix, each can be unchecked.
@@ -520,7 +532,7 @@ impl Workspace {
         // Exact GEDCOM lines, on request (not for a list of fixes: the lines say little).
         if !batch {
             let open = self.review.gedcom;
-            let diff = c.diff(g).unwrap_or_default();
+            let diff = diff.clone().and_then(Result::ok).unwrap_or_default();
             body = body.child(
                 v_flex()
                     .gap_1()
@@ -612,7 +624,7 @@ impl Workspace {
             Button::new("change-save")
                 .primary()
                 .small()
-                .disabled(kept == 0)
+                .disabled(kept == 0 || problem.is_some())
                 .label(save)
                 .on_click(cx.listener(move |this, _, w, cx| this.accept_change(i, w, cx))),
         );
