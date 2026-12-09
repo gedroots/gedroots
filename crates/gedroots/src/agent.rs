@@ -234,10 +234,15 @@ pub fn last_client() -> Option<(String, std::time::Duration)> {
     LAST.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|(n, t)| (n.clone(), t.elapsed()))
 }
 
-/// Records the agent that opens a session (server thread).
+/// Records the agent that sends a request (server thread); windows are redrawn when it changes.
 pub(crate) fn note_client(name: &str) {
-    *LAST.lock().unwrap_or_else(|e| e.into_inner()) = Some((name.to_string(), std::time::Instant::now()));
-    if let Some(tx) = BRIDGE.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
+    let changed = {
+        let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+        let changed = last.as_ref().is_none_or(|(n, _)| n != name);
+        *last = Some((name.to_string(), std::time::Instant::now()));
+        changed
+    };
+    if changed && let Some(tx) = BRIDGE.lock().unwrap_or_else(|e| e.into_inner()).as_ref() {
         let _ = tx.try_send(Ask { tree: None, request: Request::Connected });
     }
 }
