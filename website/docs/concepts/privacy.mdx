@@ -19,7 +19,7 @@ GEDRoots connects to the internet only for updates and for these features, each 
 | --- | --- | --- |
 | [Updates](/get-started/install#updates), at launch and twice a day unless you uncheck **Automatic Updates** | GitHub, where GEDRoots is published | Nothing about you or your tree: it asks for the list of versions and downloads the new one |
 | Map | OpenStreetMap tile servers | The map area you're viewing |
-| Place suggestions while typing, **Locate** | [Photon](https://photon.komoot.io), an OpenStreetMap search service | The place name you typed |
+| Place suggestions while typing, **Locate** | [Photon](https://photon.komoot.io), an OpenStreetMap search service. When Photon doesn't answer, **Locate** and agents' place lookups ask [Nominatim](https://nominatim.openstreetmap.org), OpenStreetMap's own search service | The place name you typed |
 | **Search On**, web links, **GEDCOM for Geneanet** | The website, in your browser | What the website's address contains, such as the person's name |
 | **Help › Report an Issue…** | GitHub, in your browser | Your description and, if **Include Context** is checked, the context below. Nothing is published until you submit the issue on GitHub |
 
@@ -45,7 +45,8 @@ When you [connect an AI agent](/workflows/ai-agents), GEDRoots runs a server tha
 What the agent reads may be sent to its provider, depending on the agent you use:
 
 - **The agent reads your tree as the app shows it**, living people included. Choose an agent and a provider you trust with your family's data.
-- **The agent can't change your tree's data.** It can only propose records, corrections and book chapters: you review, compare and save them yourself. Only its research log (what it planned and searched) is written directly, with an undo step.
+- **The agent can't change your tree's data.** It can only propose records, corrections and book chapters: you review, compare and save them yourself. Only its research log (what it planned and searched, and the archive views it read) is written directly, with an undo step.
+- **GEDRoots notes each tool call in a journal on your computer**, never sent anywhere: the tool, the agent, the duration, and errors with names, dates and places masked. See [MCP server](/reference/mcp-server#connection).
 
 ## Living people in exports
 

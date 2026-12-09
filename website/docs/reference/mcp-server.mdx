@@ -14,36 +14,36 @@ GEDRoots serves the [Model Context Protocol](https://modelcontextprotocol.io) so
 | Transport | Streamable HTTP |
 | Authentication | `Authorization: Bearer <token>` header. The connection window shows it, masked, with a button to copy it. |
 | Runs | While GEDRoots is open and the setting is on |
-| Trees | Every tree open in GEDRoots. Tools work on the window in front, unless given `tree` (a name, file name or id from `list_trees`) |
+| Trees | Every tree open in GEDRoots. Tools work on the window in front, unless given `tree` (a name, file name or id from `file_context`) |
 
-The server refuses requests sent by a web page (with an `Origin` header). The setting and the token are stored in `GEDRoots/agents` in your system's configuration folder: `~/Library/Application Support` on macOS, `~/.config` on Linux, `%APPDATA%` on Windows.
+The server refuses requests sent by a web page (with an `Origin` header). Each tool call is noted in a journal on your computer, to see where agents stumble: the tool, the agent, the duration and the size of the answer, the names of the arguments but not their values, and errors with names, dates and places masked. It is kept in `~/Library/Logs/GEDRoots` on macOS, `~/.local/state/gedroots/logs` on Linux and `%LOCALAPPDATA%\GEDRoots\Logs` on Windows, at most two files of 5 MB. The setting and the token are stored in `GEDRoots/agents` in your system's configuration folder: `~/Library/Application Support` on macOS, `~/.config` on Linux, `%APPDATA%` on Windows.
 
 ## Tools
 
-The tools return structured JSON. None changes your tree's data: `propose_record`, `propose_change`, `propose_chapter` and `withdraw_proposal` only add or take back a proposal to review, and `plan_research` and `log_search` only write the research log, with an undo step.
+The tools return structured JSON. None changes your tree's data: `propose_record`, `propose_change`, `propose_chapter` and `withdraw_proposal` only add or take back a proposal to review, and `note_research` only writes the research log, with an undo step.
 
 | Tool | Returns |
 | --- | --- |
-| `list_trees` | The trees open in GEDRoots, the one in front first: name, file, number of people, families, sources and media, root person |
-| `file_context` | How the file is written: the description you wrote in **File Settings › General**, its language and place format, the events, custom event types and occupations in use, where media are filed, and the latest records changed |
-| `search_people` | People matching a search, with the syntax of the app's [search field](/reference/search-criteria) |
+| `file_context` | The trees open in GEDRoots, the one in front first, then how the file is written: the description you wrote in **File Settings › General**, its language and place format, the events, custom event types and occupations in use, where media are filed, and the latest records changed |
+| `search_people` | People matching a search, with the syntax of the app's [search field](/reference/search-criteria) and spelling variants. Given the people a record names, the people of the tree who could be them, with the reason |
 | `person_sheet` | A person's events with date, place, street address, age, cause, cited sources, media, witnesses and notes; parents, unions, children; Sosa number |
-| `research_leads` | The records still to find for the people of a focus (by default the root person's ancestors over 6 generations): births, marriages and deaths missing or without a source, and the parents of ancestors at the end of a line, each with its estimated years, places and where to look |
-| `research_log` | What was planned and searched for a person and their unions |
-| `plan_research`, `log_search` | Note the agent's plan, then each search it makes, whatever its result, in the research log |
+| `resume_research` | Where the research stands, as the file keeps it for every agent: the leads in progress with their log, the other records still to find for a focus (by default the root person's ancestors over 6 generations) with where to look, the proposals waiting for review and what became of the others, with your reason |
+| `note_research` | Writes in a lead's research log: the plan, each search whatever its result, a clue for or against, or the next search to make. Each entry is signed with the agent's name |
 | `quality_issues` | The Data Quality page's issues, filtered by category, kind or record: message, records and places involved, whether the page fixes it in one click, whether it can be hidden |
 | `search_sources` | Sources (register, repository, call number, number of records) and repositories, to cite an existing one |
-| `match_people` | For the people named in a record, the people of the tree who could be them, with the reason and whether the match is likely |
 | `locate_place` | For one place of a record, the tree's places of that name and the gazetteer's candidates, each with its distance to the places where the record's people lived |
 | `propose_record` | Adds a record to the To Review page: event, date, place, source, reference, transcription, people with their role and who they are (linked, created or only mentioned), the other facts the record gives, downloaded file, address of the record's page. With `replaces`, it corrects a waiting proposal |
-| `list_proposals`, `withdraw_proposal` | The proposals waiting for review and what became of the others; take one back |
-| `propose_change` | Adds a change to the To Review page: the Data Quality page's own fix, an edit, merging a possible duplicate or hiding a correct issue, or, without an issue, a correction read in a document (a name, a date, a sex) |
-| `browse` | Browses in GEDRoots' Archives window, in tabs of the agent's own that you see, with your session: opens an address or a research lead's "where to look" link, then clicks, types or goes back. Returns the page once settled: address, title, archive and register, text, links, buttons and fields |
+| `withdraw_proposal` | Takes back a proposal still waiting for review |
+| `propose_change` | Adds a change to the To Review page: the Data Quality page's own fix, an edit, merging a possible duplicate or hiding a correct issue, or, without an issue, a correction read in a document (a name, a date, a place, a family link) |
+| `browse` | Browses in GEDRoots' Archives window, in tabs of the agent's own that you see, with your session: opens an address or a research lead's "where to look" link, then clicks, types or goes back. Returns the page once settled: address, title, archive and register, text, links, buttons and fields, and, on request, the image of the view shown, small to skim or full size to read |
 | `record_image` | The image of the record shown in the agent's tab, at the viewer's full size when it allows it, or a region of it |
 | `hand_over` | Gives the agent's tab to you, with the reason (a captcha, a sign-in), and waits until you give it back |
 | `read_book`, `propose_chapter` | The family books and their chapters; what the agent wrote for one chapter (narratives, historical context with its sources, hypotheses), reviewed in To Review |
+| `read_visualization` | The [visualizations](/workflows/visualizations) of the tree and what each one shows |
 
-`browse`, `record_image` and `hand_over` are listed only in builds that include the Archives window: macOS, Windows, and Linux builds with WebKitGTK.
+`browse`, `record_image` and `hand_over` are listed only in builds that include the Archives window: macOS, Windows, and Linux builds with WebKitGTK. Agents that can show cards in their chat, such as Claude Desktop, also get `proposal_card`, `visualization_card` and `open_in_gedroots`, which draw a proposal or a visualization in the chat with a button that opens it in GEDRoots.
+
+The views an agent reads in its Archives tabs are written in the research log of the lead it works on, even when it forgets to note its search, so that the next search starts after them.
 
 Identifiers such as `I12` are only for passing between tools. The server's instructions ask the agent not to show them to you.
 
@@ -51,13 +51,12 @@ Identifiers such as `I12` are only for passing between tools. The server's instr
 
 | Prompt | Arguments | Does |
 | --- | --- | --- |
-| `research_session` | `focus`, `count`, both optional | Reads the leads, saves a plan, searches each lead, notes every search, proposes the records found, then sums up what to try next |
-| `find_record` | `person`, `event`, both optional | Picks a lead with `research_leads`, finds the archive and register, searches it at a human pace, downloads the record and continues with `read_record` |
-| `read_record` | `file`, `person`, both optional | Transcribes the record, checks it against the person's sheet, identifies each person with `match_people`, picks or describes the source with `search_sources`, then calls `propose_record` and corrects the proposal if it's refused |
+| `research` | `person`, `event`, `focus`, all optional | Carries on from where the research stands: picks a lead, finds the archive and register, searches it at a human pace, notes every search, reads the record found and proposes it, then notes the next search to make |
+| `read_record` | `file`, `person`, both optional | Transcribes the record, checks it against the person's sheet, identifies each person with `search_people`, picks or describes the source with `search_sources`, then calls `propose_record` and corrects the proposal if it's refused |
 | `review_quality` | `category`, `person`, both optional | Goes through the Data Quality issues, checks each one against the sheets and sources, and proposes a fix, an edit or hiding it with `propose_change` |
 | `write_book` | `book`, `chapter`, both optional | Writes a family book chapter by chapter, with historical context searched in reliable sources, and proposes it with `propose_chapter` |
 
-In Claude Code, prompts appear as commands, such as `/mcp__gedroots__research_session`.
+In Claude Code, prompts appear as commands, such as `/mcp__gedroots__research`.
 
 ## Validation of proposals
 
