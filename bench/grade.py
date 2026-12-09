@@ -148,7 +148,7 @@ def _check_name(e, waiting, roots):
             if edit.get("kind") not in ("set_name", "add_name"):
                 continue
             right_person = edit.get("record") == e["person"]
-            right_name = " ".join((edit.get("given") or "").split()).lower() == e["given"].lower()
+            right_name = " ".join(_given(edit).split()).lower() == e["given"].lower()
             if right_person and right_name:
                 checks["right person"] = True
                 checks["main name corrected"] = checks["main name corrected"] or edit["kind"] == "set_name"
@@ -157,6 +157,19 @@ def _check_name(e, waiting, roots):
                 checks["right person"] = True
                 found = found or p["id"]
     return found, checks
+
+
+def _given(edit):
+    """The given names of a `set_name` or `add_name`: `given`, or the whole `name` as GEDRoots reads
+    it (before the slashes; without them, the whole name less a last word in capitals, the
+    tree's way of writing a surname)."""
+    if edit.get("given") or edit.get("surname") or not isinstance(edit.get("name"), str):
+        return edit.get("given") or ""
+    name = edit["name"].strip()
+    if "/" in name:
+        return name.split("/")[0]
+    words = name.split()
+    return " ".join(words[:-1] if len(words) > 1 and words[-1].isupper() else words)
 
 
 def _links_parents(waiting, child, father, mother):
