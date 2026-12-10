@@ -525,3 +525,71 @@ fn the_same_couple_in_two_families_is_merged() {
     assert_eq!(f.events().len(), 2);
     assert!(g.get("F4").is_some() && g.get("F5").is_some());
 }
+
+#[test]
+fn copies_of_a_source_are_merged() {
+    let mut g = Gedcom::parse(
+        "0 HEAD
+1 GEDC
+2 VERS 7.0
+0 @I1@ INDI
+1 NAME Anna /HOFER/
+1 BIRT
+2 SOUR @S1@
+3 PAGE fol. 12
+2 SOUR @S2@
+3 PAGE fol. 12
+1 DEAT
+2 SOUR @S4@
+3 PAGE p. 8
+2 SOUR @S5@
+3 PAGE p.8
+0 @I2@ INDI
+1 NAME Josef /BAUER/
+1 BIRT
+2 SOUR @S2@
+3 PAGE fol. 30
+2 SOUR @S3@
+3 PAGE fol. 30
+0 @S1@ SOUR
+1 TITL Haunersdorf — Registres paroissiaux
+1 PUBL Baptêmes 1735–1820
+1 REPO @R1@
+0 @S2@ SOUR
+1 TITL Haunersdorf — Registresparoissiaux
+1 PUBL Baptêmes 1735-1820
+1 REPO @R1@
+1 NOTE Read on the parish's microfilm
+0 @S3@ SOUR
+1 TITL Haunersdorf — Registres paroissiaux
+1 PUBL Mariages 1735–1820
+1 REPO @R1@
+0 @S4@ SOUR
+1 TITL Death of Vitus
+1 PUBL Sterbebuch 1800–1830
+0 @S5@ SOUR
+1 TITL Death register, Hanfthal
+1 PUBL Sterbebuch 1800-1830
+0 @R1@ REPO
+1 NAME Archives
+0 TRLR
+",
+    )
+    .unwrap();
+    let issues = quality::run(&g);
+    let of = |code| -> Vec<(String, String)> {
+        issues.iter().filter(|i| i.code == code).map(|i| (i.xref.clone(), i.related[0].clone())).collect()
+    };
+    // S1 and S2 are the same register (spaces and dashes aside), kept in S2, the more cited; S3 is
+    // another register of the parish. S4 and S5 are one record cited twice by the same death.
+    assert_eq!(of("duplicate_source"), [("S1".to_string(), "S2".to_string())]);
+    assert_eq!(of("possible_duplicate_source"), [("S4".to_string(), "S5".to_string())]);
+    assert_eq!(quality::category("duplicate_source"), Category::Duplicates);
+
+    let copies: Vec<_> = issues.into_iter().filter(|i| i.code == "duplicate_source").collect();
+    assert_eq!(g.fix_issues(&copies), 1);
+    assert!(g.get("S1").is_none());
+    let birth = g.get("I1").unwrap().child("BIRT").unwrap();
+    assert_eq!(birth.children_with("SOUR").map(|s| s.val()).collect::<Vec<_>>(), ["@S2@"]);
+    assert!(g.get("S2").unwrap().child("NOTE").is_some());
+}

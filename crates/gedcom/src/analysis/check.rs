@@ -128,6 +128,8 @@ pub fn code_label(code: &str) -> Cow<'static, str> {
         "superseded_estimate" => t!("check.code.superseded_estimate"),
         "age_mismatch" => t!("check.code.age_mismatch"),
         "same_couple" => t!("check.code.same_couple"),
+        "duplicate_source" => t!("check.code.duplicate_source"),
+        "possible_duplicate_source" => t!("check.code.possible_duplicate_source"),
         _ => t!("check.code.other"),
     }
 }

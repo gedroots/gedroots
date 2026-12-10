@@ -126,7 +126,12 @@ pub fn category(code: &str) -> Category {
         "unattached_file" => Category::Files,
         "possible_duplicate_place" | "place_hierarchy" | "bad_coords" | "place_format" => Category::Places,
         "missing_coords" => Category::Coords,
-        "possible_duplicate" | "duplicate_fact" | "superseded_estimate" | "same_couple" => Category::Duplicates,
+        "possible_duplicate"
+        | "duplicate_fact"
+        | "superseded_estimate"
+        | "same_couple"
+        | "duplicate_source"
+        | "possible_duplicate_source" => Category::Duplicates,
         _ => Category::Dates,
     }
 }
@@ -153,7 +158,7 @@ pub fn fix_of(code: &str) -> Option<Fix> {
         "broken_link" => Fix { label: t!("quality.fix.remove_link"), batch: Some(t!("quality.fix.remove_links")) },
         "moved_file" => Fix { label: t!("quality.fix.fix_path"), batch: Some(t!("quality.fix.fix_paths")) },
         "missing_form" => Fix { label: t!("quality.fix.infer_format"), batch: Some(t!("quality.fix.infer_formats")) },
-        "duplicate_media" | "duplicate_fact" | "same_couple" => {
+        "duplicate_media" | "duplicate_fact" | "same_couple" | "duplicate_source" => {
             Fix { label: t!("quality.fix.merge"), batch: Some(t!("quality.fix.merge_all")) }
         }
         "unattached_file" => {
@@ -227,6 +232,7 @@ pub fn run_with(g: &Gedcom, files: Option<&Files>) -> Vec<Issue> {
     superseded_estimates(g, &mut more);
     ages(g, &mut more);
     same_couple(g, &mut more);
+    duplicate_sources(g, &mut more);
     empty(g, &mut more);
     unused(g, &mut more);
     media(g, files, &mut more);
@@ -457,6 +463,93 @@ fn same_couple(g: &Gedcom, out: &mut Vec<Issue>) {
         let message = t!("quality.same_couple", family = g.record_label(&keep));
         let mut found = issue(Severity::Warning, "same_couple", &other, vec![], message.into());
         found.related = vec![keep];
+        out.push(found);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Duplicate sources
+// ---------------------------------------------------------------------------
+
+/// Sources described the same way (title, author, publication, abbreviation, repository and call
+/// number, compared loosely), with the one each merges into: the most cited, else the first.
+fn source_copies(g: &Gedcom) -> Vec<(String, String)> {
+    let mut groups: HashMap<Vec<String>, Vec<&str>> = HashMap::new();
+    let mut order: Vec<Vec<String>> = Vec::new();
+    for x in g.records_of(RecordKind::Source).filter_map(|r| r.xref.as_deref()) {
+        let Some(key) = g.source_key(x) else { continue };
+        let group = groups.entry(key.clone()).or_default();
+        if group.is_empty() {
+            order.push(key);
+        }
+        group.push(x);
+    }
+    let mut out = Vec::new();
+    for key in order {
+        let group = &groups[&key];
+        if group.len() < 2 {
+            continue;
+        }
+        let cited = |x: &str| g.referrers(x).len();
+        let (at, _) = group.iter().enumerate().max_by_key(|(i, x)| (cited(x), std::cmp::Reverse(*i))).unwrap();
+        out.extend(group.iter().filter(|x| **x != group[at]).map(|x| (x.to_string(), group[at].to_string())));
+    }
+    out
+}
+
+/// Two copies of a source (`duplicate_source`, merged), and two sources that one fact cites for the
+/// same page of the same register (`possible_duplicate_source`): the same record entered as two
+/// sources, to compare. Two facts citing the same page are not enough: a page holds several records.
+fn duplicate_sources(g: &Gedcom, out: &mut Vec<Issue>) {
+    let label = |x: &str| g.record_label(x);
+    for (other, keep) in source_copies(g) {
+        let message = t!("quality.duplicate_source", source = label(&keep));
+        let mut found = issue(Severity::Warning, "duplicate_source", &other, vec![], message.into());
+        found.related = vec![keep];
+        out.push(found);
+    }
+    // One fact citing two sources for the same page of the same register (publication, or
+    // repository and call number): the same record under two sources.
+    let loose = crate::proposal::loose;
+    let register = |p: &str| -> Option<(String, String, String)> {
+        let s = g.get(p).filter(|s| s.tag == "SOUR")?;
+        let repo = s.child("REPO");
+        let publ = loose(s.child_val("PUBL").unwrap_or(""));
+        let caln = loose(repo.and_then(|r| r.child_val("CALN")).unwrap_or(""));
+        (!publ.is_empty() || !caln.is_empty())
+            .then(|| (publ, repo.map(|r| r.val().to_string()).unwrap_or_default(), caln))
+    };
+    let mut pages: Vec<Vec<String>> = Vec::new();
+    for r in g.records.iter().filter(|r| matches!(r.tag.as_str(), "INDI" | "FAM")) {
+        r.walk(&mut |n| {
+            let mut seen: HashMap<(String, String, String, String), Vec<String>> = HashMap::new();
+            for c in n.children_with("SOUR") {
+                let (Some(p), Some(page)) = (c.pointer(), c.child_val("PAGE").map(loose)) else { continue };
+                let Some((publ, repo, caln)) = register(p).filter(|_| !page.is_empty()) else { continue };
+                let v = seen.entry((publ, repo, caln, page)).or_default();
+                if !v.iter().any(|x| x == p) {
+                    v.push(p.to_string());
+                }
+            }
+            pages.extend(seen.into_values().filter(|v| v.len() > 1));
+        });
+    }
+    let mut pairs: Vec<(String, String)> = Vec::new();
+    for v in &pages {
+        for (i, a) in v.iter().enumerate() {
+            for b in &v[i + 1..] {
+                let (a, b) = if a < b { (a, b) } else { (b, a) };
+                if g.source_key(a) != g.source_key(b) && !pairs.iter().any(|p| (&p.0, &p.1) == (a, b)) {
+                    pairs.push((a.clone(), b.clone()));
+                }
+            }
+        }
+    }
+    pairs.sort();
+    for (a, b) in pairs {
+        let message = t!("quality.possible_duplicate_source", a = label(&a), b = label(&b));
+        let mut found = issue(Severity::Info, "possible_duplicate_source", &a, vec![], message.into());
+        found.related = vec![b];
         out.push(found);
     }
 }
@@ -1152,6 +1245,7 @@ impl Gedcom {
                 "duplicate_fact" => self.merge_repeated_fact(&i.xref, &i.path),
                 "superseded_estimate" => self.delete_estimate(&i.xref, &i.path),
                 "same_couple" => i.related.first().is_some_and(|keep| self.merge_families(keep, &i.xref).is_ok()),
+                "duplicate_source" => i.related.first().is_some_and(|keep| self.merge_sources(keep, &i.xref).is_ok()),
                 "place_hierarchy" => match (&i.related[..], i.path.first()) {
                     ([parent, from, to], Some(&level)) => self.rename_jurisdiction(level, parent, from, to) > 0,
                     _ => false,

@@ -14,6 +14,8 @@ Imprecise dates count as ranges: an issue is reported only if it holds for every
 | Birth, baptism, death, burial or cremation given twice where both are surely the same event (one date within the other, such as an exact date within an estimate, and the same place or one missing). **Merge** keeps the first, with the more precise date and place and the sources of both | `duplicate_fact` |
 | Estimated birth or death (`about`, `estimated`, `before`…) beside the exact date of the baptism or christening, burial or cremation, which it does not contradict (the exact date within the estimate or less than a year after it, same place or none). **Delete the Estimate** moves its sources, notes and media to the exact event. An estimate with another place or other details is kept | `superseded_estimate` |
 | The same couple in two families: the same husband and wife, or one spouse in common with no other spouse in one family and a child in both. **Merge** keeps the family with the most children and events, and moves the others' children, events, notes and sources into it | `same_couple` |
+| The same source entered twice: same title, author, publication, abbreviation, repository and call number, case, accents, spaces and punctuation aside. **Merge** keeps the most cited copy and makes the other's citations cite it | `duplicate_source` |
+| Two different sources cited by one fact for the same page of the same register: probably one record entered as two sources | `possible_duplicate_source` |
 
 ## Dates and Ages
 
