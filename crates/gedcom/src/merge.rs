@@ -466,7 +466,8 @@ impl Gedcom {
                 .iter_mut()
                 .find(|x| x.tag == c.tag && (single || (c.pointer().is_some() && x.value == c.value)))
             {
-                Some(x) if single && x.tag != "DATA" => {}
+                Some(x) if x.tag == "DATA" => merge_source_data(x, c),
+                Some(_) if single => {}
                 Some(x) => {
                     for s in &c.children {
                         add_unique(x, s.clone());
@@ -485,6 +486,33 @@ impl Gedcom {
             dedupe_citations(r, &p);
         }
         Ok(())
+    }
+}
+
+/// The `DATA` of two copies of a source: the events recorded (`EVEN`) of the same kinds cover the
+/// years of both (`FROM 1706 TO 1731` for two baptisms of 1706 and 1731), so that neither record
+/// falls outside its source's period; the rest is added.
+fn merge_source_data(keep: &mut Node, other: &Node) {
+    let years = |n: &Node| n.child_val("DATE").and_then(Span::years_of);
+    for c in &other.children {
+        let same = keep.children.iter_mut().find(|x| c.tag == "EVEN" && x.tag == "EVEN" && x.value == c.value);
+        match same {
+            Some(x) => match (years(x), years(c)) {
+                (Some((a0, a1)), Some((b0, b1))) => {
+                    let (from, to) = (a0.min(b0), a1.max(b1));
+                    if (from, to) != (a0, a1) {
+                        x.set_child_val("DATE", &format!("FROM {from} TO {to}"));
+                    }
+                    for s in c.children.iter().filter(|s| s.tag != "DATE") {
+                        add_unique(x, s.clone());
+                    }
+                }
+                // No period on the kept one: it covers everything already.
+                (None, _) if x.child("DATE").is_none() => {}
+                _ => add_unique(keep, c.clone()),
+            },
+            None => add_unique(keep, c.clone()),
+        }
     }
 }
 

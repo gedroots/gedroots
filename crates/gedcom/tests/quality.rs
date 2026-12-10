@@ -554,10 +554,16 @@ fn copies_of_a_source_are_merged() {
 0 @S1@ SOUR
 1 TITL Haunersdorf — Registres paroissiaux
 1 PUBL Baptêmes 1735–1820
+1 DATA
+2 EVEN BAPM
+3 DATE FROM 1731 TO 1731
 1 REPO @R1@
 0 @S2@ SOUR
 1 TITL Haunersdorf — Registresparoissiaux
 1 PUBL Baptêmes 1735-1820
+1 DATA
+2 EVEN BAPM
+3 DATE FROM 1706 TO 1706
 1 REPO @R1@
 1 NOTE Read on the parish's microfilm
 0 @S3@ SOUR
@@ -592,4 +598,8 @@ fn copies_of_a_source_are_merged() {
     let birth = g.get("I1").unwrap().child("BIRT").unwrap();
     assert_eq!(birth.children_with("SOUR").map(|s| s.val()).collect::<Vec<_>>(), ["@S2@"]);
     assert!(g.get("S2").unwrap().child("NOTE").is_some());
+    // The period of the merged source covers both records.
+    let data = g.get("S2").unwrap().child("DATA").unwrap();
+    assert_eq!(data.children_with("EVEN").count(), 1);
+    assert_eq!(data.path_val(&["EVEN", "DATE"]), Some("FROM 1706 TO 1731"));
 }
