@@ -7,6 +7,12 @@ The [Data Quality](/workflows/quality) page runs these checks on the whole file.
 
 Imprecise dates count as ranges: an issue is reported only if it holds for every possible date. An `about` date has a margin of 5 years.
 
+## Duplicates
+
+| Issue | Code |
+| --- | --- |
+| Birth, baptism, death, burial or cremation given twice where both can be the same event (one date within the other, same place or one missing). **Merge** keeps the first, with the more precise date and place and the sources of both | `duplicate_fact` |
+
 ## Dates and Ages
 
 | Issue | Code |
@@ -27,6 +33,7 @@ Imprecise dates count as ranges: an issue is reported only if it holds for every
 | More than 30 years between spouses | `marriage_age_gap` |
 | Two births less than 8 months apart, twins aside | `siblings_too_close` |
 | Record dated outside the period its source covers for that record type | `outside_source_period` |
+| Two births, baptisms, deaths, burials or cremations whose dates or places contradict each other. Events with different types (a civil and a religious burial) are left alone | `conflicting_fact` |
 
 ## Family Links
 

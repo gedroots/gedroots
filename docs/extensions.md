@@ -290,6 +290,8 @@ with the right code.
 | `possible_duplicate_place` | Two places that may be the same: written differently (case, accents, "St"/"Saint", codes), a shortened form of exactly one other place, or a name that starts the other one ("Leudon" / "Leudon-en-Brie") under the same higher level with the same code or coordinates less than 2 km apart. Compared in the **Merge Two Places** window; hidden with `_GR_DISTINCT` in the header. An agent proposes to merge them (its choice for each level that differs) or to hide them, reviewed in To Review |
 | `place_format` | Place whose name does not split into the jurisdictions of the place format (`HEAD.PLAC.FORM`): too few or too many commas. Located and completed in the place's record (**Place › Locate…** or **Complete…**), or by an agent |
 | `place_hierarchy` | The same division attached to two higher divisions ("Loire" in "Rhône-Alpes" and in "Auvergne-Rhône-Alpes"); "Harmonize" keeps the most frequent |
+| `duplicate_fact` | A vital event (`BIRT`, `CHR`, `BAPM`, `DEAT`, `BURI`, `CREM`) given twice where both can be the same event; merged into the first |
+| `conflicting_fact` | Two values of a vital event whose dates or places contradict each other (same `TYPE` or none) |
 | `possible_duplicate` | Two individuals that may be the same person; hidden with `_GR_DISTINCT` on the pair, not `_GR_IGNORE` |
 
 File and place issues cannot be hidden: they concern no record where `_GR_IGNORE` could be

@@ -123,6 +123,8 @@ pub fn code_label(code: &str) -> Cow<'static, str> {
         "role_sex_mismatch" => t!("check.code.role_sex_mismatch"),
         "outside_source_period" => t!("check.code.outside_source_period"),
         "possible_duplicate" => t!("check.code.possible_duplicate"),
+        "duplicate_fact" => t!("check.code.duplicate_fact"),
+        "conflicting_fact" => t!("check.code.conflicting_fact"),
         _ => t!("check.code.other"),
     }
 }

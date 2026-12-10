@@ -73,7 +73,7 @@ pub struct MergePlan {
 }
 
 /// Date and place of an event, in words.
-fn describe(n: &Node) -> String {
+pub(crate) fn describe(n: &Node) -> String {
     if n.tag == "NAME" {
         return n.val().replace('/', "").split_whitespace().collect::<Vec<_>>().join(" ");
     }
@@ -117,7 +117,7 @@ fn width(raw: &str) -> Option<i64> {
 
 /// Two values of the same fact that can be the same (one date within the other, same place or
 /// one missing).
-fn compatible(a: &Node, b: &Node) -> bool {
+pub(crate) fn compatible(a: &Node, b: &Node) -> bool {
     match a.tag.as_str() {
         "NAME" => sort_key(a.val()).split_whitespace().eq(sort_key(b.val()).split_whitespace()),
         "SEX" => a.val() == b.val() || !matches!(a.val(), "M" | "F") || !matches!(b.val(), "M" | "F"),
@@ -146,7 +146,7 @@ fn add_unique(n: &mut Node, child: Node) {
 
 /// Combines two compatible values of a fact: the more precise date and place, the substructures
 /// of both.
-fn combine(a: &Node, b: &Node) -> Node {
+pub(crate) fn combine(a: &Node, b: &Node) -> Node {
     let mut out = a.clone();
     if a.tag == "SEX" {
         if !matches!(a.val(), "M" | "F") {
