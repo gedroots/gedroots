@@ -253,6 +253,12 @@ book.index:
 book.context:
   en: Context
   fr: Contexte
+book.notes:
+  en: Web addresses
+  fr: Adresses web
+book.notes_note:
+  en: The web addresses of the sources cited in the context boxes, by their number.
+  fr: Les adresses web des sources citées dans les encadrés, par leur numéro.
 book.hypothesis:
   en: Hypothesis
   fr: Hypothèse

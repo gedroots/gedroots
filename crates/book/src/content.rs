@@ -94,11 +94,19 @@ pub struct BlockData {
     pub kind: &'static str,
     pub title: String,
     pub paragraphs: Vec<String>,
-    /// The sources of a context, the clues of a hypothesis, a figure's caption.
+    /// The clues of a hypothesis, a figure's caption.
     pub notes: Vec<String>,
+    /// The sources of a context: the title in the box, the address in a footnote.
+    pub sources: Vec<CiteData>,
     /// A figure's drawing, and the legend of its colours.
     pub image: Option<String>,
     pub legend: Vec<Legend>,
+}
+
+#[derive(Serialize)]
+pub struct CiteData {
+    pub title: String,
+    pub url: String,
 }
 
 #[derive(Serialize)]
@@ -210,7 +218,7 @@ fn years(ind: &Individual) -> String {
 }
 
 fn labels() -> BTreeMap<&'static str, String> {
-    let keys: [(&str, std::borrow::Cow<str>); 24] = [
+    let keys: [(&str, std::borrow::Cow<str>); 26] = [
         ("contents", t!("book.contents")),
         ("places_sub", t!("book.places_sub")),
         ("lives", t!("book.lives")),
@@ -232,6 +240,8 @@ fn labels() -> BTreeMap<&'static str, String> {
         ("page", t!("book.see_page", n = "")),
         ("spouse", t!("book.spouse")),
         ("context", t!("book.context")),
+        ("notes", t!("book.notes")),
+        ("notes_note", t!("book.notes_note")),
         ("hypothesis", t!("book.hypothesis")),
         ("basis", t!("book.basis")),
         ("levels", t!("book.levels")),
@@ -375,7 +385,12 @@ pub fn build(
         let writing = spec.chapters.get(&n);
         let mut ch = Chapter {
             title: generation_title(spec.line, n),
-            subtitle: format!("{} · {}", t!("book.generation", n = n), people_count(here.len())),
+            // "Generation 5" only when the title does not already say it.
+            subtitle: if generation_title(spec.line, n).contains(&n.to_string()) {
+                people_count(here.len())
+            } else {
+                format!("{} · {}", t!("book.generation", n = n), people_count(here.len()))
+            },
             intro: writing.map(|w| figures.blocks(&w.intro, &mut assets)).unwrap_or_default(),
             ..Default::default()
         };
@@ -509,11 +524,13 @@ struct Blocks<'a, N: Fn(&str) -> Option<String>> {
 
 impl<N: Fn(&str) -> Option<String>> Blocks<'_, N> {
     fn paragraphs(&self, t: &str) -> Vec<String> {
+        // The typographic apostrophe, which an agent seldom types (the template sets the text as
+        // it is, without Typst's smart quotes).
         crate::writing::expand(t, self.name)
             .split('\n')
             .map(str::trim)
             .filter(|p| !p.is_empty())
-            .map(String::from)
+            .map(|p| p.replace('\'', "’"))
             .collect()
     }
 
@@ -529,9 +546,9 @@ impl<N: Fn(&str) -> Option<String>> Blocks<'_, N> {
                     kind: "context",
                     title: title.clone(),
                     paragraphs: self.paragraphs(text),
-                    notes: sources
+                    sources: sources
                         .iter()
-                        .map(|s| if s.url.is_empty() { s.title.clone() } else { format!("{} — {}", s.title, s.url) })
+                        .map(|s| CiteData { title: one_line(&s.title), url: s.url.trim().to_string() })
                         .collect(),
                     ..Default::default()
                 }),
@@ -581,6 +598,7 @@ impl<N: Fn(&str) -> Option<String>> Blocks<'_, N> {
                 .into_iter()
                 .map(|l| Legend { label: l.label, color: l.color, count: l.count, unknown: l.unknown })
                 .collect(),
+            ..Default::default()
         })
     }
 }
@@ -709,7 +727,7 @@ fn sheet(
     // Sources cited by the person's events.
     let mut sources: Vec<String> = Vec::new();
     for x in ind.cited_sources() {
-        let label = g.record_label(&x);
+        let label = one_line(&g.record_label(&x));
         if !sources.contains(&label) {
             sources.push(label);
         }
@@ -733,6 +751,11 @@ fn sheet(
     s
 }
 
+/// A title on one line: a title continued on several lines (`CONT`) reads as one in a list.
+fn one_line(s: &str) -> String {
+    s.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -741,5 +764,10 @@ mod tests {
     fn keys_are_valid_labels() {
         assert_eq!(key_of("I307"), "p-I307");
         assert_eq!(key_of("I 3@"), "p-I_3_");
+    }
+
+    #[test]
+    fn titles_are_on_one_line() {
+        assert_eq!(one_line("Baptism, 6 October\n1836 "), "Baptism, 6 October 1836");
     }
 }
