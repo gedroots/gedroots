@@ -294,7 +294,15 @@ impl Gedcom {
                 let place = if rel == Relation::Father { "HUSB" } else { "WIFE" };
                 let existing = self.individual(indi).and_then(|i| i.famc().first().map(|s| s.to_string()));
                 match existing {
-                    Some(fam) => self.set_parent_slot(&fam, other, Some(place)),
+                    Some(fam) => {
+                        self.set_parent_slot(&fam, other, Some(place))?;
+                        // The two parents already form a couple elsewhere (a marriage): the family
+                        // of origin joins it rather than being a second family of the same couple.
+                        match self.same_couple(&fam) {
+                            Some(couple) => self.merge_families(&couple, &fam),
+                            None => Ok(()),
+                        }
+                    }
                     None => {
                         let fam = self.create_family();
                         if let Err(e) = self.set_parent_slot(&fam, other, Some(place)) {
@@ -334,6 +342,39 @@ impl Gedcom {
                 self.add_child_to_family(&fam, other)
             }
         }
+    }
+
+    /// Another family of the same husband and wife as `fam`, when it has both.
+    fn same_couple(&self, fam: &str) -> Option<String> {
+        let f = self.family(fam)?;
+        let (h, w) = (f.husband()?, f.wife()?);
+        self.individual(h)?
+            .fams()
+            .into_iter()
+            .find(|x| *x != fam && self.family(x).is_some_and(|o| o.husband() == Some(h) && o.wife() == Some(w)))
+            .map(str::to_string)
+    }
+
+    /// Merges family `other` into `keep`: its spouses (where `keep` has none), children, events
+    /// (the same union described twice: one event), notes and sources go to `keep`, and what pointed
+    /// to `other` points to `keep`. Two different husbands, or wives, are refused.
+    pub fn merge_families(&mut self, keep: &str, other: &str) -> Result<(), String> {
+        if keep == other {
+            return Err(format!("{keep} cannot be merged with itself"));
+        }
+        let (k, o) = match (self.family(keep), self.family(other)) {
+            (Some(k), Some(o)) => (k, o),
+            _ => return Err(t!("error.family_not_found").into()),
+        };
+        for (a, b) in [(k.husband(), o.husband()), (k.wife(), o.wife())] {
+            if let (Some(a), Some(b)) = (a, b)
+                && a != b
+            {
+                return Err(format!("{keep} and {other} are not the same couple: {a} and {b}"));
+            }
+        }
+        self.merge_family_into(keep, other);
+        Ok(())
     }
 
     /// Removes a person from a family (as a parent or as a child). The family is deleted if it
