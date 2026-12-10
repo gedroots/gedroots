@@ -128,6 +128,8 @@ pub enum Doing {
 pub struct Viewed {
     /// The lead of the tab (`owner|GOAL`), when the agent opened it for one.
     pub lead: Option<String>,
+    /// The tab it was read in (`t3`).
+    pub tab: String,
     /// The archive, register and call number, as the address field names them.
     pub register: String,
     /// What kind of register its title says (births, marriages, deaths), when it says one.

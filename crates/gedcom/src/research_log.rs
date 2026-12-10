@@ -299,39 +299,9 @@ impl Gedcom {
         }
         self.declare_task_tags();
         let Some(task) = self.task_mut(owner, goal) else { return false };
-        let (date, time) = crate::node::now_gedcom();
-        let mut log = Node::new(LOG_TAG).push(Node::with_value("DATE", date).push(Node::with_value("TIME", time)));
-        let push_text = |log: &mut Node, tag: &str, v: &str| {
-            if !v.trim().is_empty() {
-                let mut n = Node::new(tag);
-                n.set_text(v.trim());
-                log.children.push(n);
-            }
-        };
-        if let Some(k) = entry.kind.value() {
-            log.children.push(Node::with_value(KIND_TAG, k));
-        }
-        push_text(&mut log, "TEXT", &entry.text);
-        let result = entry.result.unwrap_or(SearchResult::Nothing);
-        if entry.kind == LogKind::Search {
-            log.children.push(Node::with_value(RES_TAG, result.value()));
-        }
-        if let Some(y) = entry.years {
-            log.children.push(Node::with_value(SPAN_TAG, span_value(y)));
-        }
-        for (tag, v) in [("PLAC", &entry.place), ("WWW", &entry.url)] {
-            if !v.trim().is_empty() {
-                log.children.push(Node::with_value(tag, v.trim()));
-            }
-        }
-        push_text(&mut log, "NOTE", &entry.note);
-        push_text(&mut log, FOR_TAG, &entry.evidence_for);
-        push_text(&mut log, AGAINST_TAG, &entry.against);
-        push_text(&mut log, NEXT_TAG, &entry.next);
-        if !entry.agent.trim().is_empty() {
-            log.children.push(Node::with_value(AGENT_TAG, entry.agent.trim()));
-        }
+        let log = log_node(entry);
         task.children.push(log);
+        let result = entry.result.unwrap_or(SearchResult::Nothing);
         let current = TaskState::parse(task.child_val(STAT_TAG).unwrap_or(""));
         let state = match (entry.kind, result, finished) {
             (LogKind::Handoff, _, _) => current,
@@ -351,6 +321,47 @@ impl Gedcom {
             task.children.insert(0, stat);
         }
         true
+    }
+
+    /// Corrects an entry of a lead's log (a misread name, a search noted on the wrong lead): the
+    /// one whose text starts with `start` is replaced by `entry`, at its place, or removed without
+    /// one. The lead's state stays.
+    pub fn correct_research(
+        &mut self,
+        owner: &str,
+        goal: Goal,
+        start: &str,
+        entry: Option<&NewEntry>,
+    ) -> Result<(), String> {
+        let fold = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase();
+        let start = fold(start);
+        if start.is_empty() {
+            return Err("give the start of the entry's text".into());
+        }
+        let task = self
+            .get(owner)
+            .and_then(|r| r.children.iter().find(|c| c.tag == TASK_TAG && c.val() == goal.tag()))
+            .ok_or("this lead has no log yet")?;
+        let found: Vec<usize> = task
+            .children
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| c.tag == LOG_TAG && c.child("TEXT").is_some_and(|t| fold(&t.text()).starts_with(&start)))
+            .map(|(i, _)| i)
+            .collect();
+        let i = match found.as_slice() {
+            [i] => *i,
+            [] => return Err(format!("no entry of this lead's log starts with “{start}”")),
+            _ => return Err(format!("{} entries start with “{start}”: give more of the text", found.len())),
+        };
+        let task = self.task_mut(owner, goal).expect("found above");
+        match entry {
+            Some(e) => task.children[i] = log_node(e),
+            None => {
+                task.children.remove(i);
+            }
+        }
+        Ok(())
     }
 
     /// Notes the views of a register an agent opened for a lead ([`LogKind::Views`]): added to
@@ -449,6 +460,43 @@ pub fn parse_views(spec: &str) -> Vec<u32> {
     out
 }
 
+/// An entry of the research log, as `log_research` writes it.
+fn log_node(entry: &NewEntry) -> Node {
+    let (date, time) = crate::node::now_gedcom();
+    let mut log = Node::new(LOG_TAG).push(Node::with_value("DATE", date).push(Node::with_value("TIME", time)));
+    let push_text = |log: &mut Node, tag: &str, v: &str| {
+        if !v.trim().is_empty() {
+            let mut n = Node::new(tag);
+            n.set_text(v.trim());
+            log.children.push(n);
+        }
+    };
+    if let Some(k) = entry.kind.value() {
+        log.children.push(Node::with_value(KIND_TAG, k));
+    }
+    push_text(&mut log, "TEXT", &entry.text);
+    let result = entry.result.unwrap_or(SearchResult::Nothing);
+    if entry.kind == LogKind::Search {
+        log.children.push(Node::with_value(RES_TAG, result.value()));
+    }
+    if let Some(y) = entry.years {
+        log.children.push(Node::with_value(SPAN_TAG, span_value(y)));
+    }
+    for (tag, v) in [("PLAC", &entry.place), ("WWW", &entry.url)] {
+        if !v.trim().is_empty() {
+            log.children.push(Node::with_value(tag, v.trim()));
+        }
+    }
+    push_text(&mut log, "NOTE", &entry.note);
+    push_text(&mut log, FOR_TAG, &entry.evidence_for);
+    push_text(&mut log, AGAINST_TAG, &entry.against);
+    push_text(&mut log, NEXT_TAG, &entry.next);
+    if !entry.agent.trim().is_empty() {
+        log.children.push(Node::with_value(AGENT_TAG, entry.agent.trim()));
+    }
+    log
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -495,6 +543,39 @@ mod tests {
         assert!(text.contains("2 TAG _GR_TASK "));
         let again = Gedcom::parse(&text).unwrap();
         assert_eq!(again.research_task("I1", Goal::Death).unwrap().log.len(), 3);
+    }
+
+    #[test]
+    fn a_wrong_entry_is_corrected_or_removed() {
+        let mut g = Gedcom::parse(FILE).unwrap();
+        let entry = |text: &str| NewEntry {
+            text: text.into(),
+            result: Some(SearchResult::Nothing),
+            agent: "Claude Code".into(),
+            ..Default::default()
+        };
+        for t in ["Tables of Rennes, deaths, MARCHAN", "Tables of Rennes, births", "Tables of Vitré, deaths"] {
+            g.log_research("I1", Goal::Death, &entry(t), false);
+        }
+        // The misread name: replaced at its place.
+        g.correct_research(
+            "I1",
+            Goal::Death,
+            "tables of  rennes, DEATHS",
+            Some(&entry("Tables of Rennes, deaths, MARCHAND")),
+        )
+        .unwrap();
+        let texts = |g: &Gedcom| -> Vec<String> {
+            g.research_task("I1", Goal::Death).unwrap().log.iter().map(|e| e.text.clone()).collect()
+        };
+        assert_eq!(texts(&g)[0], "Tables of Rennes, deaths, MARCHAND");
+        // Noted on the wrong lead: removed.
+        g.correct_research("I1", Goal::Death, "Tables of Rennes, births", None).unwrap();
+        assert_eq!(texts(&g), ["Tables of Rennes, deaths, MARCHAND", "Tables of Vitré, deaths"]);
+        // Several entries, or none, start so: refused.
+        assert!(g.correct_research("I1", Goal::Death, "Tables of", None).unwrap_err().contains("2 entries"));
+        assert!(g.correct_research("I1", Goal::Death, "Census", None).is_err());
+        assert!(g.correct_research("I1", Goal::Birth, "Tables", None).is_err());
     }
 
     #[test]

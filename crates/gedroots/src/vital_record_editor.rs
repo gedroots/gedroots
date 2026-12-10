@@ -84,6 +84,8 @@ struct PersonRow {
     /// Sex chosen with buttons; `None`: set by the role or not applicable.
     sex: Option<String>,
     choice: PersonChoice,
+    /// What the record's name does to a person of the tree (an agent's proposal).
+    rename: Option<gedcom::Rename>,
     suggestions: Vec<Suggestion>,
     _subs: Vec<Subscription>,
 }
@@ -457,6 +459,7 @@ impl VitalRecordEditor {
                 facts,
                 sex,
                 choice: p.choice.clone(),
+                rename: p.rename,
                 suggestions: Vec::new(),
                 _subs: subs,
             });
@@ -507,6 +510,7 @@ impl VitalRecordEditor {
                     .chain(r.sex.clone().map(|s| (PersonField::Sex, s)))
                     .collect(),
                 choice: r.choice.clone(),
+                rename: r.rename,
                 facts: r
                     .facts
                     .iter()

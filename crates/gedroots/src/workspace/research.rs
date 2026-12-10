@@ -45,6 +45,8 @@ pub(super) struct ResearchState {
     pub status: Option<Group>,
     /// Views each agent read before naming their lead ([`super::trail`]).
     pub unplaced: std::collections::HashMap<String, Vec<crate::agent::Viewed>>,
+    /// The lead each agent tab's register was read for, by (agent, tab): (register, lead key).
+    pub tab_leads: super::trail::TabLeads,
 }
 
 /// An agent's last tool call: shown while it is recent.
@@ -75,6 +77,7 @@ impl Default for ResearchState {
             menu_lead: Rc::default(),
             live: Default::default(),
             unplaced: Default::default(),
+            tab_leads: Default::default(),
         }
     }
 }

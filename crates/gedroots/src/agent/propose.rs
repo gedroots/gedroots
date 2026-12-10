@@ -94,6 +94,13 @@ pub struct FactParams {
     pub quality: Option<u8>,
 }
 
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum RenameParam {
+    Main,
+    Other,
+}
+
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct PersonParams {
     /// principal (the child, the deceased, each spouse), father, mother, spouse, witness,
@@ -114,6 +121,10 @@ pub struct PersonParams {
     pub given: Option<String>,
     /// Birth surname: a woman's maiden name, even when the record names her by her husband's.
     pub surname: Option<String>,
+    /// With link, when the record writes the name better than the tree (a misread name, a spelling
+    /// to fix): `main`, `given` and `surname` become the person's name; `other`, they are added as
+    /// another name. Left out, the tree's name stays.
+    pub rename: Option<RenameParam>,
     /// M or F.
     pub sex: Option<String>,
     /// Age as written in the record.
@@ -615,6 +626,15 @@ pub fn to_proposal(p: &ProposeParams) -> Result<Proposal, String> {
             (Identity::Create, None) => PersonChoice::Create,
             (Identity::Mention, None) => PersonChoice::Mention,
         };
+        if let Some(how) = person.rename {
+            if !matches!(part.choice, PersonChoice::Link(_)) {
+                return Err(format!("{}: `rename` is for a person of the tree (identity link)", who()));
+            }
+            part.rename = Some(match how {
+                RenameParam::Main => gedcom::Rename::Main,
+                RenameParam::Other => gedcom::Rename::Other,
+            });
+        }
         if part.choice == PersonChoice::Mention && !part.facts.is_empty() {
             return Err(format!("{}: a mentioned person has no facts; link or create them", who()));
         }
