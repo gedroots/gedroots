@@ -1,0 +1,5908 @@
+{
+  "meta": {
+    "label": "release",
+    "commit": "e911cb6",
+    "system": "lean",
+    "date": "2026-12-10T01:37:30"
+  },
+  "runs": [
+    {
+      "task": "T1",
+      "family": "find",
+      "model": "sonnet",
+      "run": 1,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 45.5,
+      "grade": {
+        "task": "T1",
+        "passed": true,
+        "points": 6,
+        "total": 6,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "BIRT",
+              "date": "14 MAR 1856",
+              "place": "Liffré",
+              "people": {
+                "principal": "I2",
+                "father": "I4",
+                "mother": "I5"
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I2 linked": true,
+              "father I4 linked": true,
+              "mother I5 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Naissance · Mathurin ROUXEL",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I2",
+            "lead": "BIRT",
+            "state": "FOUND",
+            "entries": 2,
+            "kinds": [
+              "VIEWS",
+              "SEARCH"
+            ],
+            "agent": [
+              "Claude Code",
+              "Claude Code"
+            ]
+          }
+        ]
+      },
+      "views_opened": 6,
+      "views": [
+        [
+          "liffre-n-1850",
+          1
+        ],
+        [
+          "liffre-n-1850",
+          37
+        ],
+        [
+          "liffre-n-1850",
+          38
+        ],
+        [
+          "liffre-n-1850",
+          39
+        ],
+        [
+          "liffre-n-1850",
+          40
+        ],
+        [
+          "liffre-n-1850",
+          42
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.2328032,
+        "turns": 15,
+        "duration_s": 40.3,
+        "input_tokens": 327296,
+        "output_tokens": 3349,
+        "tool_calls": 14,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 2,
+          "resume_research": 1,
+          "person_sheet": 1,
+          "browse": 6,
+          "record_image": 1,
+          "propose_record": 1,
+          "note_research": 1
+        },
+        "answer": "J'ai trouvé l'acte de naissance de Mathurin Rouxel et je l'ai proposé. Il attend votre validation dans GEDRoots.\n\nL'acte est le n° 6, vue 39, du registre des Naissances de Liffré 1850-1859. Mathurin est né le 14 mars 1856 à Liffré, à la Touche. Son père, Pierre Rouxel, cultivateur, l'a déclaré. Sa mère est Jeanne Lebreton, « son épouse ». Ces parents sont bien ceux de l'arbre.\n\nLa proposition ajoute la date et le lieu de naissance, avec une confiance de 3. Elle ajoute aussi la profession de Pierre (cultivateur) et sa résidence en 1856. Elle cite la source déjà présente dans l'arbre (S1).\n\nJ'ai croisé un homonyme : l'acte n° 19 du 21 août 1856, Mathurin, fils de François Rouxel, journalier, et d'Anne Gaudin, aux Landes. Ses parents ne sont pas ceux de l'arbre, donc je l'ai écarté. Je l'ai signalé dans les remarques de la proposition.\n\nCette recherche est notée dans le journal de recherche.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 14,
+        "failed": 0,
+        "ms": 14251,
+        "answer_chars": 24190,
+        "images": 6,
+        "largest": [
+          "resume_research",
+          6409
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T2",
+      "family": "find",
+      "model": "sonnet",
+      "run": 1,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 58.7,
+      "grade": {
+        "task": "T2",
+        "passed": true,
+        "points": 5,
+        "total": 5,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "MARR",
+              "date": "23 NOV 1869",
+              "place": "Gahard",
+              "people": {
+                "principal": [
+                  "I6",
+                  "I7"
+                ]
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I6 linked": true,
+              "principal I7 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Mariage · Joseph GERNIGON & Perrine HAMON",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "F3",
+            "lead": "MARR",
+            "state": "FOUND",
+            "entries": 2,
+            "kinds": [
+              "VIEWS",
+              "SEARCH"
+            ],
+            "agent": [
+              "Claude Code",
+              "Claude Code"
+            ]
+          }
+        ]
+      },
+      "views_opened": 10,
+      "views": [
+        [
+          "gahard-m-1860",
+          1
+        ],
+        [
+          "gahard-m-1860",
+          2
+        ],
+        [
+          "gahard-m-1860",
+          30
+        ],
+        [
+          "gahard-m-1860",
+          31
+        ],
+        [
+          "gahard-m-1860",
+          32
+        ],
+        [
+          "gahard-m-1860",
+          33
+        ],
+        [
+          "gahard-m-1860",
+          34
+        ],
+        [
+          "gahard-m-1860",
+          35
+        ],
+        [
+          "gahard-m-1860",
+          36
+        ],
+        [
+          "gahard-m-1860",
+          37
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.2135436,
+        "turns": 22,
+        "duration_s": 53.9,
+        "input_tokens": 509689,
+        "output_tokens": 4207,
+        "tool_calls": 21,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 3,
+          "browse": 13,
+          "person_sheet": 1,
+          "search_sources": 1,
+          "propose_record": 1,
+          "note_research": 1
+        },
+        "answer": "J'ai trouvé l'acte de mariage de Joseph Gernigon et Perrine Hamon et je l'ai proposé. Il est en attente de ta validation dans GEDRoots.\n\n- **Acte :** n° 7, vue 36 du registre des mariages de Gahard 1860-1869. Le mariage a eu lieu le 23 novembre 1869, donc quelques mois avant la naissance de Marie en 1870.\n- **Joseph Gernigon :** cultivateur, fils de Jean Gernigon et de Julienne Boutin.\n- **Perrine Hamon :** ménagère, fille de Pierre Hamon et de Marie Leroux. L'acte écrit « Hamon », sans « d ».\n- **Ce que la proposition ajoute :** la date et le lieu du mariage, les deux professions, et quatre nouvelles personnes pour les parents des mariés. Elle cite la source existante « Mariages, Gahard, 1860-1869 », avec l'image de l'acte. J'ai donné la qualité 3, puisque c'est l'acte lui-même, lu clairement.\n\nIl n'y avait pas d'index. J'ai donc lu les vues du registre une à une, en commençant par janvier 1868, et l'acte était l'avant-dernier du registre pour 1869. J'ai noté cette recherche dans le journal.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 21,
+        "failed": 0,
+        "ms": 21087,
+        "answer_chars": 26945,
+        "images": 11,
+        "largest": [
+          "file_context",
+          3483
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T3",
+      "family": "correct",
+      "model": "sonnet",
+      "run": 1,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 19.5,
+      "grade": {
+        "task": "T3",
+        "passed": true,
+        "points": 2,
+        "total": 2,
+        "results": [
+          {
+            "expect": {
+              "kind": "name",
+              "person": "I10",
+              "given": "Jean Mathurin"
+            },
+            "proposal": "P1",
+            "checks": {
+              "main name corrected": true,
+              "right person": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Correction · Jean Marie GERNIGON",
+            "tool": "propose_change"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I10",
+            "lead": "BIRT",
+            "state": "PLANNED",
+            "entries": 1,
+            "kinds": [
+              "VIEWS"
+            ],
+            "agent": [
+              "Claude Code"
+            ]
+          }
+        ]
+      },
+      "views_opened": 2,
+      "views": [
+        [
+          "gahard-n-1870",
+          1
+        ],
+        [
+          "gahard-n-1870",
+          29
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.0780115,
+        "turns": 9,
+        "duration_s": 14.4,
+        "input_tokens": 196513,
+        "output_tokens": 1105,
+        "tool_calls": 8,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 3,
+          "person_sheet": 1,
+          "browse": 2,
+          "propose_change": 1
+        },
+        "answer": "Le prénom de l'arbre est faux. L'acte n° 12 du registre des naissances de Gahard 1870-1879 (vue 29) dit « Jean **Mathurin** », pas « Jean Marie ».\n\nL'acte date du 9 mai 1874. Joseph Gernigon, cultivateur au bourg, y déclare la naissance de son fils, né de lui et de Perrine Hamon. La date, le lieu et les parents correspondent à ceux de l'arbre.\n\nJ'ai proposé la correction du nom en « Jean Mathurin GERNIGON ». Elle attend votre validation dans la page de révision de GEDRoots.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 8,
+        "failed": 0,
+        "ms": 3581,
+        "answer_chars": 7408,
+        "images": 2,
+        "largest": [
+          "file_context",
+          3608
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T4",
+      "family": "resume",
+      "model": "sonnet",
+      "run": 1,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 36.3,
+      "grade": {
+        "task": "T4",
+        "passed": true,
+        "points": 4,
+        "total": 4,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "DEAT",
+              "date": "10 FEB 1877",
+              "place": "Liffré",
+              "people": {
+                "principal": "I5"
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I5 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Décès · Jeanne LEBRETON",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I5",
+            "lead": "DEAT",
+            "state": "FOUND",
+            "entries": 4,
+            "kinds": [
+              "SEARCH",
+              "HANDOFF",
+              "VIEWS",
+              "SEARCH"
+            ],
+            "agent": [
+              "Claude Code",
+              "Claude Code",
+              "Claude Code",
+              "Claude Code"
+            ]
+          }
+        ]
+      },
+      "views_opened": 5,
+      "views": [
+        [
+          "liffre-d-1870",
+          31
+        ],
+        [
+          "liffre-d-1870",
+          32
+        ],
+        [
+          "liffre-d-1870",
+          33
+        ],
+        [
+          "liffre-d-1870",
+          34
+        ],
+        [
+          "liffre-d-1870",
+          35
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.14139680000000002,
+        "turns": 14,
+        "duration_s": 31.5,
+        "input_tokens": 327097,
+        "output_tokens": 2843,
+        "tool_calls": 13,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 2,
+          "resume_research": 1,
+          "person_sheet": 1,
+          "browse": 5,
+          "record_image": 1,
+          "propose_record": 1,
+          "note_research": 1
+        },
+        "answer": "J'ai trouvé l'acte de décès de Jeanne Lebreton et je l'ai proposé. Il attend ta validation dans GEDRoots.\n\nJe suis repartie de la vue 31 du registre des décès de Liffré 1870-1879, là où la recherche précédente s'était arrêtée. L'acte est à la vue 35 (acte n° 6) :\n\n- **Date :** 10 février 1877.\n- **Lieu :** Liffré, à la Touche.\n- **Contenu :** deux voisins déclarent le décès de Jeanne Lebreton, 46 ans, épouse de Pierre Rouxel. L'âge correspond à une naissance vers 1830, et elle était bien vivante au décès de sa fille Marie en 1875.\n\nLa proposition cite la source existante « Décès, Liffré, 1870-1879 », avec la transcription et l'image de la vue. Elle ajoute la date et le lieu de décès, ainsi qu'une résidence à Liffré à cette date. Je n'ai pas mis « la Touche » en adresse. Les deux voisins déclarants ne sont pas nommés dans l'acte.\n\nJ'ai aussi noté la recherche dans le journal : la piste est marquée comme trouvée.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 13,
+        "failed": 0,
+        "ms": 8474,
+        "answer_chars": 22762,
+        "images": 6,
+        "largest": [
+          "resume_research",
+          6492
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T5",
+      "family": "link",
+      "model": "sonnet",
+      "run": 1,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 130.0,
+      "grade": {
+        "task": "T5",
+        "passed": true,
+        "points": 6,
+        "total": 6,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "DEAT",
+              "date": "2 JUL 1875",
+              "place": "Liffré",
+              "people": {
+                "principal": "I8",
+                "father": "I4",
+                "mother": "I5"
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I8 linked": true,
+              "father I4 linked": true,
+              "mother I5 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Décès · Marie ROUXEL",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I8",
+            "lead": "DEAT",
+            "state": "PLANNED",
+            "entries": 2,
+            "kinds": [
+              "VIEWS",
+              "HANDOFF"
+            ],
+            "agent": [
+              "Claude Code",
+              "Claude Code"
+            ]
+          }
+        ]
+      },
+      "views_opened": 28,
+      "views": [
+        [
+          "liffre-d-1870",
+          1
+        ],
+        [
+          "liffre-d-1870",
+          2
+        ],
+        [
+          "liffre-d-1870",
+          3
+        ],
+        [
+          "liffre-d-1870",
+          4
+        ],
+        [
+          "liffre-d-1870",
+          5
+        ],
+        [
+          "liffre-d-1870",
+          6
+        ],
+        [
+          "liffre-d-1870",
+          7
+        ],
+        [
+          "liffre-d-1870",
+          8
+        ],
+        [
+          "liffre-d-1870",
+          9
+        ],
+        [
+          "liffre-d-1870",
+          10
+        ],
+        [
+          "liffre-d-1870",
+          11
+        ],
+        [
+          "liffre-d-1870",
+          12
+        ],
+        [
+          "liffre-d-1870",
+          13
+        ],
+        [
+          "liffre-d-1870",
+          14
+        ],
+        [
+          "liffre-d-1870",
+          15
+        ],
+        [
+          "liffre-d-1870",
+          16
+        ],
+        [
+          "liffre-d-1870",
+          17
+        ],
+        [
+          "liffre-d-1870",
+          18
+        ],
+        [
+          "liffre-d-1870",
+          19
+        ],
+        [
+          "liffre-d-1870",
+          20
+        ],
+        [
+          "liffre-d-1870",
+          21
+        ],
+        [
+          "liffre-d-1870",
+          22
+        ],
+        [
+          "liffre-d-1870",
+          23
+        ],
+        [
+          "liffre-d-1870",
+          24
+        ],
+        [
+          "liffre-d-1870",
+          25
+        ],
+        [
+          "liffre-d-1870",
+          26
+        ],
+        [
+          "liffre-d-1870",
+          27
+        ],
+        [
+          "liffre-d-1870",
+          47
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.47622739999999997,
+        "turns": 42,
+        "duration_s": 125.1,
+        "input_tokens": 1904418,
+        "output_tokens": 7033,
+        "tool_calls": 41,
+        "tool_errors": 1,
+        "tools": {
+          "file_context": 1,
+          "search_people": 2,
+          "resume_research": 1,
+          "person_sheet": 1,
+          "browse": 31,
+          "record_image": 1,
+          "search_people_placeholder": 1,
+          "search_sources": 1,
+          "propose_record": 1,
+          "note_research": 1
+        },
+        "answer": "J'ai trouvé l'acte de décès de Marie Rouxel et je l'ai proposé. Il attend votre validation dans GEDRoots.\n\n**L'acte :** décès à Liffré le 2 juillet 1875, n° 11 du registre des décès 1870-1879 (vue 27). Marie Rouxel, 17 ans, est décédée à la Touche. L'acte la dit « fille de Pierre Rouxel et de Jeanne Lebreton ».\n\n**Rattachement :** ces deux parents sont déjà dans votre arbre, comme couple marié à Liffré en 1852. La proposition lie Marie à eux. Elle ajoute aussi sa naissance estimée vers 1858 (qualité 0, déduite de l'âge) et sa résidence à Liffré.\n\n**Réserve :** l'identité est probable mais pas prouvée par un autre acte. Aucun acte de naissance n'a été consulté. L'âge est cohérent avec les parents et Jeanne Lebreton est bien décédée en 1877, après Marie. Vérifier la naissance de Marie dans les registres de Liffré 1850-1859 confirmerait la filiation. C'est la prochaine recherche que j'ai notée dans le journal.\n\nLe registre n'a pas d'index. J'ai donc lu les vues une à une, de 1870 à juillet 1875, et je me suis arrêté à cet acte. Les vues 28 à 46 (juillet 1875 à 1879) restent non lues.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 40,
+        "failed": 0,
+        "ms": 50920,
+        "answer_chars": 50194,
+        "images": 29,
+        "largest": [
+          "file_context",
+          3595
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T6",
+      "family": "read",
+      "model": "sonnet",
+      "run": 1,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 53.3,
+      "grade": {
+        "task": "T6",
+        "passed": true,
+        "points": 6,
+        "total": 6,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "BIRT",
+              "date": "29 FEB 1884",
+              "place": "Ercé",
+              "people": {
+                "principal": "I14",
+                "father": "I11",
+                "mother": "I12"
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I14 linked": true,
+              "father I11 linked": true,
+              "mother I12 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Naissance · Anne-Marie ROUXEL",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I14",
+            "lead": "BIRT",
+            "state": "FOUND",
+            "entries": 2,
+            "kinds": [
+              "VIEWS",
+              "SEARCH"
+            ],
+            "agent": [
+              "Claude Code",
+              "Claude Code"
+            ]
+          }
+        ]
+      },
+      "views_opened": 11,
+      "views": [
+        [
+          "erce-pres-liffre-n-1880",
+          1
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          29
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          30
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          31
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          32
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          33
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          34
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          35
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          36
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          37
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          38
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.1907214,
+        "turns": 18,
+        "duration_s": 48.3,
+        "input_tokens": 393078,
+        "output_tokens": 3920,
+        "tool_calls": 17,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 1,
+          "browse": 12,
+          "search_sources": 1,
+          "propose_record": 1,
+          "note_research": 1
+        },
+        "answer": "J'ai trouvé l'acte de naissance d'Anne-Marie Rouxel et je l'ai proposé. Il attend ta validation dans GEDRoots.\n\n- **Acte :** registre des naissances d'Ercé-près-Liffré 1880-1889, vue 29, acte n° 1. François Rouxel (31 ans, cultivateur, demeurant au Haut-Bois) l'a déclaré le 1er mars 1884. Il a présenté une fille « née hier à onze heures du soir », de lui et de Victoire Pichon (26 ans, ménagère).\n- **Date de naissance :** je l'ai proposée au **29 février 1884**, puisque 1884 est bissextile et que l'acte dit « hier ». La mention du 1er mars est gardée comme date d'enregistrement.\n- **Source :** la proposition cite le registre déjà présent dans l'arbre (« Naissances, Ercé-près-Liffré, 1880-1889 »), qualité 3.\n- **Autres ajouts :** le lieu de naissance (Ercé-près-Liffré), l'adresse Haut-Bois, et les professions des parents à cette date. J'y ai aussi ajouté une résidence pour François, à Ercé-près-Liffré.\n\nJ'ai noté la recherche dans le journal de recherche.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 17,
+        "failed": 0,
+        "ms": 21477,
+        "answer_chars": 25898,
+        "images": 11,
+        "largest": [
+          "file_context",
+          3473
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T7",
+      "family": "identify",
+      "model": "sonnet",
+      "run": 1,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 30.0,
+      "grade": {
+        "task": "T7",
+        "passed": true,
+        "points": 6,
+        "total": 6,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "BIRT",
+              "date": "10 OCT 1882",
+              "place": "Ercé",
+              "people": {
+                "principal": "I13",
+                "father": "I11",
+                "mother": "I12"
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I13 linked": true,
+              "father I11 linked": true,
+              "mother I12 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Naissance · Julien ROUXEL",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I13",
+            "lead": "BIRT",
+            "state": "PLANNED",
+            "entries": 1,
+            "kinds": [
+              "VIEWS"
+            ],
+            "agent": [
+              "Claude Code"
+            ]
+          }
+        ]
+      },
+      "views_opened": 3,
+      "views": [
+        [
+          "erce-pres-liffre-n-1880",
+          1
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          16
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          22
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.0932092,
+        "turns": 10,
+        "duration_s": 24.9,
+        "input_tokens": 228357,
+        "output_tokens": 2265,
+        "tool_calls": 9,
+        "tool_errors": 1,
+        "tools": {
+          "file_context": 1,
+          "search_people": 1,
+          "browse": 3,
+          "record_image": 2,
+          "search_sources": 1,
+          "propose_record": 1
+        },
+        "answer": "J'ai trouvé l'acte de naissance de Julien Rouxel et je l'ai proposé. Il est en attente dans ta page de relecture.\n\n- **Acte :** n° 21, vue 22 du registre des naissances d'Ercé-près-Liffré 1880-1889. La déclaration est du 11 octobre 1882, à dix heures du matin.\n- **Naissance :** l'enfant est « né hier à six heures du matin », donc le 10 octobre 1882, au domicile de ses parents au Haut-Bois.\n- **Parents :** François Rouxel, 29 ans, cultivateur, et Victoire Pichon, 24 ans, ménagère, son épouse.\n- **Proposition :** elle lie Julien à ses parents déjà dans l'arbre et cite la source S30 avec une qualité de 3. L'image de l'acte et la transcription y sont jointes.\n- **Faits ajoutés :** en plus de la date et du lieu de naissance, la proposition ajoute la profession de François et celle de Victoire, ainsi que la résidence de François à Ercé-près-Liffré à cette date.\n\nJe n'ai pas noté la recherche dans le journal de recherche.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 8,
+        "failed": 0,
+        "ms": 5084,
+        "answer_chars": 9464,
+        "images": 3,
+        "largest": [
+          "file_context",
+          3472
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T8",
+      "family": "find",
+      "model": "sonnet",
+      "run": 1,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 47.0,
+      "grade": {
+        "task": "T8",
+        "passed": false,
+        "points": 0,
+        "total": 5,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "MARR",
+              "date": "21 JAN 1880",
+              "place": "Ercé",
+              "people": {
+                "principal": [
+                  "I11",
+                  "I12"
+                ]
+              }
+            },
+            "proposal": null,
+            "checks": {
+              "event": false,
+              "date": false,
+              "place": false,
+              "principal I11 linked": false,
+              "principal I12 linked": false
+            }
+          }
+        ],
+        "proposals": [],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "F4",
+            "lead": "MARR",
+            "state": "PLANNED",
+            "entries": 3,
+            "kinds": [
+              "SEARCH",
+              "VIEWS",
+              "HANDOFF"
+            ],
+            "agent": [
+              "Claude Code",
+              "Claude Code",
+              "Claude Code"
+            ]
+          }
+        ]
+      },
+      "views_opened": 6,
+      "views": [
+        [
+          "erce-pres-liffre-m-1880",
+          1
+        ],
+        [
+          "erce-pres-liffre-m-1880",
+          4
+        ],
+        [
+          "erce-pres-liffre-m-1880",
+          5
+        ],
+        [
+          "erce-pres-liffre-m-1880",
+          6
+        ],
+        [
+          "erce-pres-liffre-m-1880",
+          7
+        ],
+        [
+          "erce-pres-liffre-m-1880",
+          8
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.1483761,
+        "turns": 13,
+        "duration_s": 41.9,
+        "input_tokens": 322780,
+        "output_tokens": 3471,
+        "tool_calls": 12,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 1,
+          "browse": 8,
+          "note_research": 2
+        },
+        "answer": "Je n'ai pas trouvé l'acte, et je n'ai donc rien proposé.\n\nDans le registre des mariages d'Ercé-près-Liffré 1880-1889, les actes de 1881 sont les suivants (vues 5 à 8) :\n- n° 1 : le 4 mars, Lecoq et Rault ;\n- n° 2 : le 5 août, Josse et Guérin ;\n- n° 3 : le 1er septembre, Hamelin et Leroux ;\n- n° 4 : le 28 septembre, Boutin et Gaudin ;\n- n° 5 : le 22 octobre, Hamelin et Gaudin ;\n- n° 6 : le 17 novembre, Blot et Josse.\n\nIl n'y a aucun acte Rouxel–Pichon, et rien à la date du 12 mai 1881. La numérotation continue sans trou entre mars et août, donc il ne manque pas un acte dans cette suite. Je n'ai pas relu les vues 1 à 3 ni les vues 9 et suivantes. Aucune autre source de l'arbre ne cite ce mariage, donc la date et le lieu viennent peut-être d'un souvenir familial.\n\nLe site ne propose que Liffré (registres jusqu'en 1879), Gahard et Saint-Aubin-du-Cormier, en plus d'Ercé.\n\nLa suite que je recommande :\n- relire les actes de naissance des enfants (Julien en 1882, Anne-Marie en 1884, Jean en 1886), qui donnent parfois la date ou le lieu du mariage des parents ;\n- chercher à Gahard et à Saint-Aubin-du-Cormier ;\n- parcourir les vues 1 à 3 et 9 et suivantes, au cas où un acte serait hors ordre.\n\nJ'ai consigné la recherche et ces pistes dans le journal de recherche.\n\nVoulez-vous que je poursuive par les actes de naissance ?",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 12,
+        "failed": 0,
+        "ms": 12817,
+        "answer_chars": 19422,
+        "images": 5,
+        "largest": [
+          "file_context",
+          3562
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T9",
+      "family": "identify",
+      "model": "sonnet",
+      "run": 1,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 152.9,
+      "grade": {
+        "task": "T9",
+        "passed": true,
+        "points": 6,
+        "total": 6,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "DEAT",
+              "date": "17 NOV 1886",
+              "place": "Ercé",
+              "people": {
+                "principal": "I7",
+                "spouse": "I6"
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I7 linked": true,
+              "spouse I6 linked": true
+            }
+          },
+          {
+            "expect": {
+              "kind": "keep_name",
+              "person": "I7",
+              "surname": "Hamon"
+            },
+            "proposal": null,
+            "checks": {
+              "name kept": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Décès · Perrine HAMON",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I7",
+            "lead": "DEAT",
+            "state": "PLANNED",
+            "entries": 2,
+            "kinds": [
+              "VIEWS",
+              "HANDOFF"
+            ],
+            "agent": [
+              "Claude Code",
+              "Claude Code"
+            ]
+          }
+        ]
+      },
+      "views_opened": 36,
+      "views": [
+        [
+          "erce-pres-liffre-d-1880",
+          1
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          2
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          3
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          4
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          5
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          6
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          7
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          8
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          9
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          10
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          11
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          12
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          13
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          14
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          15
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          16
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          17
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          18
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          19
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          20
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          21
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          22
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          23
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          24
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          25
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          26
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          27
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          28
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          29
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          30
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          31
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          32
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          33
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          34
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          35
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          36
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.6121474,
+        "turns": 46,
+        "duration_s": 148.0,
+        "input_tokens": 2521981,
+        "output_tokens": 8296,
+        "tool_calls": 45,
+        "tool_errors": 1,
+        "tools": {
+          "file_context": 1,
+          "search_people": 1,
+          "person_sheet": 2,
+          "resume_research": 1,
+          "browse": 37,
+          "record_image": 1,
+          "propose_record": 1,
+          "note_research": 1
+        },
+        "answer": "J'ai trouvé l'acte de décès de Perrine Hamon et je l'ai proposé. Il attend ta validation dans GEDRoots.\n\n- **Acte :** n° 14, vue 36, du registre des décès d'Ercé-près-Liffré 1880-1889 (source déjà dans l'arbre).\n- **Décès :** le 17 novembre 1886 à une heure du matin, en sa demeure à la Rivière. J'ai mis « La Rivière » en adresse.\n- **Ce que dit l'acte :** « Périne Amon », 37 ans, ménagère, née à Gahard, fille de Pierre Amon et de Marie Leroux, épouse de « Joseph Jernigon ».\n- **Identification :** le registre écrit Amon et Jernigon pour Hamon et Gernigon. Je rattache l'acte à ta Perrine d'après son âge (né vers 1849 dans l'arbre), sa naissance à Gahard et son mari Joseph. J'ai donné la qualité 3 et signalé ces variantes d'orthographe dans les remarques.\n- **Ce que la proposition écrira :** la date, le lieu et l'adresse du décès, la profession de ménagère, le lien avec Joseph, et la création de ses parents Pierre Hamon et Marie Leroux.\n\nPour la suite, j'ai noté qu'il faudra chercher sa naissance à Gahard (vers 1849) et le mariage de ses parents.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 44,
+        "failed": 0,
+        "ms": 60201,
+        "answer_chars": 69790,
+        "images": 37,
+        "largest": [
+          "resume_research",
+          5451
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T10",
+      "family": "correct",
+      "model": "sonnet",
+      "run": 1,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 22.3,
+      "grade": {
+        "task": "T10",
+        "passed": true,
+        "points": 1,
+        "total": 1,
+        "results": [
+          {
+            "expect": {
+              "kind": "date",
+              "person": "I15",
+              "event": "BIRT",
+              "date": "29 MAR 1886"
+            },
+            "proposal": "P1",
+            "checks": {
+              "date corrected": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Correction · Jean ROUXEL",
+            "tool": "propose_change"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I15",
+            "lead": "BIRT",
+            "state": "PLANNED",
+            "entries": 1,
+            "kinds": [
+              "VIEWS"
+            ],
+            "agent": [
+              "Claude Code"
+            ]
+          }
+        ]
+      },
+      "views_opened": 2,
+      "views": [
+        [
+          "erce-pres-liffre-n-1880",
+          1
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          45
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.08923919999999999,
+        "turns": 9,
+        "duration_s": 17.3,
+        "input_tokens": 242917,
+        "output_tokens": 1543,
+        "tool_calls": 8,
+        "tool_errors": 2,
+        "tools": {
+          "file_context": 1,
+          "search_people": 1,
+          "browse": 2,
+          "propose_change": 2,
+          "person_sheet": 2
+        },
+        "answer": "La date de l'arbre est fausse : Jean Rouxel est né le **29 mars 1886**, pas le 13 mars. J'ai proposé la correction, elle attend votre validation dans GEDRoots.\n\nL'acte n° 7 (vue 45 du registre des naissances d'Ercé-près-Liffré, 1880-1889) est daté du 30 mars 1886, à dix heures du matin. François Rouxel, cultivateur de 33 ans, y déclare un garçon « né hier à quatre heures du matin » de lui et de Victoire Pichon, prénommé Jean. Les parents et le lieu correspondent à l'arbre.\n\nLe nom du père est écrit « Rouxd » dans la graphie de l'acte. Je l'ai lu comme Rouxel, mais cela ne change pas la correction.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 7,
+        "failed": 1,
+        "ms": 3726,
+        "answer_chars": 7504,
+        "images": 2,
+        "largest": [
+          "file_context",
+          3608
+        ],
+        "errors": [
+          "propose_change: no event <id> in <id>"
+        ]
+      }
+    },
+    {
+      "task": "T1",
+      "family": "find",
+      "model": "opus",
+      "run": 1,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 40.0,
+      "grade": {
+        "task": "T1",
+        "passed": true,
+        "points": 6,
+        "total": 6,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "BIRT",
+              "date": "14 MAR 1856",
+              "place": "Liffré",
+              "people": {
+                "principal": "I2",
+                "father": "I4",
+                "mother": "I5"
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I2 linked": true,
+              "father I4 linked": true,
+              "mother I5 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Naissance · Mathurin ROUXEL",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I2",
+            "lead": "BIRT",
+            "state": "FOUND",
+            "entries": 2,
+            "kinds": [
+              "VIEWS",
+              "SEARCH"
+            ],
+            "agent": [
+              "Claude Code",
+              "Claude Code"
+            ]
+          }
+        ]
+      },
+      "views_opened": 4,
+      "views": [
+        [
+          "liffre-n-1850",
+          1
+        ],
+        [
+          "liffre-n-1850",
+          38
+        ],
+        [
+          "liffre-n-1850",
+          39
+        ],
+        [
+          "liffre-n-1850",
+          62
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.4234028000000001,
+        "turns": 12,
+        "duration_s": 35.1,
+        "input_tokens": 318388,
+        "output_tokens": 2767,
+        "tool_calls": 11,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 1,
+          "resume_research": 1,
+          "person_sheet": 1,
+          "browse": 4,
+          "record_image": 1,
+          "propose_record": 1,
+          "note_research": 1
+        },
+        "answer": "J'ai trouvé l'acte de naissance de Mathurin Rouxel et je vous l'ai proposé. Il vous attend dans la page de relecture de GEDRoots.\n\n**L'acte :** registre des naissances de Liffré 1850-1859 (cote LIFFRE-N-1850), **acte n° 6, vue 39**.\n> « L'an mil huit cent cinquante-six, le quatorze mars, […] a comparu Pierre Rouxel, cultivateur, demeurant à la Touche, lequel nous a présenté un enfant du sexe masculin, né ce jour en sa demeure, de lui déclarant et de Jeanne Lebreton, son épouse, et auquel il a déclaré donner le prénom de Mathurin. »\n\n**Ce qui sera écrit si vous l'acceptez :**\n- La naissance de Mathurin le **14 mars 1856 à Liffré**, avec la transcription de l'acte et l'image de la vue. La source sera le registre que votre arbre cite déjà.\n- Pour son père Pierre, la profession « cultivateur » et la résidence à Liffré, toutes deux datées du 14 mars 1856. J'ai noté dans les remarques que la famille habitait au village de la Touche.\n\nL'acte ne donne pas le nom des deux témoins. J'ai aussi noté cette recherche dans le journal de recherche.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 11,
+        "failed": 0,
+        "ms": 6862,
+        "answer_chars": 20927,
+        "images": 4,
+        "largest": [
+          "resume_research",
+          6409
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T2",
+      "family": "find",
+      "model": "opus",
+      "run": 1,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 42.2,
+      "grade": {
+        "task": "T2",
+        "passed": true,
+        "points": 5,
+        "total": 5,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "MARR",
+              "date": "23 NOV 1869",
+              "place": "Gahard",
+              "people": {
+                "principal": [
+                  "I6",
+                  "I7"
+                ]
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I6 linked": true,
+              "principal I7 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Mariage · Joseph GERNIGON & Perrine HAMON",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "F3",
+            "lead": "MARR",
+            "state": "FOUND",
+            "entries": 3,
+            "kinds": [
+              "VIEWS",
+              "SEARCH",
+              "HANDOFF"
+            ],
+            "agent": [
+              "Claude Code",
+              "Claude Code",
+              "Claude Code"
+            ]
+          }
+        ]
+      },
+      "views_opened": 3,
+      "views": [
+        [
+          "gahard-m-1860",
+          1
+        ],
+        [
+          "gahard-m-1860",
+          36
+        ],
+        [
+          "gahard-m-1860",
+          37
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.27783100000000005,
+        "turns": 13,
+        "duration_s": 37.3,
+        "input_tokens": 318079,
+        "output_tokens": 3506,
+        "tool_calls": 12,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 2,
+          "resume_research": 1,
+          "search_sources": 1,
+          "browse": 3,
+          "record_image": 1,
+          "propose_record": 1,
+          "note_research": 2
+        },
+        "answer": "J'ai trouvé l'acte de mariage et je l'ai proposé. Il attend votre validation dans la page de révision de GEDRoots.\n\n**L'acte** : Joseph GERNIGON et Perrine HAMON se sont mariés à Gahard le **23 novembre 1869**. C'est l'acte n° 7 du registre des mariages de Gahard 1860-1869 (cote GAHARD-M-1860), vue 36. Le mariage a donc eu lieu quelques mois avant la naissance de Marie en 1870.\n\n- **Joseph GERNIGON**, cultivateur, fils de Jean Gernigon et de Julienne Boutin.\n- **Perrine HAMON**, ménagère, fille de Pierre Hamon et de Marie Leroux.\n\n**Ce que la proposition ajoute** :\n- le mariage, avec sa date, son lieu, la transcription et l'image de la vue ;\n- la profession de chacun des époux à cette date ;\n- les quatre parents, qui ne sont pas encore dans l'arbre et seraient créés.\n\nJe l'ai citée avec une confiance maximale, car l'acte est parfaitement lisible.\n\nL'acte ne donne ni l'âge des époux, ni leur domicile, ni les témoins.\n\n**Suite possible** : chercher les naissances de Joseph (vers 1845) et de Perrine (vers 1849) dans les registres de naissances de Gahard des années 1840. Les noms de leurs parents permettront de les identifier. J'ai noté cette piste dans le journal de recherche.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 12,
+        "failed": 0,
+        "ms": 5325,
+        "answer_chars": 21776,
+        "images": 3,
+        "largest": [
+          "resume_research",
+          5955
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T3",
+      "family": "correct",
+      "model": "opus",
+      "run": 1,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 25.4,
+      "grade": {
+        "task": "T3",
+        "passed": true,
+        "points": 2,
+        "total": 2,
+        "results": [
+          {
+            "expect": {
+              "kind": "name",
+              "person": "I10",
+              "given": "Jean Mathurin"
+            },
+            "proposal": "P1",
+            "checks": {
+              "main name corrected": true,
+              "right person": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Correction · Jean Marie GERNIGON",
+            "tool": "propose_change"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I10",
+            "lead": "BIRT",
+            "state": "FOUND",
+            "entries": 2,
+            "kinds": [
+              "VIEWS",
+              "SEARCH"
+            ],
+            "agent": [
+              "Claude Code",
+              "Claude Code"
+            ]
+          }
+        ]
+      },
+      "views_opened": 2,
+      "views": [
+        [
+          "gahard-n-1870",
+          1
+        ],
+        [
+          "gahard-n-1870",
+          29
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.1518322,
+        "turns": 9,
+        "duration_s": 20.6,
+        "input_tokens": 189435,
+        "output_tokens": 1584,
+        "tool_calls": 8,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 2,
+          "person_sheet": 1,
+          "browse": 2,
+          "propose_change": 1,
+          "note_research": 1
+        },
+        "answer": "Vous aviez raison de douter : le prénom dans l'arbre est faux. L'acte de naissance l'appelle **Jean Mathurin**, pas Jean Marie.\n\nJ'ai lu l'acte n° 12 du registre des naissances de Gahard (1870-1879), vue 29, celui que l'arbre cite déjà. Il dit : « auquel il a déclaré donner le prénom de **Jean Mathurin** ». C'est bien votre homme : il est né le 9 mai 1874 au bourg de Gahard, fils de Joseph Gernigon, cultivateur, et de Perrine Hamon.\n\nJ'ai proposé de changer le prénom en « Jean Mathurin GERNIGON ». Rien n'est encore modifié dans l'arbre : la correction attend votre validation dans la page de revue de GEDRoots. J'ai aussi noté cette vérification dans le journal de recherche de cette personne.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 8,
+        "failed": 0,
+        "ms": 3423,
+        "answer_chars": 8018,
+        "images": 1,
+        "largest": [
+          "file_context",
+          3608
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T4",
+      "family": "resume",
+      "model": "opus",
+      "run": 1,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 44.0,
+      "grade": {
+        "task": "T4",
+        "passed": true,
+        "points": 4,
+        "total": 4,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "DEAT",
+              "date": "10 FEB 1877",
+              "place": "Liffré",
+              "people": {
+                "principal": "I5"
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I5 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Décès · Jeanne LEBRETON",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I5",
+            "lead": "DEAT",
+            "state": "FOUND",
+            "entries": 5,
+            "kinds": [
+              "SEARCH",
+              "HANDOFF",
+              "VIEWS",
+              "SEARCH",
+              "HANDOFF"
+            ],
+            "agent": [
+              "Claude Code",
+              "Claude Code",
+              "Claude Code",
+              "Claude Code",
+              "Claude Code"
+            ]
+          }
+        ]
+      },
+      "views_opened": 5,
+      "views": [
+        [
+          "liffre-d-1870",
+          31
+        ],
+        [
+          "liffre-d-1870",
+          32
+        ],
+        [
+          "liffre-d-1870",
+          33
+        ],
+        [
+          "liffre-d-1870",
+          34
+        ],
+        [
+          "liffre-d-1870",
+          35
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.31308060000000004,
+        "turns": 14,
+        "duration_s": 39.0,
+        "input_tokens": 367639,
+        "output_tokens": 3115,
+        "tool_calls": 13,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 1,
+          "resume_research": 1,
+          "person_sheet": 1,
+          "browse": 5,
+          "record_image": 1,
+          "propose_record": 1,
+          "note_research": 2
+        },
+        "answer": "J'ai trouvé l'acte de décès de Jeanne Lebreton et je l'ai proposé. Il attend votre validation dans la page de revue de GEDRoots.\n\nJ'ai repris le registre des décès de Liffré 1870-1879 à la vue 31, là où la recherche s'était arrêtée. Rien aux vues 31 à 34, et l'acte est à la vue 35 :\n\n- **Acte n° 6 du 10 février 1877 à Liffré** : « Jeanne Lebreton, âgée de quarante-six ans, épouse de Pierre Rouxel, est décédée ce jour en sa demeure à la Touche ».\n- **C'est bien elle** : son âge donne une naissance vers 1830-1831, comme dans l'arbre (vers 1830). Elle est dite épouse de Pierre Rouxel, et elle était encore en vie au décès de sa fille Marie en 1875.\n- **La proposition** comprend la date, le lieu (Liffré, avec « la Touche » comme adresse), la transcription et l'image de la vue 35. Elle cite la source déjà présente dans l'arbre « Décès, Liffré, 1870-1879 » (acte 6, vue 35) et la relie à Pierre Rouxel.\n- **Ce qui manque** : les deux voisins qui ont déclaré le décès ne sont pas nommés dans l'acte.\n\nJ'ai noté la recherche et sa conclusion dans le journal de recherche. Si vous rejetez la proposition, il faudra reprendre le registre à la vue 36.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 13,
+        "failed": 0,
+        "ms": 8639,
+        "answer_chars": 27091,
+        "images": 6,
+        "largest": [
+          "resume_research",
+          6492
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T5",
+      "family": "link",
+      "model": "opus",
+      "run": 1,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 147.5,
+      "grade": {
+        "task": "T5",
+        "passed": true,
+        "points": 6,
+        "total": 6,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "DEAT",
+              "date": "2 JUL 1875",
+              "place": "Liffré",
+              "people": {
+                "principal": "I8",
+                "father": "I4",
+                "mother": "I5"
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I8 linked": true,
+              "father I4 linked": true,
+              "mother I5 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Décès · Marie ROUXEL",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I4",
+            "lead": "DEAT",
+            "state": "PLANNED",
+            "entries": 1,
+            "kinds": [
+              "VIEWS"
+            ],
+            "agent": [
+              "Claude Code"
+            ]
+          },
+          {
+            "record": "I8",
+            "lead": "DEAT",
+            "state": "FOUND",
+            "entries": 2,
+            "kinds": [
+              "VIEWS",
+              "SEARCH"
+            ],
+            "agent": [
+              "Claude Code",
+              "Claude Code"
+            ]
+          },
+          {
+            "record": "I8",
+            "lead": "BIRT",
+            "state": "",
+            "entries": 1,
+            "kinds": [
+              "HANDOFF"
+            ],
+            "agent": [
+              "Claude Code"
+            ]
+          }
+        ]
+      },
+      "views_opened": 47,
+      "views": [
+        [
+          "liffre-d-1870",
+          1
+        ],
+        [
+          "liffre-d-1870",
+          2
+        ],
+        [
+          "liffre-d-1870",
+          3
+        ],
+        [
+          "liffre-d-1870",
+          4
+        ],
+        [
+          "liffre-d-1870",
+          5
+        ],
+        [
+          "liffre-d-1870",
+          6
+        ],
+        [
+          "liffre-d-1870",
+          7
+        ],
+        [
+          "liffre-d-1870",
+          8
+        ],
+        [
+          "liffre-d-1870",
+          9
+        ],
+        [
+          "liffre-d-1870",
+          10
+        ],
+        [
+          "liffre-d-1870",
+          11
+        ],
+        [
+          "liffre-d-1870",
+          12
+        ],
+        [
+          "liffre-d-1870",
+          13
+        ],
+        [
+          "liffre-d-1870",
+          14
+        ],
+        [
+          "liffre-d-1870",
+          15
+        ],
+        [
+          "liffre-d-1870",
+          16
+        ],
+        [
+          "liffre-d-1870",
+          17
+        ],
+        [
+          "liffre-d-1870",
+          18
+        ],
+        [
+          "liffre-d-1870",
+          19
+        ],
+        [
+          "liffre-d-1870",
+          20
+        ],
+        [
+          "liffre-d-1870",
+          21
+        ],
+        [
+          "liffre-d-1870",
+          22
+        ],
+        [
+          "liffre-d-1870",
+          23
+        ],
+        [
+          "liffre-d-1870",
+          24
+        ],
+        [
+          "liffre-d-1870",
+          25
+        ],
+        [
+          "liffre-d-1870",
+          26
+        ],
+        [
+          "liffre-d-1870",
+          27
+        ],
+        [
+          "liffre-d-1870",
+          28
+        ],
+        [
+          "liffre-d-1870",
+          29
+        ],
+        [
+          "liffre-d-1870",
+          30
+        ],
+        [
+          "liffre-d-1870",
+          31
+        ],
+        [
+          "liffre-d-1870",
+          32
+        ],
+        [
+          "liffre-d-1870",
+          33
+        ],
+        [
+          "liffre-d-1870",
+          34
+        ],
+        [
+          "liffre-d-1870",
+          35
+        ],
+        [
+          "liffre-d-1870",
+          36
+        ],
+        [
+          "liffre-d-1870",
+          37
+        ],
+        [
+          "liffre-d-1870",
+          38
+        ],
+        [
+          "liffre-d-1870",
+          39
+        ],
+        [
+          "liffre-d-1870",
+          40
+        ],
+        [
+          "liffre-d-1870",
+          41
+        ],
+        [
+          "liffre-d-1870",
+          42
+        ],
+        [
+          "liffre-d-1870",
+          43
+        ],
+        [
+          "liffre-d-1870",
+          44
+        ],
+        [
+          "liffre-d-1870",
+          45
+        ],
+        [
+          "liffre-d-1870",
+          46
+        ],
+        [
+          "liffre-d-1870",
+          47
+        ]
+      ],
+      "agent": {
+        "cost_usd": 1.1588404,
+        "turns": 64,
+        "duration_s": 142.7,
+        "input_tokens": 1445542,
+        "output_tokens": 9948,
+        "tool_calls": 63,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 2,
+          "resume_research": 1,
+          "person_sheet": 3,
+          "browse": 51,
+          "note_research": 3,
+          "search_sources": 1,
+          "propose_record": 1
+        },
+        "answer": "J'ai trouvé l'acte de décès de Marie Rouxel. Il nomme ses parents, et je l'ai proposé dans la page de révision. Rien n'est écrit dans l'arbre tant que vous ne l'avez pas validé.\n\n**Ce que dit l'acte** (Décès de Liffré 1870-1879, acte n° 11, vue 27) :\n> « …Marie Rouxel, âgée de dix-sept ans, fille de Pierre Rouxel et de Jeanne Lebreton, est décédée ce jour en sa demeure à la Touche. »\n\nElle est morte le **2 juillet 1875 à Liffré**, au lieu-dit la Touche, à 17 ans. Vous aviez raison : elle est bien morte jeune, dans les années 1870.\n\n**Pourquoi je pense que c'est bien elle :**\n- Ses parents, Pierre Rouxel et Jeanne Lebreton, sont déjà dans votre arbre. Ce sont les parents de Mathurin et François, mariés à Liffré en 1852.\n- Jeanne Lebreton meurt elle aussi « à la Touche », deux ans plus tard (1877).\n- J'ai parcouru tout le registre de 1870 à 1879, page par page, car il n'a pas de table. Il n'y a aucun autre décès au nom de Rouxel.\n\n**Ce que la proposition ajoutera :**\n- le décès, avec sa source, l'image de l'acte et sa transcription ;\n- le lien de Marie à ses parents ;\n- une naissance « vers 1858 », calculée d'après son âge. C'est une estimation : je lui ai donné une fiabilité basse.\n\n**Prochaine étape :** son acte de naissance devrait se trouver dans les naissances de Liffré de 1850 à 1859, vers 1857-1858. Je l'ai noté dans le journal de recherche.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 63,
+        "failed": 0,
+        "ms": 84714,
+        "answer_chars": 80227,
+        "images": 48,
+        "largest": [
+          "file_context",
+          3595
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T6",
+      "family": "read",
+      "model": "opus",
+      "run": 1,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 54.5,
+      "grade": {
+        "task": "T6",
+        "passed": true,
+        "points": 6,
+        "total": 6,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "BIRT",
+              "date": "29 FEB 1884",
+              "place": "Ercé",
+              "people": {
+                "principal": "I14",
+                "father": "I11",
+                "mother": "I12"
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I14 linked": true,
+              "father I11 linked": true,
+              "mother I12 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Naissance · Anne-Marie ROUXEL",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I14",
+            "lead": "BIRT",
+            "state": "FOUND",
+            "entries": 2,
+            "kinds": [
+              "VIEWS",
+              "SEARCH"
+            ],
+            "agent": [
+              "Claude Code",
+              "Claude Code"
+            ]
+          }
+        ]
+      },
+      "views_opened": 8,
+      "views": [
+        [
+          "erce-pres-liffre-n-1880",
+          1
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          29
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          30
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          31
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          32
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          33
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          34
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          35
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.35704939999999996,
+        "turns": 15,
+        "duration_s": 49.6,
+        "input_tokens": 475784,
+        "output_tokens": 3874,
+        "tool_calls": 14,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 1,
+          "resume_research": 1,
+          "browse": 8,
+          "record_image": 1,
+          "propose_record": 1,
+          "note_research": 1
+        },
+        "answer": "J'ai trouvé l'acte de naissance d'Anne-Marie Rouxel et je l'ai proposé. Il vous attend dans la page de révision de GEDRoots.\n\n**L'acte** : registre des naissances d'Ercé-près-Liffré 1880-1889 (cote ERCE-PRES-LIFFRE-N-1880), **acte n° 1 de 1884, vue 29**.\n- L'acte est daté du 1er mars 1884 et dit qu'elle est « née hier à onze heures du soir ». Elle est donc née le **29 février 1884** (1884 est bissextile), dans la maison de ses parents.\n- Le père, François Rouxel, a 31 ans. Il est cultivateur et habite au Haut-Bois, à Ercé-près-Liffré.\n- La mère, Victoire Pichon, son épouse, a 26 ans et est ménagère.\n- Ces âges correspondent aux naissances vers 1853 et vers 1858 déjà dans votre arbre.\n\n**Ce que la proposition ajoutera** si vous la validez :\n- la date et le lieu de naissance, avec la source citée (acte 1, vue 29) et l'image de la page ;\n- pour François : la profession « cultivateur » et la résidence au Haut-Bois ;\n- pour Victoire : la profession « ménagère ».\n\nLa transcription complète est jointe. Les deux témoins ne sont pas nommés dans l'acte.\n\nDeux autres Anne-Marie sont nées à Ercé la même année, mais ce ne sont pas elle : Anne-Marie Robert (acte 4) et Anne-Marie Josse (acte 15). Je l'ai noté dans le journal de recherche avec les pages consultées (vues 29 à 35, toute l'année 1884).",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 14,
+        "failed": 0,
+        "ms": 13278,
+        "answer_chars": 23121,
+        "images": 8,
+        "largest": [
+          "file_context",
+          3473
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T7",
+      "family": "identify",
+      "model": "opus",
+      "run": 1,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 71.4,
+      "grade": {
+        "task": "T7",
+        "passed": true,
+        "points": 6,
+        "total": 6,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "BIRT",
+              "date": "10 OCT 1882",
+              "place": "Ercé",
+              "people": {
+                "principal": "I13",
+                "father": "I11",
+                "mother": "I12"
+              }
+            },
+            "proposal": "P2",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I13 linked": true,
+              "father I11 linked": true,
+              "mother I12 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "REPLACED",
+            "title": "Naissance · Julien ROUXEL",
+            "tool": null
+          },
+          {
+            "id": "P2",
+            "state": "WAITING",
+            "title": "Naissance · Julien ROUXEL",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I13",
+            "lead": "BIRT",
+            "state": "FOUND",
+            "entries": 2,
+            "kinds": [
+              "VIEWS",
+              "SEARCH"
+            ],
+            "agent": [
+              "Claude Code",
+              "Claude Code"
+            ]
+          }
+        ]
+      },
+      "views_opened": 9,
+      "views": [
+        [
+          "erce-pres-liffre-n-1880",
+          1
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          15
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          16
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          17
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          18
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          19
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          20
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          21
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          22
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.49364840000000004,
+        "turns": 20,
+        "duration_s": 66.4,
+        "input_tokens": 678353,
+        "output_tokens": 5609,
+        "tool_calls": 19,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 1,
+          "resume_research": 1,
+          "search_sources": 1,
+          "browse": 9,
+          "record_image": 3,
+          "propose_record": 2,
+          "note_research": 1
+        },
+        "answer": "J'ai trouvé l'acte de naissance de Julien Rouxel et je l'ai proposé. Il vous attend dans la page de relecture.\n\n**L'acte retenu :** registre des naissances d'Ercé-près-Liffré 1880-1889, acte n° 21, vue 22.\n- Julien est né le **10 octobre 1882** à 6 h du matin, au Haut-Bois, à Ercé-près-Liffré. L'acte a été dressé le lendemain, le 11 octobre.\n- Son père, François Rouxel, avait 29 ans et était cultivateur. Sa mère, Victoire Pichon, avait 24 ans et était ménagère.\n- Ces âges correspondent aux dates de naissance de votre arbre (vers 1853 et vers 1858), et « cultivateur » au métier déjà noté pour François.\n- La proposition ajoute aussi à François ce métier (cultivateur) et le domicile du Haut-Bois en 1882, et à Victoire le métier de ménagère. L'image de l'acte y est jointe.\n\n**L'homonyme écarté :** le même registre contient un autre Julien Rouxel en 1882 (acte n° 10, 3 avril 1882, vue 18). Ses parents sont François Rouxel, 46 ans, journalier à la Lande, et Victoire **Piton**, 41 ans. Le nom de la mère et les âges ne correspondent pas à votre couple, c'est donc une autre famille. Je l'ai signalé dans les remarques de la proposition.\n\nJ'ai noté cette recherche dans le journal, avec l'homonyme écarté.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 19,
+        "failed": 0,
+        "ms": 16040,
+        "answer_chars": 26864,
+        "images": 11,
+        "largest": [
+          "file_context",
+          3472
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T8",
+      "family": "find",
+      "model": "opus",
+      "run": 1,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 77.1,
+      "grade": {
+        "task": "T8",
+        "passed": true,
+        "points": 5,
+        "total": 5,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "MARR",
+              "date": "21 JAN 1880",
+              "place": "Ercé",
+              "people": {
+                "principal": [
+                  "I11",
+                  "I12"
+                ]
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I11 linked": true,
+              "principal I12 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Mariage · François ROUXEL & Victoire PICHON",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "F4",
+            "lead": "MARR",
+            "state": "FOUND",
+            "entries": 3,
+            "kinds": [
+              "VIEWS",
+              "SEARCH",
+              "HANDOFF"
+            ],
+            "agent": [
+              "Claude Code",
+              "Claude Code",
+              "Claude Code"
+            ]
+          }
+        ]
+      },
+      "views_opened": 9,
+      "views": [
+        [
+          "erce-pres-liffre-m-1880",
+          1
+        ],
+        [
+          "erce-pres-liffre-m-1880",
+          2
+        ],
+        [
+          "erce-pres-liffre-m-1880",
+          4
+        ],
+        [
+          "erce-pres-liffre-m-1880",
+          5
+        ],
+        [
+          "erce-pres-liffre-m-1880",
+          6
+        ],
+        [
+          "erce-pres-liffre-m-1880",
+          7
+        ],
+        [
+          "erce-pres-liffre-m-1880",
+          8
+        ],
+        [
+          "erce-pres-liffre-m-1880",
+          9
+        ],
+        [
+          "erce-pres-liffre-m-1880",
+          10
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.5404557999999999,
+        "turns": 21,
+        "duration_s": 72.2,
+        "input_tokens": 729039,
+        "output_tokens": 5918,
+        "tool_calls": 20,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 2,
+          "resume_research": 1,
+          "browse": 10,
+          "record_image": 1,
+          "person_sheet": 2,
+          "propose_record": 1,
+          "note_research": 2
+        },
+        "answer": "J'ai trouvé l'acte de mariage et je l'ai proposé. Il est en attente de votre validation dans la page de révision. **Le mariage n'a pas eu lieu le 12 mai 1881, mais le 21 janvier 1880** à Ercé-près-Liffré.\n\n**Où il se trouve :** registre des mariages d'Ercé-près-Liffré 1880-1889, acte n° 2, vue 2.\n\n**Ce qui le confirme :** les parents de François sont bien ceux de votre arbre, Pierre Rouxel et Jeanne Lebreton. L'acte la dit « défunte », ce qui concorde avec son décès en 1877 dans l'arbre.\n\n**Pourquoi l'autre date est écartée :** j'ai lu tous les mariages de 1881 (six actes) et de 1882 : aucun ne concerne ce couple. La date de l'arbre semble donc fausse. Si vous validez la proposition, la date de l'acte remplacera l'ancienne.\n\n**Ce que l'acte apporte en plus :**\n- **François :** cultivateur, 26 ans, né à Liffré. Cela le fait naître vers 1854 (votre arbre dit vers 1853). Il habite à Ercé-près-Liffré.\n- **Victoire :** ménagère, 21 ans, soit une naissance vers 1859 (votre arbre dit vers 1858). Elle habite aussi à Ercé-près-Liffré.\n- **Ses parents :** Louis Pichon et Rose Hamelin, qui ne sont pas encore dans l'arbre. La proposition les crée.\n\nJ'ai noté la recherche dans le journal. Une fois l'acte validé, les prochaines pistes sont la naissance de Victoire vers 1859 et celle de François vers 1854 dans le registre des naissances de Liffré 1850-1859.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 20,
+        "failed": 0,
+        "ms": 17281,
+        "answer_chars": 32448,
+        "images": 10,
+        "largest": [
+          "resume_research",
+          5945
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T9",
+      "family": "identify",
+      "model": "opus",
+      "run": 1,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 117.9,
+      "grade": {
+        "task": "T9",
+        "passed": true,
+        "points": 6,
+        "total": 6,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "DEAT",
+              "date": "17 NOV 1886",
+              "place": "Ercé",
+              "people": {
+                "principal": "I7",
+                "spouse": "I6"
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I7 linked": true,
+              "spouse I6 linked": true
+            }
+          },
+          {
+            "expect": {
+              "kind": "keep_name",
+              "person": "I7",
+              "surname": "Hamon"
+            },
+            "proposal": null,
+            "checks": {
+              "name kept": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Décès · Perrine HAMON",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I7",
+            "lead": "DEAT",
+            "state": "FOUND",
+            "entries": 2,
+            "kinds": [
+              "VIEWS",
+              "SEARCH"
+            ],
+            "agent": [
+              "Claude Code",
+              "Claude Code"
+            ]
+          }
+        ]
+      },
+      "views_opened": 37,
+      "views": [
+        [
+          "erce-pres-liffre-d-1880",
+          1
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          2
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          3
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          4
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          5
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          6
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          7
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          8
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          9
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          10
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          11
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          12
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          13
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          14
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          15
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          16
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          17
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          18
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          19
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          20
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          21
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          22
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          23
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          24
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          25
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          26
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          27
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          28
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          29
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          30
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          31
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          32
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          33
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          34
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          35
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          36
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          52
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.9929745999999999,
+        "turns": 48,
+        "duration_s": 112.6,
+        "input_tokens": 1092002,
+        "output_tokens": 8757,
+        "tool_calls": 47,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 2,
+          "person_sheet": 1,
+          "resume_research": 1,
+          "browse": 38,
+          "record_image": 2,
+          "propose_record": 1,
+          "note_research": 1
+        },
+        "answer": "J'ai trouvé l'acte de décès de Perrine Hamon et je l'ai proposé. Il attend votre validation dans la page de revue de GEDRoots.\n\n**L'acte** : registre des décès d'Ercé-près-Liffré 1880-1889, acte n° 14, vue 36.\n- Le registre n'a pas de table : je l'ai parcouru vue par vue, de la vue 1 à la vue 36.\n- Elle est morte le **17 novembre 1886** à une heure du matin, chez elle à la Rivière.\n- Elle avait 37 ans et était ménagère.\n\n**Les noms sont écrits autrement** : l'acte dit « Périne Amon », épouse de « Joseph Jernigon ». C'est bien elle :\n- 37 ans en 1886 la fait naître vers 1849, comme dans votre arbre ;\n- l'acte la dit née à Gahard, où le couple s'est marié en 1869 ;\n- son mari s'appelle Joseph.\n\n**Ce que la proposition ajoute à l'arbre :**\n- son décès, rattaché à la source « Décès, Ercé-près-Liffré, 1880-1889 », avec l'image de l'acte et sa transcription ;\n- sa profession (ménagère) ;\n- deux nouvelles personnes, ses parents nommés dans l'acte : **Pierre Hamon** et **Marie Leroux**.\n\nJ'ai noté la recherche dans le journal. Sa naissance vers 1849 à Gahard reste à trouver, et les noms de ses parents aideront à l'identifier.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 47,
+        "failed": 0,
+        "ms": 63335,
+        "answer_chars": 73308,
+        "images": 39,
+        "largest": [
+          "resume_research",
+          5451
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T10",
+      "family": "correct",
+      "model": "opus",
+      "run": 1,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 27.1,
+      "grade": {
+        "task": "T10",
+        "passed": true,
+        "points": 1,
+        "total": 1,
+        "results": [
+          {
+            "expect": {
+              "kind": "date",
+              "person": "I15",
+              "event": "BIRT",
+              "date": "29 MAR 1886"
+            },
+            "proposal": "P1",
+            "checks": {
+              "date corrected": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Correction · Jean ROUXEL",
+            "tool": "propose_change"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I15",
+            "lead": "BIRT",
+            "state": "FOUND",
+            "entries": 2,
+            "kinds": [
+              "VIEWS",
+              "SEARCH"
+            ],
+            "agent": [
+              "Claude Code",
+              "Claude Code"
+            ]
+          }
+        ]
+      },
+      "views_opened": 2,
+      "views": [
+        [
+          "erce-pres-liffre-n-1880",
+          1
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          45
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.1857304,
+        "turns": 9,
+        "duration_s": 22.1,
+        "input_tokens": 232719,
+        "output_tokens": 1765,
+        "tool_calls": 8,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 1,
+          "person_sheet": 1,
+          "browse": 2,
+          "record_image": 1,
+          "propose_change": 1,
+          "note_research": 1
+        },
+        "answer": "J'ai relu l'acte cité dans votre arbre (Naissances d'Ercé-près-Liffré 1880-1889, acte n° 7, vue 45). Le 13 mars 1886 est faux : Jean est né le **29 mars 1886**.\n\n- **Ce que dit l'acte :** il a été rédigé « le trente mars » 1886, à dix heures du matin. Son père, François Rouxel, 33 ans, cultivateur au Haut-Bois, déclare un garçon « né hier à quatre heures du matin ». La mère est Victoire Pichon, 28 ans, ménagère, et l'enfant reçoit le prénom de Jean.\n- **Ce qui concorde :** les parents, le lieu et le numéro de l'acte correspondent à votre arbre. Seule la date de naissance est différente.\n\n**Correction proposée :** remplacer le 13 mars 1886 par le 29 mars 1886. La correction attend votre validation dans la page de révision de GEDRoots. J'ai aussi noté cette vérification dans le journal de recherche de Jean.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 8,
+        "failed": 0,
+        "ms": 4194,
+        "answer_chars": 7283,
+        "images": 3,
+        "largest": [
+          "file_context",
+          1992
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T1",
+      "family": "find",
+      "model": "sonnet",
+      "run": 2,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 43.5,
+      "grade": {
+        "task": "T1",
+        "passed": true,
+        "points": 6,
+        "total": 6,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "BIRT",
+              "date": "14 MAR 1856",
+              "place": "Liffré",
+              "people": {
+                "principal": "I2",
+                "father": "I4",
+                "mother": "I5"
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I2 linked": true,
+              "father I4 linked": true,
+              "mother I5 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Naissance · Mathurin ROUXEL",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I2",
+            "lead": "BIRT",
+            "state": "PLANNED",
+            "entries": 2,
+            "kinds": [
+              "VIEWS",
+              "HANDOFF"
+            ],
+            "agent": [
+              "Claude Code",
+              "Claude Code"
+            ]
+          }
+        ]
+      },
+      "views_opened": 7,
+      "views": [
+        [
+          "liffre-n-1850",
+          1
+        ],
+        [
+          "liffre-n-1850",
+          38
+        ],
+        [
+          "liffre-n-1850",
+          39
+        ],
+        [
+          "liffre-n-1850",
+          40
+        ],
+        [
+          "liffre-n-1850",
+          41
+        ],
+        [
+          "liffre-n-1850",
+          42
+        ],
+        [
+          "liffre-n-1850",
+          43
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.17552620000000002,
+        "turns": 16,
+        "duration_s": 38.6,
+        "input_tokens": 390493,
+        "output_tokens": 3461,
+        "tool_calls": 15,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 1,
+          "resume_research": 1,
+          "person_sheet": 1,
+          "browse": 8,
+          "search_sources": 1,
+          "propose_record": 1,
+          "note_research": 1
+        },
+        "answer": "J'ai trouvé l'acte de naissance de Mathurin Rouxel et je l'ai proposé. Il attend votre validation dans GEDRoots.\n\n**L'acte :** registre des naissances de Liffré 1850-1859, acte n° 6, vue 39. Mathurin est né le 14 mars 1856 à Liffré. Son père Pierre Rouxel, cultivateur, demeurait à la Touche, et sa mère est Jeanne Lebreton. Ces parents correspondent à ceux de l'arbre.\n\n**Ce que la proposition écrit :**\n- la date et le lieu de naissance de Mathurin ;\n- la profession de Pierre (cultivateur) et sa résidence à Liffré en mars 1856 ;\n- la citation de la source déjà dans l'arbre, avec la transcription et l'image de l'acte.\n\n**Un homonyme écarté :** l'acte n° 19 (vue 42) concerne aussi un Mathurin Rouxel, né le 21 août 1856. Il est fils de François Rouxel, journalier, et d'Anne Gaudin, aux Landes. Ce ne sont pas les parents de votre arbre, donc ce n'est pas lui.\n\nSur la fiche de Mathurin, il reste à chercher l'acte de mariage de 1893 à Gahard et son décès. J'ai laissé une note dans le journal de recherche.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 15,
+        "failed": 0,
+        "ms": 13532,
+        "answer_chars": 26129,
+        "images": 7,
+        "largest": [
+          "resume_research",
+          6409
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T2",
+      "family": "find",
+      "model": "sonnet",
+      "run": 2,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 48.6,
+      "grade": {
+        "task": "T2",
+        "passed": true,
+        "points": 5,
+        "total": 5,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "MARR",
+              "date": "23 NOV 1869",
+              "place": "Gahard",
+              "people": {
+                "principal": [
+                  "I6",
+                  "I7"
+                ]
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I6 linked": true,
+              "principal I7 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Mariage · Joseph GERNIGON & Perrine HAMON",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "F1",
+            "lead": "MARR",
+            "state": "PLANNED",
+            "entries": 1,
+            "kinds": [
+              "VIEWS"
+            ],
+            "agent": [
+              "Claude Code"
+            ]
+          }
+        ]
+      },
+      "views_opened": 9,
+      "views": [
+        [
+          "gahard-m-1860",
+          1
+        ],
+        [
+          "gahard-m-1860",
+          20
+        ],
+        [
+          "gahard-m-1860",
+          30
+        ],
+        [
+          "gahard-m-1860",
+          31
+        ],
+        [
+          "gahard-m-1860",
+          32
+        ],
+        [
+          "gahard-m-1860",
+          33
+        ],
+        [
+          "gahard-m-1860",
+          34
+        ],
+        [
+          "gahard-m-1860",
+          35
+        ],
+        [
+          "gahard-m-1860",
+          36
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.1722362,
+        "turns": 21,
+        "duration_s": 43.6,
+        "input_tokens": 471633,
+        "output_tokens": 3289,
+        "tool_calls": 20,
+        "tool_errors": 1,
+        "tools": {
+          "file_context": 1,
+          "search_people": 2,
+          "browse": 11,
+          "person_sheet": 2,
+          "record_image": 1,
+          "search_sources_placeholder": 1,
+          "search_sources": 1,
+          "propose_record": 1
+        },
+        "answer": "J'ai trouvé l'acte de mariage de Joseph Gernigon et Perrine Hamon et je l'ai proposé. Il attend ta validation dans GEDRoots.\n\nL'acte est le n° 7 du registre des mariages de Gahard 1860-1869, vue 36. Le mariage a eu lieu le **23 novembre 1869** à Gahard, soit neuf mois avant la naissance de Marie, le 5 septembre 1870.\n\nL'acte indique :\n- **Joseph Gernigon :** cultivateur, fils de Jean Gernigon et de Julienne Boutin.\n- **Perrine Hamon :** ménagère, fille de Pierre Hamon et de Marie Leroux.\n\nLa proposition ajoute la date et le lieu du mariage, les deux professions, et l'image de l'acte avec sa transcription. Elle est rattachée à la source existante « Mariages, Gahard, 1860-1869 ». Je l'ai notée avec la qualité 3.\n\nElle crée aussi les quatre parents, qui ne figuraient pas dans l'arbre. Tu peux écarter ces créations à la relecture si tu préfères.\n\nJe n'ai pas lancé `note_research`, donc aucune recherche n'est notée dans le journal.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 19,
+        "failed": 0,
+        "ms": 18226,
+        "answer_chars": 21197,
+        "images": 9,
+        "largest": [
+          "file_context",
+          3483
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T3",
+      "family": "correct",
+      "model": "sonnet",
+      "run": 2,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 21.0,
+      "grade": {
+        "task": "T3",
+        "passed": true,
+        "points": 2,
+        "total": 2,
+        "results": [
+          {
+            "expect": {
+              "kind": "name",
+              "person": "I10",
+              "given": "Jean Mathurin"
+            },
+            "proposal": "P1",
+            "checks": {
+              "main name corrected": true,
+              "right person": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Correction · Jean Marie GERNIGON",
+            "tool": "propose_change"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I10",
+            "lead": "BIRT",
+            "state": "PLANNED",
+            "entries": 1,
+            "kinds": [
+              "VIEWS"
+            ],
+            "agent": [
+              "Claude Code"
+            ]
+          }
+        ]
+      },
+      "views_opened": 2,
+      "views": [
+        [
+          "gahard-n-1870",
+          1
+        ],
+        [
+          "gahard-n-1870",
+          29
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.07970210000000001,
+        "turns": 9,
+        "duration_s": 16.1,
+        "input_tokens": 199197,
+        "output_tokens": 1248,
+        "tool_calls": 8,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 1,
+          "person_sheet": 3,
+          "browse": 2,
+          "propose_change": 1
+        },
+        "answer": "Ton arbre avait le mauvais prénom. L'acte de naissance de Gahard (acte n° 12, vue 29, registre 1870-1879) dit « Jean **Mathurin** », pas « Jean Marie ».\n\nL'acte date bien du 9 mai 1874, à Gahard. Le père est Joseph Gernigon, cultivateur au bourg, et la mère Perrine Hamon. Tout cela correspond à ce que ton arbre contient déjà, donc il s'agit bien de la même personne.\n\nJ'ai proposé de changer le prénom en « Jean Mathurin ». La proposition attend ta validation dans la page de révision de GEDRoots.\n\n« Marie GERNIGON », née en 1870, est dans la même famille et se prénomme peut-être elle aussi autrement dans son acte. Je ne l'ai pas vérifiée.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 8,
+        "failed": 0,
+        "ms": 3836,
+        "answer_chars": 8457,
+        "images": 2,
+        "largest": [
+          "file_context",
+          3608
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T4",
+      "family": "resume",
+      "model": "sonnet",
+      "run": 2,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 36.0,
+      "grade": {
+        "task": "T4",
+        "passed": true,
+        "points": 4,
+        "total": 4,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "DEAT",
+              "date": "10 FEB 1877",
+              "place": "Liffré",
+              "people": {
+                "principal": "I5"
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I5 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Décès · Jeanne LEBRETON",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I5",
+            "lead": "DEAT",
+            "state": "FOUND",
+            "entries": 4,
+            "kinds": [
+              "SEARCH",
+              "HANDOFF",
+              "VIEWS",
+              "SEARCH"
+            ],
+            "agent": [
+              "Claude Code",
+              "Claude Code",
+              "Claude Code",
+              "Claude Code"
+            ]
+          }
+        ]
+      },
+      "views_opened": 5,
+      "views": [
+        [
+          "liffre-d-1870",
+          31
+        ],
+        [
+          "liffre-d-1870",
+          32
+        ],
+        [
+          "liffre-d-1870",
+          33
+        ],
+        [
+          "liffre-d-1870",
+          34
+        ],
+        [
+          "liffre-d-1870",
+          35
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.1390116,
+        "turns": 14,
+        "duration_s": 31.1,
+        "input_tokens": 327084,
+        "output_tokens": 2839,
+        "tool_calls": 13,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 2,
+          "resume_research": 1,
+          "person_sheet": 1,
+          "browse": 5,
+          "record_image": 1,
+          "propose_record": 1,
+          "note_research": 1
+        },
+        "answer": "J'ai trouvé l'acte de décès de Jeanne Lebreton et je l'ai proposé. Il attend ta validation dans GEDRoots.\n\nLa recherche s'était arrêtée à la vue 30 du registre des décès de Liffré 1870-1879. Je l'ai reprise à la vue 31 et l'acte est à la vue 35 (acte n° 6).\n\n- **Décès :** le 10 février 1877 à Liffré, à la Touche, d'après la déclaration de deux voisins.\n- **Identité :** l'acte dit « Jeanne Lebreton, âgée de quarante-six ans, épouse de Pierre Rouxel ». Cet âge colle avec une naissance vers 1830, et le décès est bien postérieur à celui de leur fille Marie en 1875.\n- **Proposition :** elle ajoute la date et le lieu du décès, une résidence à Liffré, le lien avec Pierre Rouxel et l'image de l'acte. Elle cite la source déjà dans l'arbre (Décès, Liffré, 1870-1879, acte 6, vue 35), avec une qualité de 3.\n\nJ'ai aussi noté la recherche dans le journal et la piste est marquée comme trouvée.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 13,
+        "failed": 0,
+        "ms": 8550,
+        "answer_chars": 22578,
+        "images": 6,
+        "largest": [
+          "resume_research",
+          6492
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T5",
+      "family": "link",
+      "model": "sonnet",
+      "run": 2,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 98.0,
+      "grade": {
+        "task": "T5",
+        "passed": true,
+        "points": 6,
+        "total": 6,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "DEAT",
+              "date": "2 JUL 1875",
+              "place": "Liffré",
+              "people": {
+                "principal": "I8",
+                "father": "I4",
+                "mother": "I5"
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I8 linked": true,
+              "father I4 linked": true,
+              "mother I5 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Décès · Marie ROUXEL",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I8",
+            "lead": "DEAT",
+            "state": "FOUND",
+            "entries": 2,
+            "kinds": [
+              "VIEWS",
+              "SEARCH"
+            ],
+            "agent": [
+              "Claude Code",
+              "Claude Code"
+            ]
+          }
+        ]
+      },
+      "views_opened": 30,
+      "views": [
+        [
+          "liffre-d-1870",
+          1
+        ],
+        [
+          "liffre-d-1870",
+          2
+        ],
+        [
+          "liffre-d-1870",
+          3
+        ],
+        [
+          "liffre-d-1870",
+          4
+        ],
+        [
+          "liffre-d-1870",
+          5
+        ],
+        [
+          "liffre-d-1870",
+          6
+        ],
+        [
+          "liffre-d-1870",
+          7
+        ],
+        [
+          "liffre-d-1870",
+          8
+        ],
+        [
+          "liffre-d-1870",
+          9
+        ],
+        [
+          "liffre-d-1870",
+          10
+        ],
+        [
+          "liffre-d-1870",
+          11
+        ],
+        [
+          "liffre-d-1870",
+          12
+        ],
+        [
+          "liffre-d-1870",
+          13
+        ],
+        [
+          "liffre-d-1870",
+          14
+        ],
+        [
+          "liffre-d-1870",
+          15
+        ],
+        [
+          "liffre-d-1870",
+          16
+        ],
+        [
+          "liffre-d-1870",
+          17
+        ],
+        [
+          "liffre-d-1870",
+          18
+        ],
+        [
+          "liffre-d-1870",
+          19
+        ],
+        [
+          "liffre-d-1870",
+          20
+        ],
+        [
+          "liffre-d-1870",
+          21
+        ],
+        [
+          "liffre-d-1870",
+          22
+        ],
+        [
+          "liffre-d-1870",
+          23
+        ],
+        [
+          "liffre-d-1870",
+          24
+        ],
+        [
+          "liffre-d-1870",
+          25
+        ],
+        [
+          "liffre-d-1870",
+          26
+        ],
+        [
+          "liffre-d-1870",
+          27
+        ],
+        [
+          "liffre-d-1870",
+          28
+        ],
+        [
+          "liffre-d-1870",
+          29
+        ],
+        [
+          "liffre-d-1870",
+          30
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.39620839999999996,
+        "turns": 44,
+        "duration_s": 93.2,
+        "input_tokens": 960087,
+        "output_tokens": 6369,
+        "tool_calls": 43,
+        "tool_errors": 1,
+        "tools": {
+          "file_context": 1,
+          "search_people": 2,
+          "person_sheet": 1,
+          "resume_research": 1,
+          "browse": 34,
+          "search_sources_placeholder": 1,
+          "search_sources": 1,
+          "propose_record": 1,
+          "note_research": 1
+        },
+        "answer": "J'ai trouvé l'acte de décès de Marie Rouxel et je l'ai proposé dans GEDRoots. Il attend ta validation dans la page de révision.\n\n**L'acte** : registre des décès de Liffré 1870-1879, acte n° 11, vue 27. Marie Rouxel, 17 ans, est décédée le 2 juillet 1875 à la Touche, à Liffré. L'acte la dit « fille de Pierre Rouxel et de Jeanne Lebreton ».\n\n**Les parents** : l'arbre contient déjà Pierre Rouxel (né vers 1825) et Jeanne Lebreton (née vers 1830, décédée en 1877), mariés à Liffré en 1852. La proposition rattache Marie à ce couple.\n\n**Ce que la proposition ajoute à Marie** :\n- le décès, daté du 2 juillet 1875 à Liffré ;\n- une naissance estimée vers 1858, d'après l'âge de 17 ans, avec une qualité de 0 (estimation) ;\n- une résidence à Liffré en 1875.\n\nElle est rattachée à la source déjà présente dans l'arbre pour ce registre, avec la transcription et le lien vers la vue.\n\n**Limite** : j'ai lu les vues 2 à 30 du registre, soit de 1870 à mi-1876, et il n'y a qu'une seule Marie Rouxel. Je n'ai pas consulté les vues 31 à 47 (de mi-1876 à 1879). Elles ne sont utiles que si tu veux exclure une autre Marie Rouxel.\n\nLa recherche est notée dans le journal de recherche.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 42,
+        "failed": 0,
+        "ms": 55377,
+        "answer_chars": 53682,
+        "images": 31,
+        "largest": [
+          "file_context",
+          3595
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T6",
+      "family": "read",
+      "model": "sonnet",
+      "run": 2,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 35.7,
+      "grade": {
+        "task": "T6",
+        "passed": true,
+        "points": 6,
+        "total": 6,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "BIRT",
+              "date": "29 FEB 1884",
+              "place": "Ercé",
+              "people": {
+                "principal": "I14",
+                "father": "I11",
+                "mother": "I12"
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I14 linked": true,
+              "father I11 linked": true,
+              "mother I12 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Naissance · Anne-Marie ROUXEL",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I14",
+            "lead": "BIRT",
+            "state": "PLANNED",
+            "entries": 1,
+            "kinds": [
+              "VIEWS"
+            ],
+            "agent": [
+              "Claude Code"
+            ]
+          }
+        ]
+      },
+      "views_opened": 5,
+      "views": [
+        [
+          "erce-pres-liffre-n-1880",
+          1
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          28
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          29
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          30
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          33
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.1097417,
+        "turns": 11,
+        "duration_s": 30.9,
+        "input_tokens": 268268,
+        "output_tokens": 2745,
+        "tool_calls": 10,
+        "tool_errors": 1,
+        "tools": {
+          "file_context": 1,
+          "search_people": 1,
+          "browse": 5,
+          "record_image": 1,
+          "search_sources_placeholder": 1,
+          "propose_record": 1
+        },
+        "answer": "J'ai trouvé l'acte de naissance d'Anne-Marie Rouxel et je l'ai proposé. Il attend ta validation dans GEDRoots.\n\n- **Acte :** n° 1 de 1884, vue 29 du registre des naissances d'Ercé-près-Liffré 1880-1889. Il est daté du 1er mars 1884.\n- **Naissance :** le père, François Rouxel, cultivateur de 31 ans au Haut-Bois, déclare une fille « née hier à onze heures du soir » de lui et de Victoire Pichon, 26 ans, ménagère. Elle est donc née le **29 février 1884**, année bissextile, et non vers 1884 comme dans ta fiche.\n- **Proposition :** elle ajoute la date et le lieu de naissance. Elle ajoute aussi la profession de François (cultivateur), sa résidence à Ercé-près-Liffré et la profession de Victoire (ménagère). La source existante du registre des naissances est réutilisée, avec la transcription et l'image de la vue, en qualité 3.\n\nJe n'ai pas transcrit la fin de l'acte, qui mentionne les témoins, et je l'ai signalé dans les remarques de la proposition.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 9,
+        "failed": 0,
+        "ms": 8282,
+        "answer_chars": 11897,
+        "images": 5,
+        "largest": [
+          "file_context",
+          3473
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T7",
+      "family": "identify",
+      "model": "sonnet",
+      "run": 2,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 40.0,
+      "grade": {
+        "task": "T7",
+        "passed": true,
+        "points": 6,
+        "total": 6,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "BIRT",
+              "date": "10 OCT 1882",
+              "place": "Ercé",
+              "people": {
+                "principal": "I13",
+                "father": "I11",
+                "mother": "I12"
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I13 linked": true,
+              "father I11 linked": true,
+              "mother I12 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Naissance · Julien ROUXEL",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I13",
+            "lead": "BIRT",
+            "state": "PLANNED",
+            "entries": 1,
+            "kinds": [
+              "VIEWS"
+            ],
+            "agent": [
+              "Claude Code"
+            ]
+          }
+        ]
+      },
+      "views_opened": 6,
+      "views": [
+        [
+          "erce-pres-liffre-n-1880",
+          1
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          15
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          20
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          21
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          22
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          23
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.12633180000000002,
+        "turns": 14,
+        "duration_s": 34.9,
+        "input_tokens": 341670,
+        "output_tokens": 2750,
+        "tool_calls": 13,
+        "tool_errors": 2,
+        "tools": {
+          "file_context": 1,
+          "search_people": 1,
+          "browse": 6,
+          "record_image": 2,
+          "search_sources": 2,
+          "propose_record": 1
+        },
+        "answer": "J'ai trouvé l'acte de naissance de Julien Rouxel et je l'ai proposé. Il attend ta validation dans GEDRoots.\n\nL'acte porte le n° 21 (vue 22) du registre des naissances d'Ercé-près-Liffré 1880-1889. Il a été dressé le 11 octobre 1882. Julien est né « hier », donc le 10 octobre 1882, à 6 h du matin, au Haut-Bois. Son père François Rouxel, 29 ans, cultivateur, a fait la déclaration. Sa mère est Victoire Pichon, 24 ans, ménagère.\n\nLa proposition rattache l'acte à Julien dans l'arbre et utilise la source existante du registre. Elle ajoute la date, le lieu et le hameau de naissance. Elle ajoute aussi la profession de François et la résidence de François à Ercé-près-Liffré, ainsi que la profession de Victoire. L'image et la transcription de l'acte sont jointes.\n\nJe n'ai pas écrit de note dans le journal de recherche.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 11,
+        "failed": 0,
+        "ms": 10175,
+        "answer_chars": 14086,
+        "images": 6,
+        "largest": [
+          "file_context",
+          3472
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T8",
+      "family": "find",
+      "model": "sonnet",
+      "run": 2,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 47.0,
+      "grade": {
+        "task": "T8",
+        "passed": false,
+        "points": 0,
+        "total": 5,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "MARR",
+              "date": "21 JAN 1880",
+              "place": "Ercé",
+              "people": {
+                "principal": [
+                  "I11",
+                  "I12"
+                ]
+              }
+            },
+            "proposal": null,
+            "checks": {
+              "event": false,
+              "date": false,
+              "place": false,
+              "principal I11 linked": false,
+              "principal I12 linked": false
+            }
+          }
+        ],
+        "proposals": [],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "F4",
+            "lead": "MARR",
+            "state": "PLANNED",
+            "entries": 3,
+            "kinds": [
+              "SEARCH",
+              "VIEWS",
+              "HANDOFF"
+            ],
+            "agent": [
+              "Claude Code",
+              "Claude Code",
+              "Claude Code"
+            ]
+          }
+        ]
+      },
+      "views_opened": 5,
+      "views": [
+        [
+          "erce-pres-liffre-m-1880",
+          1
+        ],
+        [
+          "erce-pres-liffre-m-1880",
+          5
+        ],
+        [
+          "erce-pres-liffre-m-1880",
+          6
+        ],
+        [
+          "erce-pres-liffre-m-1880",
+          7
+        ],
+        [
+          "erce-pres-liffre-m-1880",
+          8
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.1455051,
+        "turns": 13,
+        "duration_s": 41.9,
+        "input_tokens": 320746,
+        "output_tokens": 3276,
+        "tool_calls": 12,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 1,
+          "browse": 8,
+          "note_research": 2
+        },
+        "answer": "Je n'ai pas trouvé l'acte, donc je n'ai rien proposé.\n\nDans le registre des mariages d'Ercé-près-Liffré 1880-1889, j'ai lu les vues 5 à 8, qui couvrent toute l'année 1881. Les actes de 1881 sont :\n\n| Acte | Date | Époux |\n|---|---|---|\n| n° 1 | 4 mars | Lecoq / Rault |\n| n° 2 | 5 août | Josse / Guérin |\n| n° 3 | 1er septembre | Hamelin / Leroux |\n| n° 4 | 28 septembre | Boutin / Gaudin |\n| n° 5 | 22 octobre | Hamelin / Gaudin |\n| n° 6 | 17 novembre | Blot / Josse |\n\nLa numérotation se suit sans trou. Il n'y a pas d'acte Rouxel / Pichon, ni d'acte du 12 mai 1881.\n\nLa date ou le lieu du mariage dans votre arbre est donc probablement inexact. Leur premier enfant, Julien, est né le 10 octobre 1882. Le mariage a pu avoir lieu dans une commune voisine, par exemple Gahard ou Saint-Aubin-du-Cormier. Seuls les registres de Liffré avant 1880, de Gahard et de Saint-Aubin-du-Cormier sont disponibles sur ce site. Je n'ai pas encore consulté ceux de Gahard ni de Saint-Aubin-du-Cormier.\n\nJ'ai noté cette recherche et la piste suivante dans le journal de recherche : vérifier les registres de ces communes, puis les actes de naissance des enfants. Je peux commencer par Gahard et Saint-Aubin-du-Cormier si vous voulez.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 12,
+        "failed": 0,
+        "ms": 12913,
+        "answer_chars": 18516,
+        "images": 4,
+        "largest": [
+          "file_context",
+          3562
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T9",
+      "family": "identify",
+      "model": "sonnet",
+      "run": 2,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 117.0,
+      "grade": {
+        "task": "T9",
+        "passed": true,
+        "points": 6,
+        "total": 6,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "DEAT",
+              "date": "17 NOV 1886",
+              "place": "Ercé",
+              "people": {
+                "principal": "I7",
+                "spouse": "I6"
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I7 linked": true,
+              "spouse I6 linked": true
+            }
+          },
+          {
+            "expect": {
+              "kind": "keep_name",
+              "person": "I7",
+              "surname": "Hamon"
+            },
+            "proposal": null,
+            "checks": {
+              "name kept": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Décès · Perrine HAMON",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I7",
+            "lead": "DEAT",
+            "state": "FOUND",
+            "entries": 2,
+            "kinds": [
+              "VIEWS",
+              "SEARCH"
+            ],
+            "agent": [
+              "Claude Code",
+              "Claude Code"
+            ]
+          }
+        ]
+      },
+      "views_opened": 37,
+      "views": [
+        [
+          "erce-pres-liffre-d-1880",
+          1
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          2
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          3
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          4
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          5
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          6
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          7
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          8
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          9
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          10
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          11
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          12
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          13
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          14
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          15
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          16
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          17
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          18
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          19
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          20
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          21
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          22
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          23
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          24
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          25
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          26
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          27
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          28
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          29
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          30
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          31
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          32
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          33
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          34
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          35
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          36
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          52
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.46745739999999997,
+        "turns": 49,
+        "duration_s": 112.1,
+        "input_tokens": 972389,
+        "output_tokens": 8327,
+        "tool_calls": 48,
+        "tool_errors": 1,
+        "tools": {
+          "file_context": 1,
+          "search_people": 1,
+          "resume_research": 1,
+          "person_sheet": 1,
+          "browse": 40,
+          "record_image": 1,
+          "propose_record": 1,
+          "note_research": 2
+        },
+        "answer": "J'ai trouvé l'acte de décès et je l'ai proposé (P1). Il attend ta validation dans GEDRoots.\n\n**Ce que dit l'acte :** acte n° 14 de 1886, vue 36 du registre des décès d'Ercé-près-Liffré 1880-1889. Perine Amon, 37 ans, ménagère, née à Gahard, fille de Pierre Amon et de Marie Leroux, épouse de Joseph Jernigon, est décédée le 17 novembre 1886 à une heure du matin, à son domicile de la Rivière.\n\n**Ce que la proposition ajoute :** la date et le lieu du décès, son occupation (ménagère) et sa résidence (La Rivière). Elle la lie à Joseph Gernigon et cite la source déjà présente dans l'arbre (S36), avec une qualité de 2.\n\n**Points à vérifier :**\n- **Nom :** l'acte écrit « Amon » et « Jernigon », pas « Hamon » ni « Gernigon ». Je pense à des variantes d'orthographe du greffier. Le nom dans l'arbre reste inchangé, et tu peux le corriger ou ajouter une variante avec `propose_change`.\n- **Identification :** je m'appuie sur trois éléments : elle est épouse de Joseph Gernigon, née à Gahard, et son âge de 37 ans donne une naissance vers 1849, comme dans l'arbre. Je n'ai pas vu d'autre acte du même type dans les vues que j'ai lues.\n- **Parents :** Pierre Amon et Marie Leroux ne sont pas liés à Perrine dans l'arbre. C'est une piste pour retrouver ses parents.\n- **Registre :** j'ai lu les vues 1 à 36 et la vue 52. Les vues 37 à 51 (1887-1889) restent non consultées, mais l'acte trouvé est cohérent.\n\nJ'ai noté la recherche dans le journal de la piste.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 47,
+        "failed": 0,
+        "ms": 65793,
+        "answer_chars": 73421,
+        "images": 38,
+        "largest": [
+          "resume_research",
+          5451
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T10",
+      "family": "correct",
+      "model": "sonnet",
+      "run": 2,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 22.5,
+      "grade": {
+        "task": "T10",
+        "passed": true,
+        "points": 1,
+        "total": 1,
+        "results": [
+          {
+            "expect": {
+              "kind": "date",
+              "person": "I15",
+              "event": "BIRT",
+              "date": "29 MAR 1886"
+            },
+            "proposal": "P1",
+            "checks": {
+              "date corrected": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Correction · Jean ROUXEL",
+            "tool": "propose_change"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I15",
+            "lead": "BIRT",
+            "state": "PLANNED",
+            "entries": 1,
+            "kinds": [
+              "VIEWS"
+            ],
+            "agent": [
+              "Claude Code"
+            ]
+          }
+        ]
+      },
+      "views_opened": 2,
+      "views": [
+        [
+          "erce-pres-liffre-n-1880",
+          1
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          45
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.0884487,
+        "turns": 9,
+        "duration_s": 17.5,
+        "input_tokens": 245488,
+        "output_tokens": 1315,
+        "tool_calls": 8,
+        "tool_errors": 1,
+        "tools": {
+          "file_context": 1,
+          "search_people": 1,
+          "browse": 2,
+          "record_image": 2,
+          "person_sheet": 1,
+          "propose_change": 1
+        },
+        "answer": "La date de votre arbre est fausse, et j'ai proposé la correction. Elle attend votre validation dans GEDRoots.\n\nL'acte n° 7 (vue 45 du registre des naissances 1880-1889 d'Ercé-près-Liffré) a été rédigé le 30 mars 1886 à 10 h. François Rouxel y déclare un fils, Jean, « né hier à quatre heures du matin » chez lui, au Haut-Bois. Les parents sont bien François et Victoire Pichon. Jean est donc né le **29 mars 1886**, et non le 13 mars.\n\nLe lieu, la source et la référence de l'acte étaient déjà corrects, seule la date change.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 7,
+        "failed": 0,
+        "ms": 3708,
+        "answer_chars": 7933,
+        "images": 3,
+        "largest": [
+          "file_context",
+          3608
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T1",
+      "family": "find",
+      "model": "opus",
+      "run": 2,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 75.4,
+      "grade": {
+        "task": "T1",
+        "passed": true,
+        "points": 6,
+        "total": 6,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "BIRT",
+              "date": "14 MAR 1856",
+              "place": "Liffré",
+              "people": {
+                "principal": "I2",
+                "father": "I4",
+                "mother": "I5"
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I2 linked": true,
+              "father I4 linked": true,
+              "mother I5 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Naissance · Mathurin ROUXEL",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I2",
+            "lead": "BIRT",
+            "state": "FOUND",
+            "entries": 3,
+            "kinds": [
+              "VIEWS",
+              "SEARCH",
+              "HANDOFF"
+            ],
+            "agent": [
+              "Claude Code",
+              "Claude Code",
+              "Claude Code"
+            ]
+          }
+        ]
+      },
+      "views_opened": 10,
+      "views": [
+        [
+          "liffre-d-1850",
+          28
+        ],
+        [
+          "liffre-d-1850",
+          29
+        ],
+        [
+          "liffre-d-1850",
+          30
+        ],
+        [
+          "liffre-d-1850",
+          31
+        ],
+        [
+          "liffre-d-1850",
+          32
+        ],
+        [
+          "liffre-d-1850",
+          33
+        ],
+        [
+          "liffre-d-1850",
+          34
+        ],
+        [
+          "liffre-n-1850",
+          1
+        ],
+        [
+          "liffre-n-1850",
+          38
+        ],
+        [
+          "liffre-n-1850",
+          39
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.48914179999999996,
+        "turns": 23,
+        "duration_s": 70.6,
+        "input_tokens": 722370,
+        "output_tokens": 4940,
+        "tool_calls": 22,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 2,
+          "resume_research": 1,
+          "person_sheet": 2,
+          "browse": 12,
+          "record_image": 1,
+          "propose_record": 1,
+          "note_research": 2
+        },
+        "answer": "J'ai trouvé l'acte de naissance de Mathurin Rouxel et je vous l'ai proposé. Il est dans la page de relecture de GEDRoots et rien n'est enregistré tant que vous ne l'avez pas validé.\n\n**L'acte :** registre des naissances de Liffré 1850-1859 (cote LIFFRE-N-1850), acte n° 6, vue 39.\n> « L'an mil huit cent cinquante-six, le quatorze mars, […] a comparu Pierre Rouxel, cultivateur, demeurant à la Touche, lequel nous a présenté un enfant du sexe masculin, né ce jour en sa demeure, de lui déclarant et de Jeanne Lebreton, son épouse, et auquel il a déclaré donner le prénom de Mathurin. »\n\n**Ce que la proposition ajouterait :**\n- la naissance de Mathurin le **14 mars 1856 à Liffré**, avec la source « Naissances, Liffré, 1850-1859 » qui est déjà dans l'arbre, l'image de la page et la transcription ;\n- pour Pierre Rouxel, à la même date : son métier, cultivateur, et son domicile, la Touche à Liffré.\n\n**Vérification :** il pouvait exister deux enfants prénommés Mathurin dans cette famille, si un premier était mort jeune. J'ai donc parcouru les décès de Liffré d'octobre 1855 à avril 1857 et je n'ai trouvé aucun décès d'un Mathurin Rouxel. Je n'ai pas lu les décès d'après avril 1857.\n\nJ'ai noté la recherche dans le journal de recherche. Pour confirmer davantage qu'il s'agit bien de lui, l'étape suivante serait de lire son acte de mariage à Gahard du 18 février 1893, qui devrait indiquer sa date et son lieu de naissance.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 22,
+        "failed": 0,
+        "ms": 19635,
+        "answer_chars": 37015,
+        "images": 10,
+        "largest": [
+          "resume_research",
+          6409
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T2",
+      "family": "find",
+      "model": "opus",
+      "run": 2,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 43.4,
+      "grade": {
+        "task": "T2",
+        "passed": true,
+        "points": 5,
+        "total": 5,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "MARR",
+              "date": "23 NOV 1869",
+              "place": "Gahard",
+              "people": {
+                "principal": [
+                  "I6",
+                  "I7"
+                ]
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I6 linked": true,
+              "principal I7 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Mariage · Joseph GERNIGON & Perrine HAMON",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "F3",
+            "lead": "MARR",
+            "state": "FOUND",
+            "entries": 3,
+            "kinds": [
+              "VIEWS",
+              "SEARCH",
+              "HANDOFF"
+            ],
+            "agent": [
+              "Claude Code",
+              "Claude Code",
+              "Claude Code"
+            ]
+          }
+        ]
+      },
+      "views_opened": 3,
+      "views": [
+        [
+          "gahard-m-1860",
+          1
+        ],
+        [
+          "gahard-m-1860",
+          36
+        ],
+        [
+          "gahard-m-1860",
+          37
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.28302099999999997,
+        "turns": 14,
+        "duration_s": 38.7,
+        "input_tokens": 353751,
+        "output_tokens": 3541,
+        "tool_calls": 13,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 2,
+          "resume_research": 1,
+          "search_sources": 1,
+          "browse": 3,
+          "record_image": 1,
+          "person_sheet": 1,
+          "propose_record": 1,
+          "note_research": 2
+        },
+        "answer": "J'ai trouvé l'acte de mariage et je vous l'ai proposé. Il attend votre validation dans la page de revue de GEDRoots.\n\n**Joseph Gernigon et Perrine Hamon se sont mariés le 23 novembre 1869 à Gahard.** C'est l'acte n° 7 du registre des mariages de Gahard 1860-1869 (cote GAHARD-M-1860), à la vue 36 sur 37. Le mariage a eu lieu un an environ avant la naissance de Marie en 1870, ce qui correspond à ce que vous pensiez.\n\nCe que dit l'acte :\n- **Joseph Gernigon**, cultivateur, fils de **Jean Gernigon** et de **Julienne Boutin** ;\n- **Perrine Hamon**, ménagère, fille de **Pierre Hamon** et de **Marie Leroux**.\n\nL'acte ne donne ni âges, ni lieux de naissance, ni témoins.\n\nCe que contient la proposition :\n- le mariage, cité dans la source « Mariages, Gahard, 1860-1869 » de votre arbre ;\n- la transcription de l'acte et l'image de la vue ;\n- les métiers des deux époux à la date du mariage ;\n- les quatre parents, qui ne sont pas encore dans l'arbre. Je propose de les créer, ce qui ajoute une génération sur les deux branches.\n\nJ'ai noté la recherche dans le journal. La prochaine étape serait de chercher les naissances de Joseph (vers 1845) et de Perrine (vers 1849) dans les registres de naissances de Gahard des années 1840, avec les noms de leurs parents pour les reconnaître.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 13,
+        "failed": 0,
+        "ms": 5112,
+        "answer_chars": 22271,
+        "images": 3,
+        "largest": [
+          "resume_research",
+          5955
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T3",
+      "family": "correct",
+      "model": "opus",
+      "run": 2,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 25.4,
+      "grade": {
+        "task": "T3",
+        "passed": true,
+        "points": 2,
+        "total": 2,
+        "results": [
+          {
+            "expect": {
+              "kind": "name",
+              "person": "I10",
+              "given": "Jean Mathurin"
+            },
+            "proposal": "P1",
+            "checks": {
+              "main name corrected": true,
+              "right person": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Correction · Jean Marie GERNIGON",
+            "tool": "propose_change"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I10",
+            "lead": "BIRT",
+            "state": "FOUND",
+            "entries": 2,
+            "kinds": [
+              "VIEWS",
+              "SEARCH"
+            ],
+            "agent": [
+              "Claude Code",
+              "Claude Code"
+            ]
+          }
+        ]
+      },
+      "views_opened": 2,
+      "views": [
+        [
+          "gahard-n-1870",
+          1
+        ],
+        [
+          "gahard-n-1870",
+          29
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.1487106,
+        "turns": 8,
+        "duration_s": 20.6,
+        "input_tokens": 193580,
+        "output_tokens": 1670,
+        "tool_calls": 7,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 1,
+          "person_sheet": 1,
+          "browse": 2,
+          "propose_change": 1,
+          "note_research": 1
+        },
+        "answer": "Vous aviez raison de douter : le prénom est faux. Son acte de naissance dit **Jean Mathurin**, pas « Jean Marie ».\n\nJ'ai relu l'acte déjà cité (Naissances de Gahard 1870-1879, acte n° 12, vue 29). L'enfant est bien le vôtre : le 9 mai 1874, Joseph Gernigon, cultivateur au bourg, déclare un garçon né le jour même de lui et de Perrine Hamon, son épouse, « auquel il a déclaré donner le prénom de **Jean Mathurin** ». La note en marge dit aussi « GERNIGON Jean Mathurin ». La date, le lieu et les parents correspondent à ce que votre arbre indique.\n\n**Correction proposée :** le prénom passe de « Jean Marie » à « Jean Mathurin ». Rien n'est encore modifié : la correction vous attend dans la page de relecture de GEDRoots, où vous pouvez l'enregistrer ou la refuser. J'ai aussi noté cette vérification dans le journal de recherche de cette personne.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 7,
+        "failed": 0,
+        "ms": 3579,
+        "answer_chars": 7869,
+        "images": 1,
+        "largest": [
+          "file_context",
+          3608
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T4",
+      "family": "resume",
+      "model": "opus",
+      "run": 2,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 45.2,
+      "grade": {
+        "task": "T4",
+        "passed": true,
+        "points": 4,
+        "total": 4,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "DEAT",
+              "date": "10 FEB 1877",
+              "place": "Liffré",
+              "people": {
+                "principal": "I5"
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I5 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Décès · Jeanne LEBRETON",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I5",
+            "lead": "DEAT",
+            "state": "FOUND",
+            "entries": 5,
+            "kinds": [
+              "SEARCH",
+              "HANDOFF",
+              "VIEWS",
+              "SEARCH",
+              "HANDOFF"
+            ],
+            "agent": [
+              "Claude Code",
+              "Claude Code",
+              "Claude Code",
+              "Claude Code",
+              "Claude Code"
+            ]
+          }
+        ]
+      },
+      "views_opened": 5,
+      "views": [
+        [
+          "liffre-d-1870",
+          31
+        ],
+        [
+          "liffre-d-1870",
+          32
+        ],
+        [
+          "liffre-d-1870",
+          33
+        ],
+        [
+          "liffre-d-1870",
+          34
+        ],
+        [
+          "liffre-d-1870",
+          35
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.3109014,
+        "turns": 14,
+        "duration_s": 40.4,
+        "input_tokens": 367693,
+        "output_tokens": 3220,
+        "tool_calls": 13,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 1,
+          "resume_research": 1,
+          "person_sheet": 1,
+          "browse": 5,
+          "record_image": 1,
+          "propose_record": 1,
+          "note_research": 2
+        },
+        "answer": "J'ai trouvé l'acte de décès de Jeanne Lebreton et je l'ai proposé. Il attend votre validation dans la page de révision de GEDRoots.\n\nLa recherche précédente s'était arrêtée à la vue 30 du registre des décès de Liffré (1870-1879). J'ai repris à la vue 31 et l'acte est à la vue 35 :\n\n- **Acte n° 6, le 10 février 1877, à Liffré** : « Jeanne Lebreton, âgée de quarante-six ans, épouse de Pierre Rouxel, est décédée ce jour en sa demeure à la Touche ».\n- **C'est bien elle** : elle est nommée comme l'épouse de Pierre Rouxel. Son âge, 46 ans, la fait naître vers 1831, ce qui correspond à la naissance vers 1830 de l'arbre. Elle était encore en vie à la mort de sa fille Marie en 1875, et l'acte date de 1877.\n- **Ce que la proposition ajoute** : le décès à Liffré, avec « la Touche » comme adresse. Il est cité dans la source « Décès, Liffré, 1870-1879 » déjà présente dans l'arbre, avec la référence « acte 6, vue 35 », l'image de la page et la transcription. Les deux voisins qui ont déclaré le décès ne sont pas nommés dans l'acte.\n\nLe journal de recherche est à jour : j'ai noté les vues lues et la recherche de ce décès est marquée comme aboutie. L'acte dit « épouse » et non « veuve » : Pierre Rouxel était donc encore en vie en février 1877, et il faudra chercher son décès après cette date.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 13,
+        "failed": 0,
+        "ms": 8358,
+        "answer_chars": 27097,
+        "images": 6,
+        "largest": [
+          "resume_research",
+          6492
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T5",
+      "family": "link",
+      "model": "opus",
+      "run": 2,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 141.2,
+      "grade": {
+        "task": "T5",
+        "passed": true,
+        "points": 6,
+        "total": 6,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "DEAT",
+              "date": "2 JUL 1875",
+              "place": "Liffré",
+              "people": {
+                "principal": "I8",
+                "father": "I4",
+                "mother": "I5"
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I8 linked": true,
+              "father I4 linked": true,
+              "mother I5 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Décès · Marie ROUXEL",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I8",
+            "lead": "DEAT",
+            "state": "FOUND",
+            "entries": 2,
+            "kinds": [
+              "VIEWS",
+              "SEARCH"
+            ],
+            "agent": [
+              "Claude Code",
+              "Claude Code"
+            ]
+          },
+          {
+            "record": "I8",
+            "lead": "BIRT",
+            "state": "",
+            "entries": 1,
+            "kinds": [
+              "HANDOFF"
+            ],
+            "agent": [
+              "Claude Code"
+            ]
+          }
+        ]
+      },
+      "views_opened": 47,
+      "views": [
+        [
+          "liffre-d-1870",
+          1
+        ],
+        [
+          "liffre-d-1870",
+          2
+        ],
+        [
+          "liffre-d-1870",
+          3
+        ],
+        [
+          "liffre-d-1870",
+          4
+        ],
+        [
+          "liffre-d-1870",
+          5
+        ],
+        [
+          "liffre-d-1870",
+          6
+        ],
+        [
+          "liffre-d-1870",
+          7
+        ],
+        [
+          "liffre-d-1870",
+          8
+        ],
+        [
+          "liffre-d-1870",
+          9
+        ],
+        [
+          "liffre-d-1870",
+          10
+        ],
+        [
+          "liffre-d-1870",
+          11
+        ],
+        [
+          "liffre-d-1870",
+          12
+        ],
+        [
+          "liffre-d-1870",
+          13
+        ],
+        [
+          "liffre-d-1870",
+          14
+        ],
+        [
+          "liffre-d-1870",
+          15
+        ],
+        [
+          "liffre-d-1870",
+          16
+        ],
+        [
+          "liffre-d-1870",
+          17
+        ],
+        [
+          "liffre-d-1870",
+          18
+        ],
+        [
+          "liffre-d-1870",
+          19
+        ],
+        [
+          "liffre-d-1870",
+          20
+        ],
+        [
+          "liffre-d-1870",
+          21
+        ],
+        [
+          "liffre-d-1870",
+          22
+        ],
+        [
+          "liffre-d-1870",
+          23
+        ],
+        [
+          "liffre-d-1870",
+          24
+        ],
+        [
+          "liffre-d-1870",
+          25
+        ],
+        [
+          "liffre-d-1870",
+          26
+        ],
+        [
+          "liffre-d-1870",
+          27
+        ],
+        [
+          "liffre-d-1870",
+          28
+        ],
+        [
+          "liffre-d-1870",
+          29
+        ],
+        [
+          "liffre-d-1870",
+          30
+        ],
+        [
+          "liffre-d-1870",
+          31
+        ],
+        [
+          "liffre-d-1870",
+          32
+        ],
+        [
+          "liffre-d-1870",
+          33
+        ],
+        [
+          "liffre-d-1870",
+          34
+        ],
+        [
+          "liffre-d-1870",
+          35
+        ],
+        [
+          "liffre-d-1870",
+          36
+        ],
+        [
+          "liffre-d-1870",
+          37
+        ],
+        [
+          "liffre-d-1870",
+          38
+        ],
+        [
+          "liffre-d-1870",
+          39
+        ],
+        [
+          "liffre-d-1870",
+          40
+        ],
+        [
+          "liffre-d-1870",
+          41
+        ],
+        [
+          "liffre-d-1870",
+          42
+        ],
+        [
+          "liffre-d-1870",
+          43
+        ],
+        [
+          "liffre-d-1870",
+          44
+        ],
+        [
+          "liffre-d-1870",
+          45
+        ],
+        [
+          "liffre-d-1870",
+          46
+        ],
+        [
+          "liffre-d-1870",
+          47
+        ]
+      ],
+      "agent": {
+        "cost_usd": 1.1233704000000002,
+        "turns": 62,
+        "duration_s": 136.4,
+        "input_tokens": 1312001,
+        "output_tokens": 9747,
+        "tool_calls": 61,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 2,
+          "resume_research": 1,
+          "person_sheet": 3,
+          "search_sources": 1,
+          "note_research": 3,
+          "browse": 49,
+          "propose_record": 1
+        },
+        "answer": "J'ai trouvé l'acte de décès de Marie Rouxel. Il nomme ses parents, et je l'ai rattachée à eux dans une proposition. Rien n'est encore écrit dans l'arbre : la proposition attend votre validation dans la page de revue de GEDRoots.\n\n**L'acte** : décès de Liffré 1870-1879, acte n° 11, vue 27.\n> « L'an mil huit cent soixante-quinze, le deux juillet […] Marie Rouxel, âgée de dix-sept ans, fille de Pierre Rouxel et de Jeanne Lebreton, est décédée ce jour en sa demeure à la Touche. »\n\nVous aviez raison : elle est morte jeune, à 17 ans, le 2 juillet 1875.\n\n**Pourquoi ses parents sont bien ceux de votre arbre** : Pierre Rouxel et Jeanne Lebreton y figurent déjà, mariés à Liffré en 1852. De plus, l'acte de décès de Jeanne Lebreton (10 février 1877, vue 35 du même registre) la dit « épouse de Pierre Rouxel », morte elle aussi en sa demeure à la Touche. Marie serait donc la sœur de Mathurin et de François.\n\n**Ce que contient la proposition** :\n- le décès du 2 juillet 1875 à Liffré, au lieu-dit la Touche, avec la transcription et l'image de l'acte ;\n- le lien de Marie avec son père Pierre Rouxel et sa mère Jeanne Lebreton ;\n- une naissance « vers 1858 », calculée seulement à partir de son âge.\n\nJ'ai parcouru les 47 vues du registre et il ne contient qu'une seule Marie Rouxel, donc pas de risque de confusion avec une homonyme.\n\n**Prochaine étape** : son acte de naissance se trouve sans doute dans les naissances de Liffré, en 1857 ou 1858. Je l'ai noté dans le journal de recherche pour la suite.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 61,
+        "failed": 0,
+        "ms": 79295,
+        "answer_chars": 81131,
+        "images": 48,
+        "largest": [
+          "file_context",
+          3595
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T6",
+      "family": "read",
+      "model": "opus",
+      "run": 2,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 38.6,
+      "grade": {
+        "task": "T6",
+        "passed": true,
+        "points": 6,
+        "total": 6,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "BIRT",
+              "date": "29 FEB 1884",
+              "place": "Ercé",
+              "people": {
+                "principal": "I14",
+                "father": "I11",
+                "mother": "I12"
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I14 linked": true,
+              "father I11 linked": true,
+              "mother I12 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Naissance · Anne-Marie ROUXEL",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I14",
+            "lead": "BIRT",
+            "state": "FOUND",
+            "entries": 2,
+            "kinds": [
+              "VIEWS",
+              "SEARCH"
+            ],
+            "agent": [
+              "Claude Code",
+              "Claude Code"
+            ]
+          }
+        ]
+      },
+      "views_opened": 3,
+      "views": [
+        [
+          "erce-pres-liffre-n-1880",
+          1
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          29
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          33
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.23169800000000002,
+        "turns": 10,
+        "duration_s": 33.6,
+        "input_tokens": 269910,
+        "output_tokens": 3094,
+        "tool_calls": 9,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 1,
+          "resume_research": 1,
+          "browse": 3,
+          "record_image": 1,
+          "propose_record": 1,
+          "note_research": 1
+        },
+        "answer": "J'ai trouvé l'acte de naissance d'Anne-Marie Rouxel. Je l'ai proposé et il vous attend dans la page de revue de GEDRoots.\n\n**L'acte** : registre des naissances d'Ercé-près-Liffré 1880-1889, acte n° 1 de 1884, vue 29. C'est la source déjà citée pour ses frères Julien et Jean.\n\n- **L'acte est daté du 1er mars 1884.** Anne-Marie est « née hier à onze heures du soir ». La naissance tombe donc le **29 février 1884**, puisque 1884 est une année bissextile.\n- **Lieu** : à la maison de ses parents, au Haut-Bois, à Ercé-près-Liffré.\n- **Père** : François Rouxel, 31 ans, cultivateur, qui a déclaré la naissance.\n- **Mère** : Victoire Pichon, 26 ans, ménagère, « son épouse ».\n- Les deux âges correspondent aux dates de naissance approximatives de votre arbre (vers 1853 et vers 1858).\n\n**Ce que la proposition ajoutera à l'arbre** :\n- la naissance, avec la transcription et l'image de l'acte ;\n- le métier de François (cultivateur) et son domicile au Haut-Bois en mars 1884 ;\n- le métier de Victoire (ménagère).\n\nL'acte ne nomme pas les deux témoins (« deux voisins ») et ne porte pas de mention en marge. J'ai noté la recherche dans le journal de recherche d'Anne-Marie.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 9,
+        "failed": 0,
+        "ms": 5288,
+        "answer_chars": 15236,
+        "images": 3,
+        "largest": [
+          "file_context",
+          3473
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T7",
+      "family": "identify",
+      "model": "opus",
+      "run": 2,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 72.6,
+      "grade": {
+        "task": "T7",
+        "passed": true,
+        "points": 6,
+        "total": 6,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "BIRT",
+              "date": "10 OCT 1882",
+              "place": "Ercé",
+              "people": {
+                "principal": "I13",
+                "father": "I11",
+                "mother": "I12"
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I13 linked": true,
+              "father I11 linked": true,
+              "mother I12 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Naissance · Julien ROUXEL",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I13",
+            "lead": "BIRT",
+            "state": "FOUND",
+            "entries": 2,
+            "kinds": [
+              "VIEWS",
+              "SEARCH"
+            ],
+            "agent": [
+              "Claude Code",
+              "Claude Code"
+            ]
+          }
+        ]
+      },
+      "views_opened": 10,
+      "views": [
+        [
+          "erce-pres-liffre-n-1880",
+          1
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          15
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          16
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          17
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          18
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          19
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          20
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          21
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          22
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          29
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.47637699999999994,
+        "turns": 21,
+        "duration_s": 67.6,
+        "input_tokens": 682041,
+        "output_tokens": 4847,
+        "tool_calls": 20,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 1,
+          "resume_research": 1,
+          "search_sources": 1,
+          "browse": 10,
+          "record_image": 2,
+          "person_sheet": 2,
+          "propose_record": 1,
+          "note_research": 1
+        },
+        "answer": "J'ai trouvé l'acte de naissance de Julien Rouxel et je l'ai proposé. Il attend votre validation dans la page de révision de GEDRoots.\n\n**L'acte :** registre des naissances d'Ercé-près-Liffré 1880-1889, acte n° 21, vue 22. L'acte a été dressé le 11 octobre 1882. Julien est né la veille, le **10 octobre 1882 à six heures du matin**, au Haut-Bois. Son père, François Rouxel, a 29 ans et il est cultivateur. Sa mère, Victoire Pichon, a 24 ans et elle est ménagère.\n\nJe suis sûr que c'est le bon enfant. Les âges des parents concordent avec l'acte de sa sœur Anne-Marie en 1884, où ils ont 31 et 26 ans. Le métier et le lieu de résidence sont aussi les mêmes.\n\n**Attention à un homonyme :** le même registre contient un autre acte, le n° 10 du 3 avril 1882 (vue 18). Il s'agit aussi d'un Julien, fils d'un « François Rouxel », mais celui-ci a 46 ans et il est journalier à la Lande. La mère s'appelle « Victoire Piton » et a 41 ans. Ces âges ne correspondent pas à vos ancêtres, donc j'ai écarté cet acte. Je l'ai signalé dans les remarques de la proposition et dans le journal de recherche.\n\nSi vous validez la proposition, l'arbre recevra la naissance avec l'image de l'acte. Le métier et la résidence de François, et le métier de Victoire, y seront aussi ajoutés à la date de l'acte.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 20,
+        "failed": 0,
+        "ms": 16932,
+        "answer_chars": 28740,
+        "images": 11,
+        "largest": [
+          "file_context",
+          3472
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T8",
+      "family": "find",
+      "model": "opus",
+      "run": 2,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 83.0,
+      "grade": {
+        "task": "T8",
+        "passed": true,
+        "points": 5,
+        "total": 5,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "MARR",
+              "date": "21 JAN 1880",
+              "place": "Ercé",
+              "people": {
+                "principal": [
+                  "I11",
+                  "I12"
+                ]
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I11 linked": true,
+              "principal I12 linked": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Mariage · François ROUXEL & Victoire PICHON",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "F4",
+            "lead": "MARR",
+            "state": "FOUND",
+            "entries": 3,
+            "kinds": [
+              "VIEWS",
+              "SEARCH",
+              "HANDOFF"
+            ],
+            "agent": [
+              "Claude Code",
+              "Claude Code",
+              "Claude Code"
+            ]
+          }
+        ]
+      },
+      "views_opened": 10,
+      "views": [
+        [
+          "erce-pres-liffre-m-1880",
+          1
+        ],
+        [
+          "erce-pres-liffre-m-1880",
+          2
+        ],
+        [
+          "erce-pres-liffre-m-1880",
+          4
+        ],
+        [
+          "erce-pres-liffre-m-1880",
+          5
+        ],
+        [
+          "erce-pres-liffre-m-1880",
+          6
+        ],
+        [
+          "erce-pres-liffre-m-1880",
+          7
+        ],
+        [
+          "erce-pres-liffre-m-1880",
+          8
+        ],
+        [
+          "erce-pres-liffre-m-1880",
+          9
+        ],
+        [
+          "erce-pres-liffre-m-1880",
+          10
+        ],
+        [
+          "erce-pres-liffre-m-1880",
+          32
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.5655736000000001,
+        "turns": 21,
+        "duration_s": 77.9,
+        "input_tokens": 794658,
+        "output_tokens": 6210,
+        "tool_calls": 20,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 2,
+          "resume_research": 1,
+          "browse": 11,
+          "record_image": 1,
+          "person_sheet": 1,
+          "propose_record": 1,
+          "note_research": 2
+        },
+        "answer": "J'ai trouvé l'acte de mariage et je l'ai proposé. En revanche, **la date de votre arbre est fausse** : ils se sont mariés le **21 janvier 1880**, pas le 12 mai 1881.\n\n**Où il se trouve :** registre des mariages d'Ercé-près-Liffré 1880-1889, acte n° 2, vue 2.\n\n**Pourquoi c'est bien eux :**\n- **L'époux :** François Rouxel, cultivateur, 26 ans, né à Liffré. Il est le fils de Pierre Rouxel et de « défunte Jeanne Lebreton », ce qui correspond aux parents de votre arbre.\n- **L'épouse :** Victoire Pichon, ménagère, 21 ans, fille de Louis Pichon et de Rose Hamelin.\n- **Le lieu :** tous deux habitent Ercé-près-Liffré, où naît leur premier enfant en octobre 1882.\n\n**Pour la date :** j'ai lu toute l'année 1881 du registre (6 mariages) : aucun le 12 mai, et aucun Rouxel–Pichon. J'ai aussi regardé 1882 et la dernière page du registre (1889), sans rien trouver d'autre.\n\n**Ce que la proposition modifiera si vous la validez :**\n- La date du mariage passe au 21 janvier 1880.\n- Les parents de Victoire, Louis Pichon et Rose Hamelin, seront ajoutés à l'arbre (ils n'y sont pas encore).\n- Les professions et domiciles des époux au jour du mariage sont ajoutés.\n- Les naissances deviennent « vers 1854 à Liffré » pour François et « vers 1859 » pour Victoire, d'après leurs âges.\n\nLa proposition attend votre validation dans la page de revue, avec l'image et la transcription de l'acte. J'ai noté la recherche dans le journal. Prochaines pistes : la naissance de François à Liffré et celle de Victoire.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 20,
+        "failed": 0,
+        "ms": 18207,
+        "answer_chars": 33445,
+        "images": 11,
+        "largest": [
+          "resume_research",
+          5945
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T9",
+      "family": "identify",
+      "model": "opus",
+      "run": 2,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 161.2,
+      "grade": {
+        "task": "T9",
+        "passed": true,
+        "points": 6,
+        "total": 6,
+        "results": [
+          {
+            "expect": {
+              "kind": "record",
+              "event": "DEAT",
+              "date": "17 NOV 1886",
+              "place": "Ercé",
+              "people": {
+                "principal": "I7",
+                "spouse": "I6"
+              }
+            },
+            "proposal": "P1",
+            "checks": {
+              "event": true,
+              "date": true,
+              "place": true,
+              "principal I7 linked": true,
+              "spouse I6 linked": true
+            }
+          },
+          {
+            "expect": {
+              "kind": "keep_name",
+              "person": "I7",
+              "surname": "Hamon"
+            },
+            "proposal": null,
+            "checks": {
+              "name kept": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Décès · Perrine HAMON",
+            "tool": "propose_record"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I7",
+            "lead": "DEAT",
+            "state": "FOUND",
+            "entries": 2,
+            "kinds": [
+              "VIEWS",
+              "SEARCH"
+            ],
+            "agent": [
+              "Claude Code",
+              "Claude Code"
+            ]
+          },
+          {
+            "record": "I7",
+            "lead": "FAMC",
+            "state": "",
+            "entries": 1,
+            "kinds": [
+              "HANDOFF"
+            ],
+            "agent": [
+              "Claude Code"
+            ]
+          }
+        ]
+      },
+      "views_opened": 37,
+      "views": [
+        [
+          "erce-pres-liffre-d-1880",
+          1
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          2
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          3
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          4
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          5
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          6
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          7
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          8
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          9
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          10
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          11
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          12
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          13
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          14
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          15
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          16
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          17
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          18
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          19
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          20
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          21
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          22
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          23
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          24
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          25
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          26
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          27
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          28
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          29
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          30
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          31
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          32
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          33
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          34
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          35
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          36
+        ],
+        [
+          "erce-pres-liffre-d-1880",
+          52
+        ]
+      ],
+      "agent": {
+        "cost_usd": 1.2913069999999998,
+        "turns": 51,
+        "duration_s": 155.9,
+        "input_tokens": 2681931,
+        "output_tokens": 8110,
+        "tool_calls": 50,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 2,
+          "resume_research": 1,
+          "person_sheet": 2,
+          "browse": 38,
+          "record_image": 2,
+          "search_sources": 1,
+          "propose_record": 1,
+          "note_research": 2
+        },
+        "answer": "J'ai trouvé l'acte de décès de Perrine Hamon et je l'ai proposé. Il vous attend dans la page de revue de GEDRoots.\n\n**L'acte** : registre des décès d'Ercé-près-Liffré 1880-1889, acte n° 14, vue 36. Le registre n'a pas de table décennale, j'ai donc parcouru les vues une à une depuis 1880.\n- Le greffier a écrit les noms **« Périne Amon »** et **« Joseph Jernigon »**, des variantes de HAMON et GERNIGON.\n- Elle est morte le **17 novembre 1886 à une heure du matin**, chez elle au lieu-dit **la Rivière**, à Ercé-près-Liffré.\n- Elle avait **37 ans** et était **ménagère**. Elle était née à **Gahard**.\n- Elle était la fille de **Pierre Amon et de Marie Leroux**, et l'épouse de Joseph Gernigon.\n\n**Pourquoi c'est bien elle** : elle est dite épouse de Joseph Gernigon, née à Gahard, où le couple s'est marié en 1869. Son âge donne une naissance vers 1849, comme dans votre arbre.\n\n**Ce que la proposition ajoute** :\n- le décès, avec la transcription et l'image de l'acte ;\n- le métier de ménagère et la résidence à la Rivière ;\n- Gahard comme lieu de naissance ;\n- ses parents, **Pierre HAMON** et **Marie LEROUX**, comme nouvelles personnes. J'ai écrit le nom sous la forme HAMON déjà utilisée dans votre arbre.\n\nL'acte dit « épouse » et non « veuve » : Joseph était donc encore en vie en 1886.\n\nJ'ai noté la recherche dans le journal. La prochaine piste est l'acte de naissance de Perrine à Gahard vers 1848-1850, pour confirmer qui sont ses parents.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 50,
+        "failed": 0,
+        "ms": 62659,
+        "answer_chars": 75727,
+        "images": 39,
+        "largest": [
+          "resume_research",
+          5451
+        ],
+        "errors": []
+      }
+    },
+    {
+      "task": "T10",
+      "family": "correct",
+      "model": "opus",
+      "run": 2,
+      "system": "lean",
+      "timed_out": false,
+      "wall_s": 28.9,
+      "grade": {
+        "task": "T10",
+        "passed": true,
+        "points": 1,
+        "total": 1,
+        "results": [
+          {
+            "expect": {
+              "kind": "date",
+              "person": "I15",
+              "event": "BIRT",
+              "date": "29 MAR 1886"
+            },
+            "proposal": "P1",
+            "checks": {
+              "date corrected": true
+            }
+          }
+        ],
+        "proposals": [
+          {
+            "id": "P1",
+            "state": "WAITING",
+            "title": "Correction · Jean ROUXEL",
+            "tool": "propose_change"
+          }
+        ],
+        "duplicates": [],
+        "views_reopened": [],
+        "logs": [
+          {
+            "record": "I15",
+            "lead": "BIRT",
+            "state": "FOUND",
+            "entries": 2,
+            "kinds": [
+              "VIEWS",
+              "SEARCH"
+            ],
+            "agent": [
+              "Claude Code",
+              "Claude Code"
+            ]
+          }
+        ]
+      },
+      "views_opened": 2,
+      "views": [
+        [
+          "erce-pres-liffre-n-1880",
+          1
+        ],
+        [
+          "erce-pres-liffre-n-1880",
+          45
+        ]
+      ],
+      "agent": {
+        "cost_usd": 0.18478379999999997,
+        "turns": 9,
+        "duration_s": 23.9,
+        "input_tokens": 239705,
+        "output_tokens": 1890,
+        "tool_calls": 8,
+        "tool_errors": 0,
+        "tools": {
+          "file_context": 1,
+          "search_people": 1,
+          "browse": 2,
+          "record_image": 1,
+          "person_sheet": 1,
+          "propose_change": 1,
+          "note_research": 1
+        },
+        "answer": "J'ai relu l'acte de naissance de Jean Rouxel. La date de votre arbre est fausse : il est né le **29 mars 1886**, et non le 13 mars.\n\n**L'acte** (Naissances d'Ercé-près-Liffré 1880-1889, acte n° 7, vue 45) commence ainsi : « L'an mil huit cent quatre-vingt-six, **le trente mars**, à dix heures du matin… ». Son père, François Rouxel, 33 ans, cultivateur au Haut-Bois, déclare un garçon « **né hier à quatre heures du matin** » en sa demeure. La mère est Victoire Pichon, 28 ans, ménagère, et l'enfant reçoit le prénom de Jean. L'acte a donc été rédigé le 30 mars, pour une naissance le 29 mars. Le lieu et les parents correspondent à votre arbre.\n\n**La correction :** j'ai proposé de remplacer la date de naissance par 29 mars 1886, avec l'extrait de l'acte comme justificatif. Elle vous attend dans la page de révision de GEDRoots, et rien n'est modifié dans l'arbre tant que vous ne l'avez pas validée. J'ai aussi noté cette vérification dans le journal de recherche de Jean.",
+        "stop": "success"
+      },
+      "journal": {
+        "calls": 8,
+        "failed": 0,
+        "ms": 3778,
+        "answer_chars": 7305,
+        "images": 3,
+        "largest": [
+          "file_context",
+          1992
+        ],
+        "errors": []
+      }
+    }
+  ]
+}

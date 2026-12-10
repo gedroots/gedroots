@@ -4,5 +4,5 @@ import { defineMeta } from "blume";
 export default defineMeta({
   title: "Blog",
   icon: "newspaper",
-  pages: ["index", "deciphering-old-records"],
+  pages: ["index", "measuring-genealogy-agents", "deciphering-old-records"],
 });
