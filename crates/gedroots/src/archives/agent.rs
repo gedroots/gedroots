@@ -114,7 +114,8 @@ pub struct PageRead {
     /// `browse` with `tab` alone sends them again.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub same_links: bool,
-    /// The fields to type in (`field`), with what they hold now (a viewer's page number).
+    /// The fields to type in (`field`), with what they hold now (a viewer's page number), and the
+    /// boxes to tick (`click` their label).
     pub fields: Vec<Field>,
     /// The page was still changing when the answer was given: read it again before acting.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -237,6 +238,12 @@ pub struct Field {
     pub label: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub value: String,
+    /// A list's choices: type one of them in the field.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub options: Vec<String>,
+    /// A box to tick or a choice among several: `click` its label to change it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub checked: Option<bool>,
 }
 
 /// What `agent.js` reads of a page.
@@ -377,6 +384,8 @@ enum Pending {
         from: usize,
         done: Option<String>,
         failed: Option<String>,
+        /// The address asked and the one the tab showed before, for a page opened.
+        opened: Option<(String, String)>,
     },
     Capture {
         reply: Reply<Captured>,
@@ -588,6 +597,7 @@ impl Archives {
         if let (Some(l), Some(ws)) = (b.lead, ws) {
             self.tabs[i].lead = Some(LeadTab { key: l.key, title: l.title, sosa: l.sosa, ws });
         }
+        let opened = go.clone().map(|url| (url, self.tabs[i].url.clone()));
         if let Some(url) = &go {
             self.tabs[i].url = url.clone();
             // The tab in front (the window opened for the agent): its address, not the empty field.
@@ -634,7 +644,8 @@ impl Archives {
             agent.shown = 0;
         }
         agent.doing = doing.into();
-        agent.pending = Some(Pending::Read { reply, last: None, polls: 0, from: b.from, done: None, failed: None });
+        agent.pending =
+            Some(Pending::Read { reply, last: None, polls: 0, from: b.from, done: None, failed: None, opened });
         self.agent_watch(i, id, if acted { POLL } else { Duration::ZERO }, window, cx);
         cx.notify();
     }
@@ -669,10 +680,13 @@ impl Archives {
         if *polls > MAX_POLLS {
             // The page never settled (a viewer that animates…): as it was last read.
             let last = last.take();
-            let Some(Pending::Read { reply, done, failed, from, .. }) = agent.pending.take() else { return false };
+            let Some(Pending::Read { reply, done, failed, from, opened, .. }) = agent.pending.take() else {
+                return false;
+            };
             agent.doing = SharedString::default();
             let answer = match last {
                 Some(raw) => {
+                    let (done, failed) = arrived(opened.as_ref(), &raw.url, done, failed);
                     let mut page = PageRead { lead, ..page_read(name, *raw, place, from, done, failed, true) };
                     agent.trim_links(&mut page);
                     Ok(page)
@@ -708,7 +722,8 @@ impl Archives {
             *last = Some(Box::new(raw));
             return;
         }
-        let Some(Pending::Read { reply, from, done, failed, .. }) = agent.pending.take() else { return };
+        let Some(Pending::Read { reply, from, done, failed, opened, .. }) = agent.pending.take() else { return };
+        let (done, failed) = arrived(opened.as_ref(), &raw.url, done, failed);
         agent.doing = SharedString::default();
         agent._watch = None;
         let mut page = PageRead { lead, ..page_read(name, raw, place, from, done, failed, false) };
@@ -931,6 +946,36 @@ fn attention(window: &Window) {
     let _ = window;
 }
 
+/// Whether the page asked opened: a tab still on the page before, or blank, did not; a viewer that
+/// shows another view of the register than the one asked (past its last view) says so.
+fn arrived(
+    opened: Option<&(String, String)>,
+    shown: &str,
+    done: Option<String>,
+    failed: Option<String>,
+) -> (Option<String>, Option<String>) {
+    let Some((asked, before)) = opened else { return (done, failed) };
+    let norm = |u: &str| u.split('#').next().unwrap_or("").trim_end_matches('/').to_string();
+    let (asked_n, shown_n) = (norm(asked), norm(shown));
+    if failed.is_some() || asked_n == shown_n {
+        return (done, failed);
+    }
+    if shown.starts_with("about:") || (!before.is_empty() && shown_n == norm(before)) {
+        let why = format!(
+            "the page asked did not open: the tab still shows {shown}. The site may refuse to be shown here, or still be loading: read the tab again before going on"
+        );
+        return (done, Some(why));
+    }
+    let path = |u: &str| u.split(['?', '#']).next().unwrap_or("").trim_end_matches('/').to_string();
+    if path(asked) == path(shown) {
+        let note = format!(
+            "the site shows {shown}, not the address asked ({asked}): the view asked may not exist (past the register's last view)"
+        );
+        return (Some(done.map_or(note.clone(), |d| format!("{d}; {note}"))), failed);
+    }
+    (done, failed)
+}
+
 fn page_read(
     tab: String,
     raw: RawRead,
@@ -1087,14 +1132,36 @@ fn fold_links(links: Vec<Link>) -> Vec<Link> {
 #[cfg(test)]
 mod tests {
     use super::{
-        Field, Link, MODEL_SIDE, RawRead, Shot, captured, fold_links, fold_text, register_goal, tab_id, view_number,
-        without_view,
+        Field, Link, MODEL_SIDE, RawRead, Shot, arrived, captured, fold_links, fold_text, register_goal, tab_id,
+        view_number, without_view,
     };
     use gedcom::leads::Goal;
 
     #[test]
+    fn says_when_the_page_asked_did_not_open() {
+        let asked = ("https://wiki.example/Orte".to_string(), "https://reg.example/r/1/?pg=58".to_string());
+        let (_, failed) = arrived(Some(&asked), "https://reg.example/r/1/?pg=58", None, None);
+        assert!(failed.unwrap().contains("did not open"));
+        let (_, failed) = arrived(Some(&asked), "about:blank", None, None);
+        assert!(failed.is_some());
+        let past = ("https://reg.example/r/2/?pg=120".to_string(), String::new());
+        let (done, failed) = arrived(Some(&past), "https://reg.example/r/2/?pg=1", None, None);
+        assert!(failed.is_none() && done.unwrap().contains("may not exist"));
+        let (done, failed) = arrived(Some(&past), "https://reg.example/r/2/?pg=120", None, None);
+        assert!(done.is_none() && failed.is_none());
+        // A redirection to another site (a sign-in) is the site's own answer.
+        let (done, failed) = arrived(Some(&past), "https://login.example/", None, None);
+        assert!(done.is_none() && failed.is_none());
+    }
+
+    #[test]
     fn the_view_shown_and_its_register() {
-        let field = |label: &str, value: &str| Field { label: label.into(), value: value.into() };
+        let field = |label: &str, value: &str| Field {
+            label: label.into(),
+            value: value.into(),
+            options: vec![],
+            checked: None,
+        };
         // The viewer's page field, “/ 342”, else the address.
         assert_eq!(view_number(&[field("Vue / 342", "31")], "http://x/r"), Some(31));
         assert_eq!(view_number(&[field("Rechercher", "Rouxel")], "http://x/r?pg=7"), Some(7));

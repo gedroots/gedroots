@@ -411,6 +411,19 @@ fn ages() {
     assert_eq!(vital_record::parse_age_years("6 mois"), Some(0));
     assert_eq!(vital_record::parse_age_years("81"), Some(81));
     assert_eq!(vital_record::parse_age_years(""), None);
+    // Other languages of the archives: years are not days.
+    assert_eq!(vital_record::parse_age_years("90 Jahre"), Some(90));
+    assert_eq!(vital_record::parse_age_years("62 annorum"), Some(62));
+    assert_eq!(vital_record::parse_age_years("40 jaar"), Some(40));
+    assert_eq!(vital_record::parse_age_years("3 Tage"), Some(0));
+    assert_eq!(vital_record::parse_age_years("8 Wochen"), Some(0));
+    assert_eq!(vital_record::parse_age_years("12 días"), Some(0));
+    assert_eq!(vital_record::gedcom_age("90 Jahre").as_deref(), Some("90y"));
+    assert_eq!(vital_record::gedcom_age("3 Tage").as_deref(), Some("3d"));
+    assert_eq!(vital_record::gedcom_age("5 jours").as_deref(), Some("5d"));
+    // A bare “j” is French days or German years: no guess.
+    assert_eq!(vital_record::parse_age_years("60 J."), None);
+    assert_eq!(vital_record::gedcom_age("60 J."), None);
 }
 
 #[test]

@@ -835,7 +835,14 @@ pub(crate) fn date_change(current: &str, proposed: &str) -> Change {
     if p.is_empty() || c.eq_ignore_ascii_case(p) || dc.to_gedcom() == dp.to_gedcom() {
         return Change::Same;
     }
-    match (dc.rd_range_any(), dp.rd_range_any()) {
+    // An approximate date where the tree has a precise one adds nothing.
+    if matches!(dc.kind(), Some(DateKind::Exact))
+        && matches!(dp.kind(), Some(DateKind::About | DateKind::Calculated | DateKind::Estimated))
+        && dc.year().zip(dp.year()).is_some_and(|(a, b)| (a - b).abs() <= 2)
+    {
+        return Change::Same;
+    }
+    match (dc.interval(), dp.rd_range_any()) {
         (Some((c0, c1)), Some((p0, p1))) if p0 >= c0 && p1 <= c1 => Change::Refined,
         _ => match (dc.year(), dp.year()) {
             // “about 1802”, “1802”: a date of the same order refines it.
@@ -854,6 +861,18 @@ impl crate::Date {
     /// Interval (days) covered by the main simple date.
     fn rd_range_any(&self) -> Option<(i64, i64)> {
         self.primary()?.rd_range()
+    }
+
+    /// Interval (days) the date allows: “before 1772” runs up to 1772, “between 1760 and 1772”
+    /// covers both bounds.
+    fn interval(&self) -> Option<(i64, i64)> {
+        use crate::Date::*;
+        match self {
+            Before(d) | To(d) => Some((i64::MIN, d.rd_range()?.1)),
+            After(d) | From(d) => Some((d.rd_range()?.0, i64::MAX)),
+            Between(a, b) | FromTo(a, b) => Some((a.rd_range()?.0, b.rd_range()?.1)),
+            _ => self.rd_range_any(),
+        }
     }
 }
 
@@ -1342,6 +1361,13 @@ mod tests {
         // An exact date a year apart contradicts it.
         assert_eq!(date_change("4 MAY 1796", "4 MAY 1797"), Change::Differs);
         assert_eq!(date_change("", "1802"), Change::Added);
+        // A date within the tree's bounds makes it precise: it is not a second event.
+        assert_eq!(date_change("BEF 29 FEB 1772", "21 AUG 1766"), Change::Refined);
+        assert_eq!(date_change("AFT 1850", "3 MAR 1861"), Change::Refined);
+        assert_eq!(date_change("BET 1760 AND 1772", "1766"), Change::Refined);
+        assert_eq!(date_change("BEF 1772", "1780"), Change::Differs);
+        // An estimate adds nothing to a precise date.
+        assert_eq!(date_change("15 AUG 1659", "ABT 15 AUG 1659"), Change::Same);
         assert_eq!(date_change("FRENCH_R 30 GERM 4", "@#DFRENCH R@ 30 GERM 4"), Change::Same);
     }
 

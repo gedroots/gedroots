@@ -1499,7 +1499,36 @@ pub fn increment_first_number(s: &str) -> String {
     }
 }
 
-/// Age in years from free input (“32 ans”, “32”, “6 mois” → 0).
+/// Unit of an age as records and people write it, in the languages of the archives (French,
+/// English, German, Latin, Dutch, Italian, Spanish).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum AgeUnit {
+    Years,
+    Months,
+    Weeks,
+    Days,
+}
+
+/// The unit of `unit` (lowercase, unaccented): `None` when it may be days or years (a bare “j”:
+/// French *jours*, German *Jahre*). No unit, or a word that is none of these: years.
+fn age_unit(unit: &str) -> Option<AgeUnit> {
+    let word: String = unit.trim().chars().take_while(|c| c.is_alphabetic()).collect();
+    let has = |prefixes: &[&str]| prefixes.iter().any(|p| word.starts_with(p));
+    Some(match word.as_str() {
+        "j" => return None,
+        "" | "a" | "an" | "ans" | "y" | "yr" | "yrs" | "jr" => AgeUnit::Years,
+        "m" | "mo" | "mos" => AgeUnit::Months,
+        "d" | "t" => AgeUnit::Days,
+        "w" | "wk" | "wks" | "s" | "sem" => AgeUnit::Weeks,
+        _ if has(&["jour", "day", "dies", "dieb", "tag", "giorn", "dia", "dag"]) => AgeUnit::Days,
+        _ if has(&["semain", "week", "woch", "hebdom", "settiman", "seman", "wek"]) => AgeUnit::Weeks,
+        _ if has(&["mois", "month", "monat", "mens", "mes", "maand"]) => AgeUnit::Months,
+        _ => AgeUnit::Years,
+    })
+}
+
+/// Age in years from free input (“32 ans”, “32”, “90 Jahre”, “6 mois” → 0): `None` when its unit
+/// may be days or years.
 pub fn parse_age_years(s: &str) -> Option<i32> {
     let s = sort_key(s.trim());
     if s.is_empty() {
@@ -1507,30 +1536,22 @@ pub fn parse_age_years(s: &str) -> Option<i32> {
     }
     let digits: String = s.chars().take_while(|c| c.is_ascii_digit()).collect();
     let n: i32 = digits.parse().ok()?;
-    let unit = s[digits.len()..].trim();
-    if unit.starts_with('m')
-        || unit.starts_with('j')
-        || unit.starts_with('s')
-        || unit.starts_with('d')
-        || unit.starts_with('w')
-    {
-        Some(0)
-    } else {
-        Some(n)
+    match age_unit(&s[digits.len()..])? {
+        AgeUnit::Years => Some(n),
+        _ => Some(0),
     }
 }
 
-/// Age in GEDCOM 7 format (`32y`, `6m`, `12d`).
+/// Age in GEDCOM 7 format (`32y`, `6m`, `3w`, `12d`): `None` when its unit may be days or years.
 pub fn gedcom_age(s: &str) -> Option<String> {
     let k = sort_key(s.trim());
     let digits: String = k.chars().take_while(|c| c.is_ascii_digit()).collect();
     let n: u32 = digits.parse().ok()?;
-    let unit = k[digits.len()..].trim();
-    Some(match unit.chars().next() {
-        Some('m') => format!("{n}m"),
-        Some('j') | Some('d') => format!("{n}d"),
-        Some('s') | Some('w') => format!("{n}w"),
-        _ => format!("{n}y"),
+    Some(match age_unit(&k[digits.len()..])? {
+        AgeUnit::Years => format!("{n}y"),
+        AgeUnit::Months => format!("{n}m"),
+        AgeUnit::Weeks => format!("{n}w"),
+        AgeUnit::Days => format!("{n}d"),
     })
 }
 

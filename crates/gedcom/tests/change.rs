@@ -593,3 +593,30 @@ fn a_correction_about_several_people_names_them_and_fails_once_one_is_merged() {
     assert!(c.diff(&g).is_err());
     assert!(c.apply(&mut g.clone()).is_err());
 }
+
+#[test]
+fn an_added_event_cites_the_evidence() {
+    let g = ged();
+    let add = Edit::AddEvent {
+        record: "I2".into(),
+        tag: "DEAT".into(),
+        value: String::new(),
+        date: "5 AUG 1826".into(),
+        place: String::new(),
+        address: String::new(),
+    };
+    let c = QualityChange {
+        issue: None,
+        issue_id: None,
+        action: Action::Edit(vec![add]),
+        pair: None,
+        reason: "The family book gives her death".into(),
+        evidence: Evidence { source: Some("S1".into()), page: "p. 74".into(), ..Default::default() },
+    };
+    let mut g2 = g.clone();
+    c.apply(&mut g2).unwrap();
+    let deat = g2.get("I2").unwrap().children_with("DEAT").next().unwrap();
+    let cit = deat.child("SOUR").unwrap();
+    assert_eq!(cit.val(), "@S1@");
+    assert_eq!(cit.child_val("PAGE"), Some("p. 74"));
+}
