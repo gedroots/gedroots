@@ -12,6 +12,7 @@ GEDRoots needs no configuration. These variables are for special setups, such as
 | `GEDROOTS_TILE_CACHE` | Folder where map tiles are kept | `~/Library/Caches/GEDRoots/tiles` on macOS, `~/.cache/gedroots/tiles` on Linux, `%LOCALAPPDATA%\GEDRoots\tiles` on Windows |
 | `GEDROOTS_GEOCODER` | Another [Photon](https://github.com/komoot/photon) instance for place suggestions | `photon.komoot.io` |
 | `GEDROOTS_FALLBACK_GEOCODER` | Another [Nominatim](https://nominatim.org) instance, asked by **Locate** when Photon doesn't answer | `nominatim.openstreetmap.org` |
+| `GEDROOTS_AGENT_PORT` | Another port for the AI agents' server, to run a second GEDRoots beside the one in use. The setup shown to connect an agent follows it | `47280` |
 | `GEDROOTS_AGENT_LOG` | Another file for the journal of AI agents' tool calls | See [MCP server](/reference/mcp-server#connection) |
 | `GEDROOTS_AGENT_LOG_DETAIL=1` | Also writes the arguments and the start of each answer in that journal, to debug one session. They contain data from your tree | Off |
 | `GEDROOTS_LANG` | Forces the interface language: `en` or `fr` | The system's preferred language |

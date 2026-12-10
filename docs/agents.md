@@ -272,7 +272,7 @@ through the model, and a card never consumes the `news` meant for the agent. The
 - **Living people are not set apart.** The agent reads every person the way the app shows them
   and can research and log searches for anyone: nothing it does reaches the tree without your
   review, except its research log.
-- **Local only.** The server listens on `127.0.0.1:47280`, requires the token in the
+- **Local only.** The server listens on `127.0.0.1:47280` (`GEDROOTS_AGENT_PORT` gives another port), requires the token in the
   `Authorization` header and rejects requests sent by a web page (`Origin` header).
 - **The agent never writes the tree's data.** It can only propose; a person reviews, compares and
   saves. Only its research log (plan and searches) is written directly, with an undo point.

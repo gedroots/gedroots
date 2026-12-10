@@ -62,8 +62,8 @@ python3 -I bench/report.py bench/results/<before> bench/results/<after>
 
 It needs the `claude` command signed in (and `codex` for Codex runs: it gets only GEDRoots' tools,
 no shell; it reports tokens, not a price, so its cost column stays empty), Pillow (`pip install pillow`) and, on Linux without a
-display, `Xvfb`. GEDRoots' agent server has a fixed port, so the runs are one at a time and
-GEDRoots must not already be open. A run costs about $0.20 to $3 depending on the task and the
+display, `Xvfb`. The bench's GEDRoots listens on its own port (47281, through
+`GEDROOTS_AGENT_PORT`), so GEDRoots can stay open beside it; the runs are one at a time. A run costs about $0.20 to $3 depending on the task and the
 model. Results go to `bench/results/<date>-<commit>/`; only `summary.md` and `summary.json` are
 committed, the run folders (transcripts, saved trees, the MCP call journal in detail mode) stay
 local.
