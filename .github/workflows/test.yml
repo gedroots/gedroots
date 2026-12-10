@@ -38,8 +38,10 @@ jobs:
           version: 2026.10.25
           # Saved by main only, like the build outputs below.
           cache_save: ${{ github.ref == 'refs/heads/main' }}
-      # Downloaded crates and build outputs: they follow Cargo.lock. Only main saves them: a
-      # pull request's copy could only be read by that pull request, and those copies filled the
+      # Downloaded crates and build outputs: they follow Cargo.lock, and .cargo/config.toml whose
+      # variables change how llama.cpp is configured (CMake keeps its cache in target/); `v2`: the
+      # caches made before llama.cpp was built without OpenSSL are never restored. Only main saves
+      # them: a pull request's copy could only be read by that pull request, and those copies filled the
       # repository's 10 GB, evicting main's cache.
       - name: Restore the crates and build outputs
         id: cache
@@ -50,8 +52,8 @@ jobs:
             ~/.cargo/registry/cache
             ~/.cargo/git/db
             target
-          key: rust-${{ runner.os }}-${{ hashFiles('mise.lock', 'Cargo.lock') }}
-          restore-keys: rust-${{ runner.os }}-
+          key: rust-v2-${{ runner.os }}-${{ hashFiles('mise.lock', 'Cargo.lock', '.cargo/config.toml') }}
+          restore-keys: rust-v2-${{ runner.os }}-
       - run: mise run ci
       - name: Save the crates and build outputs
         if: github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
@@ -92,8 +94,8 @@ jobs:
             ~/.cargo/registry/cache
             ~/.cargo/git/db
             target
-          key: check-${{ runner.os }}-${{ hashFiles('mise.lock', 'Cargo.lock') }}
-          restore-keys: check-${{ runner.os }}-
+          key: check-v2-${{ runner.os }}-${{ hashFiles('mise.lock', 'Cargo.lock', '.cargo/config.toml') }}
+          restore-keys: check-v2-${{ runner.os }}-
       - run: mise run clippy
       - name: Save the crates and build outputs
         if: github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true'
