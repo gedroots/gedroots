@@ -293,6 +293,7 @@ with the right code.
 | `duplicate_fact` | A vital event (`BIRT`, `CHR`, `BAPM`, `DEAT`, `BURI`, `CREM`) given twice where one date is within the other (or missing) and the place is the same; merged into the first |
 | `superseded_estimate` | `BIRT` or `DEAT` with an `ABT`/`EST`/`CAL`/`BEF`/`AFT`/`BET` date beside an exact `BAPM`/`CHR` or `BURI`/`CREM` it does not contradict; deleted, its citations, notes and media moved to the exact event |
 | `age_mismatch` | `AGE` of an individual event, or `HUSB.AGE`/`WIFE.AGE` of a family event, more than 2 years off the age the birth (else baptism) and event dates give, for every possible date |
+| `same_couple` | Two `FAM` of the same union: same `HUSB` and `WIFE`, or one spouse in common, no other spouse in one of them and a `CHIL` in both; merged into the one with the most children and events |
 | `conflicting_fact` | Two values of a vital event whose dates or places contradict each other, or two estimates that only overlap (same `TYPE` or none) |
 | `possible_duplicate` | Two individuals that may be the same person; hidden with `_GR_DISTINCT` on the pair, not `_GR_IGNORE` |
 

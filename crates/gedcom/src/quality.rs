@@ -126,7 +126,7 @@ pub fn category(code: &str) -> Category {
         "unattached_file" => Category::Files,
         "possible_duplicate_place" | "place_hierarchy" | "bad_coords" | "place_format" => Category::Places,
         "missing_coords" => Category::Coords,
-        "possible_duplicate" | "duplicate_fact" | "superseded_estimate" => Category::Duplicates,
+        "possible_duplicate" | "duplicate_fact" | "superseded_estimate" | "same_couple" => Category::Duplicates,
         _ => Category::Dates,
     }
 }
@@ -153,7 +153,7 @@ pub fn fix_of(code: &str) -> Option<Fix> {
         "broken_link" => Fix { label: t!("quality.fix.remove_link"), batch: Some(t!("quality.fix.remove_links")) },
         "moved_file" => Fix { label: t!("quality.fix.fix_path"), batch: Some(t!("quality.fix.fix_paths")) },
         "missing_form" => Fix { label: t!("quality.fix.infer_format"), batch: Some(t!("quality.fix.infer_formats")) },
-        "duplicate_media" | "duplicate_fact" => {
+        "duplicate_media" | "duplicate_fact" | "same_couple" => {
             Fix { label: t!("quality.fix.merge"), batch: Some(t!("quality.fix.merge_all")) }
         }
         "unattached_file" => {
@@ -226,6 +226,7 @@ pub fn run_with(g: &Gedcom, files: Option<&Files>) -> Vec<Issue> {
     repeated_facts(g, &mut more);
     superseded_estimates(g, &mut more);
     ages(g, &mut more);
+    same_couple(g, &mut more);
     empty(g, &mut more);
     unused(g, &mut more);
     media(g, files, &mut more);
@@ -386,6 +387,77 @@ fn superseded_estimates(g: &Gedcom, out: &mut Vec<Issue>) {
             );
             out.push(issue(Severity::Warning, "superseded_estimate", x, vec![i], message.into()));
         }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The same couple in two families
+// ---------------------------------------------------------------------------
+
+/// Families that are the same union: the same husband and wife, or one spouse in common, no other
+/// spouse in one of them, and a child in both. Each comes with the family it merges into (the one
+/// with the most children and events, else the first), so a third family of the couple joins the
+/// same one.
+fn couples(g: &Gedcom) -> Vec<(String, String)> {
+    let fams: Vec<(&str, crate::model::Family)> = g
+        .records_of(RecordKind::Family)
+        .filter_map(|r| Some((r.xref.as_deref()?, g.family(r.xref.as_deref()?)?)))
+        .collect();
+    let same = |a: &crate::model::Family, b: &crate::model::Family| {
+        let (ha, wa, hb, wb) = (a.husband(), a.wife(), b.husband(), b.wife());
+        let both = |x: Option<&str>, y: Option<&str>| x.is_some() && x == y;
+        if both(ha, hb) && both(wa, wb) {
+            return true;
+        }
+        let agree = |x: Option<&str>, y: Option<&str>| x.is_none() || y.is_none() || x == y;
+        let common = both(ha, hb) || both(wa, wb);
+        let single = |h: Option<&str>, w: Option<&str>| h.is_none() || w.is_none();
+        common
+            && agree(ha, hb)
+            && agree(wa, wb)
+            && (single(ha, wa) || single(hb, wb))
+            && a.children().iter().any(|c| b.children().contains(c))
+    };
+    let weight = |f: &crate::model::Family| f.children().len() + f.events().len();
+    // Groups of the same union, joined through any pair (union-find).
+    let mut root: Vec<usize> = (0..fams.len()).collect();
+    fn find(root: &mut [usize], i: usize) -> usize {
+        if root[i] != i {
+            root[i] = find(root, root[i]);
+        }
+        root[i]
+    }
+    for i in 0..fams.len() {
+        for j in i + 1..fams.len() {
+            if same(&fams[i].1, &fams[j].1) {
+                let (a, b) = (find(&mut root, i), find(&mut root, j));
+                root[a.max(b)] = a.min(b);
+            }
+        }
+    }
+    let mut groups: HashMap<usize, Vec<usize>> = HashMap::new();
+    for i in 0..fams.len() {
+        let r = find(&mut root, i);
+        groups.entry(r).or_default().push(i);
+    }
+    let mut groups: Vec<Vec<usize>> = groups.into_values().filter(|g| g.len() > 1).collect();
+    groups.sort();
+    let mut out = Vec::new();
+    for group in groups {
+        let keep = *group.iter().max_by_key(|&&j| (weight(&fams[j].1), std::cmp::Reverse(j))).unwrap();
+        out.extend(group.iter().filter(|&&j| j != keep).map(|&j| (fams[j].0.to_string(), fams[keep].0.to_string())));
+    }
+    out
+}
+
+/// “X & Y” recorded as two families: merged into one, with the children, events, notes and sources
+/// of both.
+fn same_couple(g: &Gedcom, out: &mut Vec<Issue>) {
+    for (other, keep) in couples(g) {
+        let message = t!("quality.same_couple", family = g.record_label(&keep));
+        let mut found = issue(Severity::Warning, "same_couple", &other, vec![], message.into());
+        found.related = vec![keep];
+        out.push(found);
     }
 }
 
@@ -1079,6 +1151,7 @@ impl Gedcom {
                 "duplicate_media" => i.related.first().is_some_and(|keep| self.merge_duplicate_media(keep, &i.xref)),
                 "duplicate_fact" => self.merge_repeated_fact(&i.xref, &i.path),
                 "superseded_estimate" => self.delete_estimate(&i.xref, &i.path),
+                "same_couple" => i.related.first().is_some_and(|keep| self.merge_families(keep, &i.xref).is_ok()),
                 "place_hierarchy" => match (&i.related[..], i.path.first()) {
                     ([parent, from, to], Some(&level)) => self.rename_jurisdiction(level, parent, from, to) > 0,
                     _ => false,
