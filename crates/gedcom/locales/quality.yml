@@ -180,6 +180,12 @@ quality.age_from_dates:
 quality.same_couple:
   en: "%{family} is recorded as two families"
   fr: "%{family} figure dans deux familles"
+quality.duplicate_source:
+  en: "“%{source}” is entered twice"
+  fr: "« %{source} » est saisie deux fois"
+quality.possible_duplicate_source:
+  en: "“%{a}” and “%{b}” are cited for the same page of the same register by one fact"
+  fr: "« %{a} » et « %{b} » sont citées pour la même page du même registre par un même fait"
 quality.duplicate_media:
   en: "“%{a}” and “%{b}” point to the same file"
   fr: "« %{a} » et « %{b} » désignent le même fichier"

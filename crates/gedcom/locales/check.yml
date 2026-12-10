@@ -141,6 +141,12 @@ check.code.age_mismatch:
 check.code.same_couple:
   en: "Couple in two families"
   fr: "Couple dans deux familles"
+check.code.duplicate_source:
+  en: "Source entered twice"
+  fr: "Source saisie deux fois"
+check.code.possible_duplicate_source:
+  en: "Possible duplicate source"
+  fr: "Source en double possible"
 check.code.conflicting_fact:
   en: "Contradictory events"
   fr: "Événements contradictoires"

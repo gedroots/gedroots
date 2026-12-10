@@ -129,6 +129,9 @@ merge.sex:
 merge.no_detail:
   en: "No details"
   fr: "Sans précision"
+merge.error.not_sources:
+  en: "Only two different sources can be merged"
+  fr: "Seules deux sources différentes peuvent être fusionnées"
 merge.error.choices:
   en: "Choose a value for each conflict before merging"
   fr: "Choisissez une valeur pour chaque conflit avant de fusionner"
