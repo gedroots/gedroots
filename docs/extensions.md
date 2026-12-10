@@ -291,6 +291,7 @@ with the right code.
 | `place_format` | Place whose name does not split into the jurisdictions of the place format (`HEAD.PLAC.FORM`): too few or too many commas. Located and completed in the place's record (**Place › Locate…** or **Complete…**), or by an agent |
 | `place_hierarchy` | The same division attached to two higher divisions ("Loire" in "Rhône-Alpes" and in "Auvergne-Rhône-Alpes"); "Harmonize" keeps the most frequent |
 | `duplicate_fact` | A vital event (`BIRT`, `CHR`, `BAPM`, `DEAT`, `BURI`, `CREM`) given twice where one date is within the other (or missing) and the place is the same; merged into the first |
+| `superseded_estimate` | `BIRT` or `DEAT` with an `ABT`/`EST`/`CAL`/`BEF`/`AFT`/`BET` date beside an exact `BAPM`/`CHR` or `BURI`/`CREM` it does not contradict; deleted, its citations, notes and media moved to the exact event |
 | `conflicting_fact` | Two values of a vital event whose dates or places contradict each other, or two estimates that only overlap (same `TYPE` or none) |
 | `possible_duplicate` | Two individuals that may be the same person; hidden with `_GR_DISTINCT` on the pair, not `_GR_IGNORE` |
 

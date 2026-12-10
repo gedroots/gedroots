@@ -132,6 +132,9 @@ check.code.possible_duplicate:
 check.code.duplicate_fact:
   en: "Event entered twice"
   fr: "Événement saisi deux fois"
+check.code.superseded_estimate:
+  en: "Estimate replaced by an exact date"
+  fr: "Estimation remplacée par une date exacte"
 check.code.conflicting_fact:
   en: "Contradictory events"
   fr: "Événements contradictoires"

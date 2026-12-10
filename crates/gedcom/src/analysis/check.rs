@@ -125,6 +125,7 @@ pub fn code_label(code: &str) -> Cow<'static, str> {
         "possible_duplicate" => t!("check.code.possible_duplicate"),
         "duplicate_fact" => t!("check.code.duplicate_fact"),
         "conflicting_fact" => t!("check.code.conflicting_fact"),
+        "superseded_estimate" => t!("check.code.superseded_estimate"),
         _ => t!("check.code.other"),
     }
 }
