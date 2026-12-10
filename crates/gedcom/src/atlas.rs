@@ -266,6 +266,9 @@ mod tests {
         assert_eq!(in_place("Ghazaouet (Tlemcen, Algérie)").unwrap().code, "DZ");
         assert_eq!(in_place("Gent, Oost-Vlaanderen, België").unwrap().code, "BE");
         assert!(in_place("Montréal, Québec, Canada").unwrap().is_generic());
+        assert_eq!(in_place(", Mistelbach, Basse-Autriche, Autriche").unwrap().code, "AT");
+        assert_eq!(in_place("Hevlín, Znojmo, Moravie-du-Sud, Tchéquie").unwrap().code, "CZ");
+        assert_eq!(in_place("Brünn, Mähren").unwrap().code, "CZ");
         assert!(in_place("Agneaux").is_none());
     }
 
@@ -297,6 +300,19 @@ mod tests {
         let no = archives_of(generic(), "Bergen, Hordaland, Norge", church).unwrap();
         assert!(no.url_for("Bergen", Some((1800, 1810))).0.contains("s=Bergen&from=1800&to=1810"));
         assert!(archives_of(generic(), "Lisboa, Portugal", church).is_none());
+        // Austria on Matricula; Czechia by kraj, in the language the place is written in.
+        let at = archives_of(by_code("AT").unwrap(), "Wien, Österreich", church).unwrap();
+        assert!(at.url.contains("matricula-online.eu/de/oesterreich"));
+        let cz = by_code("CZ").unwrap();
+        assert!(
+            archives_of(cz, "Hevlín, Znojmo, Moravie-du-Sud, Tchéquie", church).unwrap().url.contains("actapublica")
+        );
+        assert!(
+            archives_of(cz, "Teplice, Région d’Ústí nad Labem, Tchéquie", church)
+                .unwrap()
+                .url
+                .contains("soalitomerice")
+        );
     }
 
     #[test]
