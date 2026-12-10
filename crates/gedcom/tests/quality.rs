@@ -354,3 +354,63 @@ fn repeated_vital_events_merge_or_conflict() {
     assert_eq!(births[0].child_val("PLAC"), Some("Wien"));
     assert_eq!(births[0].children_with("SOUR").count(), 2);
 }
+
+#[test]
+fn an_estimate_beside_an_exact_baptism_or_burial_goes() {
+    let mut g = Gedcom::parse(
+        "0 HEAD
+1 GEDC
+2 VERS 7.0
+0 @I1@ INDI
+1 NAME Anna /HOFER/
+1 BIRT
+2 DATE ABT 1819
+2 SOUR @S1@
+1 BAPM
+2 DATE 19 MAY 1819
+2 PLAC Wien
+1 DEAT
+2 DATE BEF 1772
+1 BURI
+2 DATE 21 AUG 1766
+0 @I2@ INDI
+1 NAME Kept /HOFER/
+1 BIRT
+2 DATE AFT 1830
+1 BAPM
+2 DATE 19 MAY 1819
+1 DEAT
+2 DATE ABT 1900
+2 AGE 80y
+1 BURI
+2 DATE 3 MAR 1900
+0 @I3@ INDI
+1 NAME Elsewhere /HOFER/
+1 BIRT
+2 DATE ABT 1819
+2 PLAC Linz
+1 CHR
+2 DATE 19 MAY 1819
+2 PLAC Wien
+1 DEAT
+2 DATE ABT 1900
+1 BURI
+2 DATE 1900
+0 @S1@ SOUR
+1 TITL A
+0 TRLR
+",
+    )
+    .unwrap();
+    let issues: Vec<_> = quality::run(&g).into_iter().filter(|i| i.code == "superseded_estimate").collect();
+    // A birth after the baptism, an estimate with an age, another place or a burial known only to
+    // the year are kept.
+    let found: Vec<(&str, Vec<usize>)> = issues.iter().map(|i| (i.xref.as_str(), i.path.clone())).collect();
+    assert_eq!(found, [("I1", vec![1]), ("I1", vec![3])]);
+    assert_eq!(quality::category("superseded_estimate"), Category::Duplicates);
+
+    assert_eq!(g.fix_issues(&issues), 2);
+    let r = g.get("I1").unwrap();
+    assert!(r.child("BIRT").is_none() && r.child("DEAT").is_none());
+    assert_eq!(r.child("BAPM").unwrap().child("SOUR").and_then(|s| s.pointer()), Some("S1"));
+}

@@ -126,7 +126,7 @@ pub fn category(code: &str) -> Category {
         "unattached_file" => Category::Files,
         "possible_duplicate_place" | "place_hierarchy" | "bad_coords" | "place_format" => Category::Places,
         "missing_coords" => Category::Coords,
-        "possible_duplicate" | "duplicate_fact" => Category::Duplicates,
+        "possible_duplicate" | "duplicate_fact" | "superseded_estimate" => Category::Duplicates,
         _ => Category::Dates,
     }
 }
@@ -160,6 +160,9 @@ pub fn fix_of(code: &str) -> Option<Fix> {
             Fix { label: t!("quality.fix.create_media"), batch: Some(t!("quality.fix.create_all_media")) }
         }
         "place_hierarchy" => Fix { label: t!("quality.fix.harmonize"), batch: None },
+        "superseded_estimate" => {
+            Fix { label: t!("quality.fix.delete_estimate"), batch: Some(t!("quality.fix.delete_estimates")) }
+        }
         // Compared and merged in the merge window, never in bulk.
         "possible_duplicate" | "possible_duplicate_place" => Fix { label: t!("quality.fix.compare"), batch: None },
         _ => return None,
@@ -221,6 +224,7 @@ pub fn run_with(g: &Gedcom, files: Option<&Files>) -> Vec<Issue> {
         structure(g, &mut more);
     }
     repeated_facts(g, &mut more);
+    superseded_estimates(g, &mut more);
     empty(g, &mut more);
     unused(g, &mut more);
     media(g, files, &mut more);
@@ -319,6 +323,67 @@ fn repeated_facts(g: &Gedcom, out: &mut Vec<Issue>) {
                 issue(Severity::Warning, "conflicting_fact", x, vec![i], message.into())
             };
             out.push(found);
+        }
+    }
+}
+
+/// An estimated birth or death (`ABT`, `EST`, `CAL`, `BEF`, `AFT`, `BET`) and the exact date of
+/// the event that follows it: the baptism or christening, the burial or cremation.
+const FOLLOWED_BY: &[(&str, &[&str])] = &[("BIRT", &["BAPM", "CHR"]), ("DEAT", &["BURI", "CREM"])];
+
+/// What an estimate may carry to be deleted: its citations, notes and media go to the exact event.
+const ESTIMATE_PARTS: &[&str] = &["DATE", "PLAC", "SOUR", "NOTE", "SNOTE", "OBJE"];
+
+/// The exact event that makes an estimated birth or death useless, and its position: dated to the
+/// day, within the estimate or less than a year after it (a baptism follows the birth, a burial the
+/// death), at the same place if both have one. `None` when the estimate says more (an age, an
+/// address…) or contradicts the record.
+fn superseding<'a>(r: &'a Node, e: &Node) -> Option<(usize, &'a Node)> {
+    use crate::date::DateKind;
+    let (_, after) = FOLLOWED_BY.iter().find(|(t, _)| *t == e.tag)?;
+    let date = Date::parse(e.child_val("DATE")?);
+    if matches!(date.kind(), None | Some(DateKind::Exact | DateKind::From | DateKind::To | DateKind::FromTo)) {
+        return None;
+    }
+    if e.children.iter().any(|c| !ESTIMATE_PARTS.contains(&c.tag.as_str())) || !matches!(e.val(), "" | "Y") {
+        return None;
+    }
+    let estimate = Span::of(&date)?;
+    let year = 366;
+    r.children.iter().enumerate().find(|(_, o)| {
+        let Some(d) = o.child_val("DATE").map(Date::parse) else { return false };
+        let exact = matches!(d.kind(), Some(DateKind::Exact)) && d.primary().is_some_and(|p| p.day.is_some());
+        let Some(at) = Span::of(&d).and_then(|s| s.lo) else { return false };
+        let place = |n: &Node| n.child_val("PLAC").map(str::trim).filter(|p| !p.is_empty()).map(first_level);
+        after.contains(&o.tag.as_str())
+            && exact
+            && estimate.lo.is_none_or(|lo| lo <= at)
+            && estimate.hi.is_none_or(|hi| at <= hi + year)
+            && (place(e).is_none() || place(e) == place(o))
+    })
+}
+
+fn first_level(p: &str) -> String {
+    sort_key(p.split(',').map(str::trim).find(|s| !s.is_empty()).unwrap_or(""))
+}
+
+/// “Birth of X: about 1819, baptized 19 May 1819”: an estimated birth or death beside the exact
+/// date of the baptism or burial it was estimated from. Deleting it moves its citations to the
+/// exact event.
+fn superseded_estimates(g: &Gedcom, out: &mut Vec<Issue>) {
+    for r in g.records_of(RecordKind::Individual) {
+        let Some(x) = r.xref.as_deref() else { continue };
+        for (i, e) in r.children.iter().enumerate() {
+            let Some((_, o)) = superseding(r, e) else { continue };
+            let message = t!(
+                "quality.superseded_estimate",
+                event = event_label(&e.tag).unwrap_or_default(),
+                who = g.record_label(x),
+                estimate = Date::parse(e.child_val("DATE").unwrap_or("")).display(),
+                exact = event_label(&o.tag).unwrap_or_default(),
+                date = Date::parse(o.child_val("DATE").unwrap_or("")).display()
+            );
+            out.push(issue(Severity::Warning, "superseded_estimate", x, vec![i], message.into()));
         }
     }
 }
@@ -922,6 +987,7 @@ impl Gedcom {
                 "missing_form" => self.infer_form(&i.xref, &i.path),
                 "duplicate_media" => i.related.first().is_some_and(|keep| self.merge_duplicate_media(keep, &i.xref)),
                 "duplicate_fact" => self.merge_repeated_fact(&i.xref, &i.path),
+                "superseded_estimate" => self.delete_estimate(&i.xref, &i.path),
                 "place_hierarchy" => match (&i.related[..], i.path.first()) {
                     ([parent, from, to], Some(&level)) => self.rename_jurisdiction(level, parent, from, to) > 0,
                     _ => false,
@@ -959,6 +1025,22 @@ impl Gedcom {
             return false;
         };
         r.children[j] = crate::merge::combine(&r.children[j], &e);
+        r.children.remove(i);
+        true
+    }
+
+    /// Deletes the estimated birth or death at `path` when an exact baptism or burial still makes it
+    /// useless; its citations, notes and media go to that event.
+    fn delete_estimate(&mut self, xref: &str, path: &[usize]) -> bool {
+        let &[i] = path else { return false };
+        let Some(r) = self.get_mut(xref) else { return false };
+        let Some(e) = r.children.get(i).cloned() else { return false };
+        let Some((j, _)) = superseding(r, &e) else { return false };
+        for c in e.children.iter().filter(|c| !matches!(c.tag.as_str(), "DATE" | "PLAC")) {
+            if !r.children[j].children.contains(c) {
+                r.children[j].insert_child(c.clone());
+            }
+        }
         r.children.remove(i);
         true
     }

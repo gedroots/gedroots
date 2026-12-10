@@ -72,6 +72,12 @@ quality.fix.infer_format:
 quality.fix.infer_formats:
   en: "Infer All Formats"
   fr: "Déduire tous les formats"
+quality.fix.delete_estimate:
+  en: "Delete the Estimate"
+  fr: "Supprimer l’estimation"
+quality.fix.delete_estimates:
+  en: "Delete All Estimates"
+  fr: "Supprimer toutes les estimations"
 quality.fix.merge:
   en: "Merge"
   fr: "Fusionner"
@@ -162,6 +168,9 @@ quality.duplicate_fact:
 quality.conflicting_fact:
   en: "%{event} of %{who}: %{a} or %{b}?"
   fr: "%{event} de %{who} : %{a} ou %{b} ?"
+quality.superseded_estimate:
+  en: "%{event} of %{who}: estimate (%{estimate}) beside an exact date (%{exact}, %{date})"
+  fr: "%{event} de %{who} : estimation (%{estimate}) à côté d’une date exacte (%{exact}, %{date})"
 quality.duplicate_media:
   en: "“%{a}” and “%{b}” point to the same file"
   fr: "« %{a} » et « %{b} » désignent le même fichier"
