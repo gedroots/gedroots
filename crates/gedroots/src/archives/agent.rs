@@ -110,6 +110,10 @@ pub struct PageRead {
     /// The links, at most 80, runs of numbered links folded like the text.
     pub links: Vec<Link>,
     pub buttons: Vec<String>,
+    /// `links` and `buttons` are left out: the same as in your last answer from this tab.
+    /// `browse` with `tab` alone sends them again.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub same_links: bool,
     /// The fields to type in (`field`), with what they hold now (a viewer's page number).
     pub fields: Vec<Field>,
     /// The page was still changing when the answer was given: read it again before acting.
@@ -323,6 +327,8 @@ pub(super) struct AgentTab {
     pub waiting: Option<Waiting>,
     /// The user answered a hand-over while nobody waited for the answer.
     handed_back: bool,
+    /// The links and buttons of the last answer from this tab (a hash; 0: none yet).
+    shown: u64,
     _watch: Option<Task<()>>,
 }
 
@@ -335,12 +341,31 @@ impl AgentTab {
             pending: None,
             waiting: None,
             handed_back: false,
+            shown: 0,
             _watch: None,
         }
     }
 
     pub fn busy(&self) -> bool {
         self.pending.is_some()
+    }
+
+    /// Leaves out the links and buttons the agent got in its last answer from this tab: a viewer
+    /// repeats the same ones on every view.
+    fn trim_links(&mut self, page: &mut PageRead) {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        for l in &page.links {
+            (&l.text, &l.url).hash(&mut h);
+        }
+        page.buttons.hash(&mut h);
+        let hash = h.finish().max(1);
+        if hash == self.shown && !(page.links.is_empty() && page.buttons.is_empty()) {
+            page.links.clear();
+            page.buttons.clear();
+            page.same_links = true;
+        }
+        self.shown = hash;
     }
 }
 
@@ -604,6 +629,10 @@ impl Archives {
         };
         let id = tab.id;
         let agent = tab.agent.as_mut().expect("an agent's tab");
+        if !acted {
+            // A plain read: the whole page, links and buttons included.
+            agent.shown = 0;
+        }
         agent.doing = doing.into();
         agent.pending = Some(Pending::Read { reply, last: None, polls: 0, from: b.from, done: None, failed: None });
         self.agent_watch(i, id, if acted { POLL } else { Duration::ZERO }, window, cx);
@@ -643,7 +672,11 @@ impl Archives {
             let Some(Pending::Read { reply, done, failed, from, .. }) = agent.pending.take() else { return false };
             agent.doing = SharedString::default();
             let answer = match last {
-                Some(raw) => Ok(PageRead { lead, ..page_read(name, *raw, place, from, done, failed, true) }),
+                Some(raw) => {
+                    let mut page = PageRead { lead, ..page_read(name, *raw, place, from, done, failed, true) };
+                    agent.trim_links(&mut page);
+                    Ok(page)
+                }
                 None => Err(format!("the page of tab {name} does not answer (still loading): try again")),
             };
             let _ = reply.send(answer);
@@ -678,7 +711,9 @@ impl Archives {
         let Some(Pending::Read { reply, from, done, failed, .. }) = agent.pending.take() else { return };
         agent.doing = SharedString::default();
         agent._watch = None;
-        let _ = reply.send(Ok(PageRead { lead, ..page_read(name, raw, place, from, done, failed, false) }));
+        let mut page = PageRead { lead, ..page_read(name, raw, place, from, done, failed, false) };
+        agent.trim_links(&mut page);
+        let _ = reply.send(Ok(page));
         cx.notify();
     }
 
@@ -921,6 +956,7 @@ fn page_read(
         from,
         links,
         buttons: raw.buttons,
+        same_links: false,
         fields: raw.fields,
         loading,
         lead: None,
