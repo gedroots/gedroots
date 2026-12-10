@@ -115,7 +115,7 @@ pub use relations::{FAMILY_EVENTS, INDIVIDUAL_EVENTS, NewEvent, Relation, is_med
 pub use search::{IndividualQuery, Kin, has_token, toggle_token};
 pub use settings::{FileInfo, FileSettings, IgnoredIssue};
 pub use vital_record::{
-    Conflict, Conflicts, Fact, MediaChoice, Participant, PersonChoice, PersonField, Suggestion, VitalRecord,
+    Conflict, Conflicts, Fact, MediaChoice, Participant, PersonChoice, PersonField, Rename, Suggestion, VitalRecord,
     VitalRecordKey, VitalRecordResult, VitalRecordRole,
 };
 pub use weblink::{WebLink, WebLinkKind, host, is_web_url, normalize_url};
