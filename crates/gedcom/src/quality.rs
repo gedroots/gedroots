@@ -10,6 +10,7 @@
 //! [`fix_of`].
 
 use crate::analysis::check::{self, Issue, Severity, Thresholds};
+use crate::analysis::span::Span;
 use crate::date::Date;
 use crate::document::{Gedcom, RecordKind};
 use crate::model::{Place, event_label, place_label, sort_key};
@@ -125,7 +126,7 @@ pub fn category(code: &str) -> Category {
         "unattached_file" => Category::Files,
         "possible_duplicate_place" | "place_hierarchy" | "bad_coords" | "place_format" => Category::Places,
         "missing_coords" => Category::Coords,
-        "possible_duplicate" => Category::Duplicates,
+        "possible_duplicate" | "duplicate_fact" => Category::Duplicates,
         _ => Category::Dates,
     }
 }
@@ -152,7 +153,9 @@ pub fn fix_of(code: &str) -> Option<Fix> {
         "broken_link" => Fix { label: t!("quality.fix.remove_link"), batch: Some(t!("quality.fix.remove_links")) },
         "moved_file" => Fix { label: t!("quality.fix.fix_path"), batch: Some(t!("quality.fix.fix_paths")) },
         "missing_form" => Fix { label: t!("quality.fix.infer_format"), batch: Some(t!("quality.fix.infer_formats")) },
-        "duplicate_media" => Fix { label: t!("quality.fix.merge"), batch: Some(t!("quality.fix.merge_all")) },
+        "duplicate_media" | "duplicate_fact" => {
+            Fix { label: t!("quality.fix.merge"), batch: Some(t!("quality.fix.merge_all")) }
+        }
         "unattached_file" => {
             Fix { label: t!("quality.fix.create_media"), batch: Some(t!("quality.fix.create_all_media")) }
         }
@@ -217,6 +220,7 @@ pub fn run_with(g: &Gedcom, files: Option<&Files>) -> Vec<Issue> {
     if g.version().starts_with('7') {
         structure(g, &mut more);
     }
+    repeated_facts(g, &mut more);
     empty(g, &mut more);
     unused(g, &mut more);
     media(g, files, &mut more);
@@ -278,6 +282,65 @@ fn duplicates(g: &Gedcom, out: &mut Vec<Issue>) {
         i.ignored = true;
         out.push(i);
     }
+}
+
+// ---------------------------------------------------------------------------
+// Repeated vital events
+// ---------------------------------------------------------------------------
+
+/// Events a person has once. GEDCOM 7 lets them repeat, the first being preferred, but two births
+/// are either the same one written twice or two readings of the records to choose between.
+const ONCE: &[&str] = &["BIRT", "CHR", "BAPM", "DEAT", "BURI", "CREM"];
+
+/// A vital event given more than once: `duplicate_fact` when it is surely the same event (see
+/// [`same_event`]), merged into the first; `conflicting_fact` otherwise: dates or places that
+/// contradict each other, or two estimates neither of which contains the other. Events with different `TYPE`s (a civil and a
+/// religious burial) are left alone.
+fn repeated_facts(g: &Gedcom, out: &mut Vec<Issue>) {
+    for r in g.records_of(RecordKind::Individual) {
+        let Some(x) = r.xref.as_deref() else { continue };
+        for (i, e) in r.children.iter().enumerate() {
+            if !ONCE.contains(&e.tag.as_str()) {
+                continue;
+            }
+            let earlier: Vec<&Node> = r.children[..i]
+                .iter()
+                .filter(|o| o.tag == e.tag && o.child_val("TYPE") == e.child_val("TYPE"))
+                .collect();
+            let Some(first) = earlier.first() else { continue };
+            let event = event_label(&e.tag).unwrap_or_default();
+            let who = g.record_label(x);
+            let (a, b) = (crate::merge::describe(first), crate::merge::describe(e));
+            let found = if earlier.iter().any(|o| same_event(o, e)) {
+                let message = t!("quality.duplicate_fact", event = event, who = who, a = a, b = b);
+                issue(Severity::Warning, "duplicate_fact", x, vec![i], message.into())
+            } else {
+                let message = t!("quality.conflicting_fact", event = event, who = who, a = a, b = b);
+                issue(Severity::Warning, "conflicting_fact", x, vec![i], message.into())
+            };
+            out.push(found);
+        }
+    }
+}
+
+/// Two values of a vital event that are the same one: one date within the other (an exact date
+/// within an estimate, `1819` and `12 MAR 1819`, equal dates) or one missing, and the same place or
+/// one missing. Two estimates that only overlap (`EST 1747`, `ABT 1754`) are two readings to choose
+/// between, not one event.
+fn same_event(a: &Node, b: &Node) -> bool {
+    let (da, db) = (a.child_val("DATE").unwrap_or("").trim(), b.child_val("DATE").unwrap_or("").trim());
+    // `y` within `x`; an open bound (`BEF 1772`) contains everything on its side.
+    let within = |x: Span, y: Span| {
+        x.lo.is_none_or(|lo| y.lo.is_some_and(|l| lo <= l)) && x.hi.is_none_or(|hi| y.hi.is_some_and(|h| h <= hi))
+    };
+    let dates = da.is_empty()
+        || db.is_empty()
+        || da.eq_ignore_ascii_case(db)
+        || match (Span::parse(da), Span::parse(db)) {
+            (Some(x), Some(y)) => x == y || within(x, y) || within(y, x),
+            _ => false,
+        };
+    dates && crate::merge::compatible(a, b)
 }
 
 // ---------------------------------------------------------------------------
@@ -858,6 +921,7 @@ impl Gedcom {
                 "moved_file" => i.related.first().is_some_and(|f| self.set_media_file(&i.xref, &i.path, f)),
                 "missing_form" => self.infer_form(&i.xref, &i.path),
                 "duplicate_media" => i.related.first().is_some_and(|keep| self.merge_duplicate_media(keep, &i.xref)),
+                "duplicate_fact" => self.merge_repeated_fact(&i.xref, &i.path),
                 "place_hierarchy" => match (&i.related[..], i.path.first()) {
                     ([parent, from, to], Some(&level)) => self.rename_jurisdiction(level, parent, from, to) > 0,
                     _ => false,
@@ -879,6 +943,24 @@ impl Gedcom {
             }
         }
         done
+    }
+
+    /// Merges the vital event at `path` into the first earlier one of the same kind it can be: the
+    /// more precise date and place, the citations, notes and media of both. Later positions are
+    /// merged first by [`Gedcom::fix_issues`], so a third birth joins the first like the second.
+    fn merge_repeated_fact(&mut self, xref: &str, path: &[usize]) -> bool {
+        let &[i] = path else { return false };
+        let Some(r) = self.get_mut(xref) else { return false };
+        let Some(e) = r.children.get(i).filter(|e| ONCE.contains(&e.tag.as_str())).cloned() else { return false };
+        let Some(j) = r.children[..i]
+            .iter()
+            .position(|o| o.tag == e.tag && o.child_val("TYPE") == e.child_val("TYPE") && same_event(o, &e))
+        else {
+            return false;
+        };
+        r.children[j] = crate::merge::combine(&r.children[j], &e);
+        r.children.remove(i);
+        true
     }
 
     /// Removes the substructure at `path` if it is indeed an event or one of the `also` tags.

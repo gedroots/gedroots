@@ -281,3 +281,76 @@ fn place_fixes() {
     let names: Vec<String> = g.places().into_iter().map(|p| p.name).collect();
     assert!(!names.iter().any(|n| n.contains(", Rhône-Alpes")));
 }
+
+#[test]
+fn repeated_vital_events_merge_or_conflict() {
+    let g = Gedcom::parse(
+        "0 HEAD
+1 GEDC
+2 VERS 7.0
+0 @I1@ INDI
+1 NAME Anna /HOFER/
+1 BIRT
+2 DATE ABT 1819
+2 SOUR @S1@
+1 BAPM
+2 DATE 19 MAY 1819
+2 PLAC Wien
+1 BIRT
+2 DATE 12 MAR 1819
+2 PLAC Wien
+2 SOUR @S2@
+1 BAPM
+2 DATE 19 AUG 1819
+1 DEAT
+2 DATE 1960
+1 DEAT
+2 DATE 1962
+1 CHR
+2 DATE EST 1747
+1 CHR
+2 DATE ABT 1754
+1 BURI
+2 TYPE civil
+2 DATE 1962
+1 BURI
+2 TYPE religious
+2 DATE 1962
+0 @S1@ SOUR
+1 TITL A
+0 @S2@ SOUR
+1 TITL B
+0 TRLR
+",
+    )
+    .unwrap();
+    let issues = quality::run(&g);
+    let mut found: Vec<(&str, Vec<usize>)> = issues
+        .iter()
+        .filter(|i| matches!(i.code, "duplicate_fact" | "conflicting_fact"))
+        .map(|i| (i.code, i.path.clone()))
+        .collect();
+    found.sort();
+    // The second birth is within the first; the second baptism and death contradict theirs; two
+    // estimates that only overlap are two readings, not one event; the burials have different types.
+    assert_eq!(
+        found,
+        [
+            ("conflicting_fact", vec![4]),
+            ("conflicting_fact", vec![6]),
+            ("conflicting_fact", vec![8]),
+            ("duplicate_fact", vec![3])
+        ]
+    );
+    assert_eq!(quality::category("duplicate_fact"), Category::Duplicates);
+    assert_eq!(quality::category("conflicting_fact"), Category::Dates);
+
+    let mut g = g;
+    let dup: Vec<_> = issues.into_iter().filter(|i| i.code == "duplicate_fact").collect();
+    assert_eq!(g.fix_issues(&dup), 1);
+    let births: Vec<&Node> = g.get("I1").unwrap().children_with("BIRT").collect();
+    assert_eq!(births.len(), 1);
+    assert_eq!(births[0].child_val("DATE"), Some("12 MAR 1819"));
+    assert_eq!(births[0].child_val("PLAC"), Some("Wien"));
+    assert_eq!(births[0].children_with("SOUR").count(), 2);
+}
