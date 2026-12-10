@@ -133,11 +133,11 @@
 // --- What an agent wrote: text, context (with sources), hypotheses (with their clues) ------
 #let ochre = rgb("#C9A35B")
 // A box is kept whole on one page, moving to the next when it does not fit. Only a box taller than
-// half a page may break (it could not move without leaving a large hole), and then its head and
-// first lines stay together.
-#let keep(head, body, ..style) = layout(size => {
+// `limit` of a page may break (it could not move without leaving a large hole), and then its head
+// and first lines stay together.
+#let keep(head, body, limit: 0.4, ..style) = layout(size => {
   let whole = block(width: size.width, ..style, head + body)
-  let tall = measure(whole).height > 0.4 * page.height
+  let tall = measure(whole).height > limit * page.height
   if tall {
     block(width: size.width, breakable: true, ..style, block(breakable: false, sticky: true, head) + body)
   } else {
@@ -239,47 +239,57 @@
   }
 }
 
-#let full-sheet(s) = block(breakable: true, above: 8mm)[
-  // The number, the name and the strip never stay alone at the bottom of a page.
-  #block(breakable: false, sticky: true, below: 3mm)[
+// A record is kept whole on one page when it fits in half of one (it moves to the next page
+// rather than leave its end, its family or its sources over the page); a longer one breaks like
+// the text, its number, name and strip never alone at the bottom of a page.
+#let full-sheet(s) = keep(
+  [
     #anchor(s.key)
     #kicker(s.number)
     #v(1mm)
     == #s.name
     #text(size: 10pt, style: "italic", fill: muted)[#s.years#if s.subtitle != "" [ · #s.subtitle]]
     #if s.strip.len() > 0 { v(3mm); strip(s.strip) }
-  ]
-  #grid(columns: (1fr, 34mm), column-gutter: 5mm,
+    #v(3mm)
+  ],
+  grid(columns: (1fr, 34mm), column-gutter: 5mm,
     [
       #for p in s.paragraphs [#par(p)]
       #written(s.blocks)
+      // The sources close the text, numbered, as in the reports of genealogy software: in the
+      // narrow margin column, a list of long titles ran past the text; under the record, it could
+      // be left alone on the next page.
+      #if s.sources.len() > 0 {
+        block(above: 3mm, width: 100%, breakable: true)[
+          #set par(justify: false, leading: 0.45em, spacing: 0.9mm)
+          #set text(font: sans, size: 6.6pt, fill: muted, hyphenate: false)
+          #block(sticky: true, below: 1.2mm, text(weight: 600, fill: ink, L.sources))
+          #enum(numbering: "1.", spacing: 1mm, indent: 0mm, body-indent: 1.5mm, ..s.sources)
+        ]
+      }
     ],
     [
       #if s.portrait != none { image(s.portrait, width: 100%); v(3mm) }
       #family(s.family)
     ],
-  )
-  // The sources close the record, across the page and numbered, as in the reports of genealogy
-  // software: in the narrow margin column, a list of long titles ran past the text.
-  #if s.sources.len() > 0 {
-    block(above: 3mm, below: 0mm, width: 100%, breakable: true)[
-      #set par(justify: false, leading: 0.45em, spacing: 0.9mm)
-      #set text(font: sans, size: 6.6pt, fill: muted, hyphenate: false)
-      #block(sticky: true, below: 1.2mm, text(weight: 600, fill: ink, L.sources))
-      #enum(numbering: "1.", spacing: 1mm, indent: 0mm, body-indent: 1.5mm, ..s.sources)
-    ]
-  }
-]
+  ),
+  above: 8mm,
+  limit: 0.5,
+)
 
-// A short record breaks like the text (an agent may write a long one), its name never alone.
-#let short-sheet(s) = block(breakable: true, above: 5mm)[
-  #block(breakable: false, sticky: true, below: 1.5mm)[
+// A short record is kept whole too; only a long one (an agent may write one) breaks, its name
+// never alone.
+#let short-sheet(s) = keep(
+  block(below: 1.5mm)[
     #anchor(s.key)
     #text(weight: 600, size: 10.5pt, hyphenate: false, s.name) #h(1mm) #text(font: sans, size: 7pt, fill: muted)[#s.number · #s.years]
-  ]
-  #s.paragraphs.join(" ")
-  #written(s.blocks)
-]
+  ],
+  [
+    #s.paragraphs.join(" ")
+    #written(s.blocks)
+  ],
+  above: 5mm,
+)
 
 #for (i, ch) in data.chapters.enumerate() [
   = #ch.title
