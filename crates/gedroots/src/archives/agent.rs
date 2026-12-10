@@ -19,13 +19,17 @@ const AGENT_JS: &str = include_str!("agent.js");
 const POLL: Duration = Duration::from_millis(700);
 /// Reads before answering with the page as it is (about 20 s).
 const MAX_POLLS: u32 = 28;
-/// How long `record_image` waits for the viewer's image.
-const CAPTURE_TIMEOUT: Duration = Duration::from_secs(90);
+/// How long `record_image` waits for the viewer's image: less than MCP clients wait for an answer
+/// (about a minute), so that the agent hears why and its tab is free again.
+const CAPTURE_TIMEOUT: Duration = Duration::from_secs(45);
 /// How long `hand_over` waits for the user before answering `waiting` (MCP clients give up on
 /// calls longer than a few minutes).
 const HAND_OVER_WAIT: Duration = Duration::from_secs(90);
-/// Tabs an agent may have: past them, a new page replaces its oldest.
+/// Tabs an agent may have: past them, a new page replaces the one it left longest ago.
 const MAX_TABS: usize = 4;
+/// Subagents share their agent's name, so its tabs: a tab is taken again only once left this long,
+/// and up to twice `MAX_TABS` open meanwhile.
+const REUSE_AFTER: Duration = Duration::from_secs(180);
 /// Longest side of the image the agent reads a record in: what vision models take without
 /// shrinking it.
 pub const MODEL_SIDE: u32 = 1568;
@@ -140,6 +144,7 @@ impl PageRead {
         }
         Some(crate::agent::Viewed {
             lead: self.lead.clone(),
+            tab: self.tab.clone(),
             register: parts.join(" · "),
             goal: register_goal(&format!("{register} {}", self.title)),
             view: Some(view),
@@ -336,6 +341,8 @@ pub(super) struct AgentTab {
     handed_back: bool,
     /// The links and buttons of the last answer from this tab (a hash; 0: none yet).
     shown: u64,
+    /// When the agent last acted or read in it.
+    last: std::time::Instant,
     _watch: Option<Task<()>>,
 }
 
@@ -349,6 +356,7 @@ impl AgentTab {
             waiting: None,
             handed_back: false,
             shown: 0,
+            last: std::time::Instant::now(),
             _watch: None,
         }
     }
@@ -488,22 +496,27 @@ impl Archives {
             return Ok(i);
         }
         if open {
-            // Past its tabs, the agent's tab it used least recently, free, is used again.
+            // Past its tabs, the agent's tab left longest ago is used again, once left a while: a
+            // subagent of the same agent may still be reading it.
             let free = |t: &super::Tab| {
-                mine(t) && t.agent.as_ref().is_some_and(|a| !a.busy() && !a.paused && a.waiting.is_none())
+                mine(t)
+                    && t.agent.as_ref().is_some_and(|a| {
+                        !a.busy() && !a.paused && a.waiting.is_none() && a.last.elapsed() >= REUSE_AFTER
+                    })
             };
-            if self.tabs.iter().filter(|t| mine(t)).count() >= MAX_TABS {
-                let i = self
-                    .tabs
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, t)| free(t))
-                    .min_by_key(|(_, t)| t.used)
-                    .map(|(i, _)| i)
-                    .ok_or_else(|| format!("your {MAX_TABS} tabs are all busy or with the user: wait for one"))?;
-                self.tabs[i].lead = None;
-                self.tabs[i].agent = Some(AgentTab::new(agent));
-                return Ok(i);
+            let count = self.tabs.iter().filter(|t| mine(t)).count();
+            if count >= MAX_TABS {
+                let idle = self.tabs.iter().enumerate().filter(|(_, t)| free(t)).min_by_key(|(_, t)| t.used);
+                if let Some((i, _)) = idle {
+                    self.tabs[i].lead = None;
+                    self.tabs[i].agent = Some(AgentTab::new(agent));
+                    return Ok(i);
+                }
+                if count >= 2 * MAX_TABS {
+                    return Err(format!(
+                        "your {count} tabs were all used in the last minutes: give `tab` to go on in one of yours"
+                    ));
+                }
             }
             // The window opened for this agent: its empty tab becomes the agent's.
             let blank = self.tabs.len() == 1
@@ -519,13 +532,19 @@ impl Archives {
             self.tabs[i].agent = Some(AgentTab::new(agent));
             return Ok(i);
         }
-        self.tabs
-            .iter()
-            .enumerate()
-            .filter(|(_, t)| mine(t))
-            .max_by_key(|(_, t)| t.used)
-            .map(|(i, _)| i)
-            .ok_or_else(|| "you have no tab open: give `url` or a lead to open one".to_string())
+        // Without `tab`, its only tab: with several, a subagent could act in another one's.
+        let own: Vec<usize> = (0..self.tabs.len()).filter(|&i| mine(&self.tabs[i])).collect();
+        match own.as_slice() {
+            [] => Err("you have no tab open: give `url` or a lead to open one".to_string()),
+            [i] => Ok(*i),
+            _ => Err(format!(
+                "you have several tabs: say which with `tab` ({})",
+                own.iter()
+                    .map(|&i| format!("{} {}", tab_name(self.tabs[i].id), self.tabs[i].url))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )),
+        }
     }
 
     /// A tab at the end, not brought to the front: the user keeps reading theirs.
@@ -616,6 +635,9 @@ impl Archives {
         let clock = self.clock;
         let tab = &mut self.tabs[i];
         tab.used = clock;
+        if let Some(a) = tab.agent.as_mut() {
+            a.last = std::time::Instant::now();
+        }
         let page = tab.page.as_ref().expect("made above");
         let quote = |s: &str| serde_json::to_string(s).unwrap_or_default();
         let (doing, acted) = if let Some(url) = &go {
@@ -781,11 +803,15 @@ impl Archives {
         let id = tab.id;
         let agent = tab.agent.as_mut().expect("an agent's tab");
         agent.doing = t!("archives.agent.captures").into();
+        agent.last = std::time::Instant::now();
         agent.pending = Some(Pending::Capture { reply, shot });
         agent._watch = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(CAPTURE_TIMEOUT).await;
             let _ = this.update(cx, |a, cx| {
-                a.agent_captured(id, Err("the viewer gave no image in time: is the record shown?".into()), cx)
+                a.agent_captured(id, Err(format!(
+                    "the viewer gave no image in {} s: is a view shown? `browse` with `tab` alone says what the tab shows",
+                    CAPTURE_TIMEOUT.as_secs()
+                )), cx)
             });
         }));
         cx.notify();
