@@ -49,13 +49,14 @@ pub enum Category {
     Empty,
     Media,
     Places,
+    Research,
     Sources,
     Files,
     Coords,
 }
 
 impl Category {
-    pub const ALL: [Category; 10] = [
+    pub const ALL: [Category; 11] = [
         Category::Duplicates,
         Category::Dates,
         Category::Family,
@@ -63,6 +64,7 @@ impl Category {
         Category::Empty,
         Category::Media,
         Category::Places,
+        Category::Research,
         Category::Sources,
         Category::Files,
         Category::Coords,
@@ -77,6 +79,7 @@ impl Category {
             Category::Empty => t!("quality.category.empty"),
             Category::Media => t!("quality.category.media"),
             Category::Places => t!("quality.category.places"),
+            Category::Research => t!("quality.category.research"),
             Category::Coords => t!("quality.category.coords"),
             Category::Sources => t!("quality.category.sources"),
             Category::Files => t!("quality.category.files"),
@@ -93,6 +96,7 @@ impl Category {
             Category::Empty => "empty",
             Category::Media => "media",
             Category::Places => "places",
+            Category::Research => "research",
             Category::Coords => "coords",
             Category::Sources => "sources",
             Category::Files => "files",
@@ -126,6 +130,7 @@ pub fn category(code: &str) -> Category {
         "unattached_file" => Category::Files,
         "possible_duplicate_place" | "place_hierarchy" | "bad_coords" | "place_format" => Category::Places,
         "missing_coords" => Category::Coords,
+        "stale_lead" => Category::Research,
         "possible_duplicate"
         | "duplicate_fact"
         | "superseded_estimate"
@@ -165,6 +170,7 @@ pub fn fix_of(code: &str) -> Option<Fix> {
             Fix { label: t!("quality.fix.create_media"), batch: Some(t!("quality.fix.create_all_media")) }
         }
         "place_hierarchy" => Fix { label: t!("quality.fix.harmonize"), batch: None },
+        "stale_lead" => Fix { label: t!("quality.fix.close_found"), batch: Some(t!("quality.fix.close_all_found")) },
         "superseded_estimate" => {
             Fix { label: t!("quality.fix.delete_estimate"), batch: Some(t!("quality.fix.delete_estimates")) }
         }
@@ -233,6 +239,7 @@ pub fn run_with(g: &Gedcom, files: Option<&Files>) -> Vec<Issue> {
     ages(g, &mut more);
     same_couple(g, &mut more);
     duplicate_sources(g, &mut more);
+    stale_leads(g, &mut more);
     empty(g, &mut more);
     unused(g, &mut more);
     media(g, files, &mut more);
@@ -551,6 +558,20 @@ fn duplicate_sources(g: &Gedcom, out: &mut Vec<Issue>) {
         let mut found = issue(Severity::Info, "possible_duplicate_source", &a, vec![], message.into());
         found.related = vec![b];
         out.push(found);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Research leads
+// ---------------------------------------------------------------------------
+
+/// A lead still planned whose record is now in the tree with a citation: the agent or the user
+/// found it without closing the lead, which still shows on the Research page.
+fn stale_leads(g: &Gedcom, out: &mut Vec<Issue>) {
+    for (owner, i, goal) in g.stale_leads() {
+        let message =
+            t!("quality.stale_lead", lead = event_label(goal.tag()).unwrap_or_default(), who = g.record_label(&owner));
+        out.push(issue(Severity::Info, "stale_lead", &owner, vec![i], message.into()));
     }
 }
 
@@ -1245,6 +1266,7 @@ impl Gedcom {
                 "duplicate_fact" => self.merge_repeated_fact(&i.xref, &i.path),
                 "superseded_estimate" => self.delete_estimate(&i.xref, &i.path),
                 "same_couple" => i.related.first().is_some_and(|keep| self.merge_families(keep, &i.xref).is_ok()),
+                "stale_lead" => self.close_stale_lead(&i.xref, &i.path),
                 "duplicate_source" => i.related.first().is_some_and(|keep| self.merge_sources(keep, &i.xref).is_ok()),
                 "place_hierarchy" => match (&i.related[..], i.path.first()) {
                     ([parent, from, to], Some(&level)) => self.rename_jurisdiction(level, parent, from, to) > 0,
@@ -1301,6 +1323,12 @@ impl Gedcom {
         }
         r.children.remove(i);
         true
+    }
+
+    /// Closes as found the lead at `path` when its record is still cited.
+    fn close_stale_lead(&mut self, xref: &str, path: &[usize]) -> bool {
+        let &[i] = path else { return false };
+        self.stale_leads().iter().any(|(o, at, _)| o == xref && *at == i) && self.close_lead_at(xref, i)
     }
 
     /// Removes the substructure at `path` if it is indeed an event or one of the `also` tags.

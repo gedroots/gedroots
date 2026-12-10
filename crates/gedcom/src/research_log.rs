@@ -268,6 +268,62 @@ impl Gedcom {
         Some(&mut rec.children[i])
     }
 
+    /// Leads still open (planned, or only noted) whose record is now in the tree with a citation:
+    /// `(owner, position of the `_GR_TASK` in it, goal)`. A record searched in vain (`NOT_FOUND`),
+    /// found or ignored is left as it is, and so are the parents.
+    pub fn stale_leads(&self) -> Vec<(String, usize, Goal)> {
+        let mut out = Vec::new();
+        for r in &self.records {
+            let Some(x) = r.xref.as_deref() else { continue };
+            for (i, t) in r.children.iter().enumerate().filter(|(_, c)| c.tag == TASK_TAG) {
+                let Some(goal) = Goal::from_tag(t.val()) else { continue };
+                let open = matches!(
+                    TaskState::parse(t.child_val(STAT_TAG).unwrap_or("")),
+                    TaskState::Suggested | TaskState::Planned
+                );
+                if open && cited(r, goal) {
+                    out.push((x.to_string(), i, goal));
+                }
+            }
+        }
+        out
+    }
+
+    /// Closes as found the open leads of these records (and of their unions) whose record is now
+    /// cited, after a proposal was saved. Returns how many were closed.
+    pub fn close_found_leads(&mut self, records: &[String]) -> usize {
+        let mut owners: Vec<String> = records.to_vec();
+        for x in records {
+            if let Some(i) = self.individual(x) {
+                owners.extend(i.fams().into_iter().map(str::to_string));
+            }
+        }
+        let stale: Vec<(String, usize, Goal)> =
+            self.stale_leads().into_iter().filter(|(o, _, _)| owners.contains(o)).collect();
+        stale.iter().filter(|(owner, at, _)| self.close_lead_at(owner, *at)).count()
+    }
+
+    /// Closes as found the `_GR_TASK` at position `at` of `owner` (a record may hold two logs of
+    /// the same lead, after a merge). `false` if it is not an open lead.
+    pub fn close_lead_at(&mut self, owner: &str, at: usize) -> bool {
+        let Some(task) = self.get_mut(owner).and_then(|r| r.children.get_mut(at)).filter(|t| t.tag == TASK_TAG) else {
+            return false;
+        };
+        if !matches!(
+            TaskState::parse(task.child_val(STAT_TAG).unwrap_or("")),
+            TaskState::Suggested | TaskState::Planned
+        ) {
+            return false;
+        }
+        task.set_child_val(STAT_TAG, TaskState::Found.value());
+        if let Some(i) = task.children.iter().position(|c| c.tag == STAT_TAG) {
+            let stat = task.children.remove(i);
+            task.children.insert(0, stat);
+        }
+        self.declare_task_tags();
+        true
+    }
+
     /// Sets the state of a lead, with an optional note (why it is planned or ignored; empty keeps
     /// the current one). `Suggested` removes the log if no search was noted.
     pub fn set_research_state(&mut self, owner: &str, goal: Goal, state: TaskState, note: &str) -> bool {
@@ -495,6 +551,12 @@ fn log_node(entry: &NewEntry) -> Node {
         log.children.push(Node::with_value(AGENT_TAG, entry.agent.trim()));
     }
     log
+}
+
+/// The record of `goal` is in `r` with at least one citation (a baptism for a birth, a burial for a
+/// death).
+fn cited(r: &Node, goal: Goal) -> bool {
+    r.children.iter().any(|e| goal.tags().contains(&e.tag.as_str()) && e.child("SOUR").is_some())
 }
 
 #[cfg(test)]

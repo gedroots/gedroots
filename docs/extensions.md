@@ -296,6 +296,7 @@ with the right code.
 | `same_couple` | Two `FAM` of the same union: same `HUSB` and `WIFE`, or one spouse in common, no other spouse in one of them and a `CHIL` in both; merged into the one with the most children and events |
 | `duplicate_source` | Two `SOUR` with the same `TITL`, `AUTH`, `PUBL`, `ABBR`, `REPO` and `CALN` (compared loosely); merged into the most cited: its citations, notes, media and data move to it |
 | `possible_duplicate_source` | One fact cites two sources for the same `PAGE` of the same register (`PUBL`, or `REPO` and `CALN`) |
+| `stale_lead` | `_GR_TASK` still `PLANNED` (or without `_GR_STAT`) whose record is cited in the tree (`BIRT`/`BAPM`/`CHR`, `MARR`, `DEAT`/`BURI`/`CREM` with a `SOUR`); closed as `FOUND` |
 | `conflicting_fact` | Two values of a vital event whose dates or places contradict each other, or two estimates that only overlap (same `TYPE` or none) |
 | `possible_duplicate` | Two individuals that may be the same person; hidden with `_GR_DISTINCT` on the pair, not `_GR_IGNORE` |
 
@@ -498,7 +499,8 @@ themselves are computed, not stored.
   `FAMC` (the parents of a person whose parents are unknown).
 - **Substructures**:
   - `_GR_STAT <state>`: `PLANNED`, `NOT_FOUND` (searched in vain for now), `FOUND`, `IGNORED`;
-    absent: only suggested;
+    absent: only suggested. Saving a proposal sets `FOUND` on the planned or suggested leads of
+    the records it is about whose record is now cited;
   - `NOTE <text>`: why it is planned or ignored;
   - `_GR_LOG`, one per entry, oldest first:
     - `DATE <date>` with `TIME <time>` (UTC): when it was noted;
