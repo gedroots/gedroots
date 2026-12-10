@@ -128,9 +128,11 @@ pub struct BrowseParams {
     pub where_index: Option<usize>,
     /// Tree of the lead, as `file_context` names it in `trees`, when several are open.
     pub tree: Option<String>,
-    /// Clicks the link or button with this text or label.
+    /// Clicks the link or button with this text or label, or ticks the box with this label (a
+    /// choice among several: picks it).
     pub click: Option<String>,
     /// Types `text` in the field with this label, placeholder or value (`fields` in the answer).
+    /// In a list, `text` is one of its `options`.
     /// In a viewer, its page number field (“/ 340”) with `enter` goes straight to a view: better
     /// than many clicks on next or previous.
     pub field: Option<String>,

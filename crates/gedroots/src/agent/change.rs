@@ -101,6 +101,7 @@ pub struct EditParams {
     /// for `set_value`, the structure's new value.
     pub value: Option<String>,
     /// For `add_event`: GEDCOM tag of the event or attribute (`OCCU`, `RESI`, `BIRT`, `EVEN`…).
+    /// The event cites the evidence's `source` and `page`.
     pub tag: Option<String>,
     /// Given names, as the document writes them.
     pub given: Option<String>,

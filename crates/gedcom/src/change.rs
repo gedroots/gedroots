@@ -848,15 +848,33 @@ impl QualityChange {
                 Ok(())
             }
             Edit::AddEvent { record, tag, value, date, place, address } => {
+                // The event cites the change's evidence: the document it was read in.
+                let source = self.evidence.source.clone().filter(|s| g.get(s).is_some_and(|n| n.tag == "SOUR"));
                 let ev = crate::NewEvent {
                     tag: tag.trim().to_uppercase(),
                     detail: value.trim().to_string(),
                     date: gedcom_date(date)?,
                     place: if place.trim().is_empty() { String::new() } else { g.known_place(place) },
                     address: address.trim().to_string(),
+                    source: source.clone(),
                     ..Default::default()
                 };
-                g.add_event(record, &ev)
+                g.add_event(record, &ev)?;
+                let page = self.evidence.page.trim();
+                if let Some(s) = source
+                    && !page.is_empty()
+                    && let Some(cit) = g
+                        .get_mut(record)
+                        .and_then(|n| n.children.iter_mut().rev().find(|c| c.tag == ev.tag))
+                        .and_then(|e| {
+                            e.children
+                                .iter_mut()
+                                .find(|c| c.tag == "SOUR" && c.val().trim_matches('@') == s.trim_matches('@'))
+                        })
+                {
+                    cit.children.push(Node::with_value("PAGE", page));
+                }
+                Ok(())
             }
             Edit::RenamePlace { place, name } => {
                 let old = g.places().into_iter().find(|p| &p.name == place).ok_or_else(outdated)?;
