@@ -112,6 +112,23 @@
         if (el.form) el.form.requestSubmit ? el.form.requestSubmit() : el.form.submit();
       }
     },
+    // An agent's own script, as the body of an async function: what it returns, as JSON.
+    async script(code) {
+      try {
+        const run = new (Object.getPrototypeOf(async function () {}).constructor)(code);
+        const value = await run();
+        let result;
+        try {
+          result = JSON.stringify(value === undefined ? null : value);
+        } catch (e) {
+          result = JSON.stringify(String(value));
+        }
+        post({ kind: 'acted', done: 'the script ran', result: result === undefined ? 'null' : result });
+      } catch (e) {
+        // WebKit's stack leaves out the message.
+        failed(('the script failed: ' + String(e) + (e && e.stack ? '\n' + e.stack : '')).slice(0, 1000));
+      }
+    },
     // The whole text and links: the app folds numbered runs (a viewer's list of images) and
     // keeps the part from `from` (`agent.rs`).
     read() {
@@ -157,6 +174,8 @@
         links,
         buttons,
         fields,
+        // The console since the last read (init.js), emptied: the app keeps it until it answers.
+        console: window.__grConsole ? window.__grConsole.splice(0) : [],
       };
       post(answer);
     },

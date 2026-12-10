@@ -27,6 +27,33 @@
     this.addEventListener('loadend', settle, { once: true });
     return xhrSend.apply(this, args);
   };
+  // The console and the script errors, for an agent that runs its own script (agent.js reads
+  // them): the last 200 lines.
+  const lines = (window.__grConsole = []);
+  const keep = (level, parts) => {
+    const text = parts
+      .map((p) => {
+        if (typeof p === 'string') return p;
+        try {
+          return JSON.stringify(p);
+        } catch (e) {
+          return String(p);
+        }
+      })
+      .join(' ')
+      .slice(0, 500);
+    lines.push(level + ': ' + text);
+    if (lines.length > 200) lines.shift();
+  };
+  for (const level of ['log', 'info', 'warn', 'error']) {
+    const original = console[level];
+    console[level] = function (...args) {
+      keep(level, args);
+      return original.apply(this, args);
+    };
+  }
+  window.addEventListener('error', (e) => keep('error', [e.message + (e.filename ? ' (' + e.filename + ':' + e.lineno + ')' : '')]));
+  window.addEventListener('unhandledrejection', (e) => keep('error', ['unhandled rejection: ' + ((e.reason && e.reason.message) || String(e.reason))]));
   new MutationObserver(() => (net.changed = Date.now())).observe(document, { subtree: true, childList: true, characterData: true });
   // Images a viewer loads for its canvas (tiles) are in no element: the page changes when they arrive.
   try {
