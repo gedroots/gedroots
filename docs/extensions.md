@@ -292,6 +292,7 @@ with the right code.
 | `place_hierarchy` | The same division attached to two higher divisions ("Loire" in "Rhône-Alpes" and in "Auvergne-Rhône-Alpes"); "Harmonize" keeps the most frequent |
 | `duplicate_fact` | A vital event (`BIRT`, `CHR`, `BAPM`, `DEAT`, `BURI`, `CREM`) given twice where one date is within the other (or missing) and the place is the same; merged into the first |
 | `superseded_estimate` | `BIRT` or `DEAT` with an `ABT`/`EST`/`CAL`/`BEF`/`AFT`/`BET` date beside an exact `BAPM`/`CHR` or `BURI`/`CREM` it does not contradict; deleted, its citations, notes and media moved to the exact event |
+| `age_read_as_days` | `AGE` in days (`45d`) whose number is the age in years the dates give, within 2 years, for someone the dates make at least 2: read in years (`45y`) |
 | `age_mismatch` | `AGE` of an individual event, or `HUSB.AGE`/`WIFE.AGE` of a family event, more than 2 years off the age the birth (else baptism) and event dates give, for every possible date |
 | `same_couple` | Two `FAM` of the same union: same `HUSB` and `WIFE`, or one spouse in common, no other spouse in one of them and a `CHIL` in both; merged into the one with the most children and events |
 | `duplicate_source` | Two `SOUR` with the same `TITL`, `AUTH`, `PUBL`, `ABBR`, `REPO` and `CALN` (compared loosely); merged into the most cited: its citations, notes, media and data move to it |

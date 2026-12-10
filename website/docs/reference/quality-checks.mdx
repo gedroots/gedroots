@@ -37,6 +37,7 @@ Imprecise dates count as ranges: an issue is reported only if it holds for every
 | More than 30 years between spouses | `marriage_age_gap` |
 | Two births less than 8 months apart, twins aside | `siblings_too_close` |
 | Record dated outside the period its source covers for that record type | `outside_source_period` |
+| Age in years written as days (`45d` for a death at 45, the German *Jahre* read as days): the number is the age the dates give, within 2 years, for someone at least 2 years old. **Read in Years** writes it in years | `age_read_as_days` |
 | Age written on an event (death, burial, census…) or on a spouse at a family event, off by more than 2 years from the birth (or baptism) and event dates, such as an age in years read as days | `age_mismatch` |
 | Two births, baptisms, deaths, burials or cremations whose dates or places contradict each other, or two estimates that only overlap (`EST 1747`, `ABT 1754`). Events with different types (a civil and a religious burial) are left alone | `conflicting_fact` |
 
@@ -96,7 +97,7 @@ These issues can't be hidden: they concern no single record.
 
 | Issue | Code |
 | --- | --- |
-| Lead still planned, or only noted, whose record is now in the tree with a source (a cited baptism for a birth, a cited burial for a death). **Close as Found** closes it. Saving a proposal in To Review closes the leads it fills by itself | `stale_lead` |
+| Lead still planned, or only noted, whose record is now in the tree with a source (a cited baptism for a birth, a cited burial for a death). **Close as Found** closes it, and a merge of the Duplicates category closes the leads it fills in the same pass. Saving a proposal in To Review closes the leads it fills by itself | `stale_lead` |
 
 ## Events without sources
 

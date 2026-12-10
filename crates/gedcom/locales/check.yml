@@ -150,6 +150,9 @@ check.code.possible_duplicate_source:
 check.code.stale_lead:
   en: "Lead still open"
   fr: "Piste encore ouverte"
+check.code.age_read_as_days:
+  en: "Age in years written as days"
+  fr: "Âge en années noté en jours"
 check.code.conflicting_fact:
   en: "Contradictory events"
   fr: "Événements contradictoires"

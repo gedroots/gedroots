@@ -87,6 +87,12 @@ quality.fix.close_found:
 quality.fix.close_all_found:
   en: "Close All as Found"
   fr: "Tout fermer comme trouvées"
+quality.fix.read_in_years:
+  en: "Read in Years"
+  fr: "Lire en années"
+quality.fix.read_all_in_years:
+  en: "Read All in Years"
+  fr: "Tout lire en années"
 quality.fix.merge:
   en: "Merge"
   fr: "Fusionner"
