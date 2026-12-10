@@ -112,7 +112,8 @@ pub enum NoteKind {
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct BrowseParams {
     /// Your tab (`t3`, from a previous answer): to act in it or read it again. Without it, `url` or
-    /// the lead opens a tab of your own, and an action goes to the tab you last used.
+    /// the lead opens a tab of your own, and an action goes to your only tab (with several, give
+    /// it).
     pub tab: Option<String>,
     /// Page to open.
     pub url: Option<String>,
