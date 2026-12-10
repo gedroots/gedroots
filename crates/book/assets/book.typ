@@ -13,6 +13,9 @@
 #set document(title: data.title)
 #set text(font: serif, size: 9.6pt, fill: ink, lang: data.lang, hyphenate: true)
 #set par(justify: true, leading: 0.62em, spacing: 0.9em)
+// Proper names are never hyphenated (a family book is full of them, and a cut name reads badly):
+// a capitalized word keeps whole. The words that start a sentence keep whole too, at little cost.
+#show regex("\\p{Lu}[\\p{L}\\p{M}’'·-]+"): set text(hyphenate: false)
 // For a printer, each page is larger by the bleed on every side, which the margins absorb.
 #let bleed = data.bleed_mm * 1mm
 #set page(
@@ -38,7 +41,7 @@
 }
 #show heading.where(level: 2): it => {
   set par(justify: false)
-  block(above: 6mm, below: 1mm, sticky: true, text(size: 15pt, it.body))
+  block(above: 2mm, below: 1mm, sticky: true, text(size: 15pt, it.body))
 }
 
 #let kicker(t) = text(font: sans, size: 7pt, weight: 600, fill: muted, tracking: 0.12em, upper(t))
@@ -129,6 +132,30 @@
 
 // --- What an agent wrote: text, context (with sources), hypotheses (with their clues) ------
 #let ochre = rgb("#C9A35B")
+// A box is kept whole on one page, moving to the next when it does not fit. Only a box taller than
+// half a page may break (it could not move without leaving a large hole), and then its head and
+// first lines stay together.
+#let keep(head, body, ..style) = layout(size => {
+  let whole = block(width: size.width, ..style, head + body)
+  let tall = measure(whole).height > 0.4 * page.height
+  if tall {
+    block(width: size.width, breakable: true, ..style, block(breakable: false, sticky: true, head) + body)
+  } else {
+    block(width: size.width, breakable: false, ..style, head + body)
+  }
+})
+// The sources of a context: the titles in the box, each web address numbered and given in full
+// at the end of the book (an address in running text breaks badly and cannot be followed on paper
+// anyway). Endnotes rather than footnotes: a box that moves to the next page would leave its
+// footnote behind.
+// An address cited twice keeps its first number.
+#let web-urls() = query(<web-note>).map(n => n.value.url).dedup()
+#let cite(c) = if c.url == "" [#c.title] else [
+  #c.title#metadata(c)<web-note>#context {
+    let n = web-urls().position(u => u == c.url) + 1
+    super(typographic: false, baseline: -0.3em, size: 0.85em, str(n))
+  }
+]
 #let written(blocks) = for b in blocks {
   if b.kind == "text" {
     for p in b.paragraphs [#par(p)]
@@ -154,45 +181,56 @@
       }
     ]
   } else if b.kind == "context" {
-    block(width: 100%, fill: paper2, inset: (x: 4mm, y: 3mm), stroke: (left: 2pt + ochre), above: 4mm, below: 4mm, breakable: true)[
-      #kicker(L.context)
-      #v(0.5mm)
-      #text(weight: 600, b.title)
-      #v(0.5mm)
-      #for p in b.paragraphs [#par(p)]
-      #small[#b.notes.join("\n")]
-    ]
+    keep(
+      [#kicker(L.context) #v(0.5mm) #par(justify: false, text(weight: 600, hyphenate: false, b.title)) #v(0.5mm)],
+      [
+        #for p in b.paragraphs [#par(p)]
+        #v(0.5mm)
+        #small[#b.sources.map(cite).join(linebreak())]
+      ],
+      fill: paper2, inset: (x: 4mm, y: 3mm), stroke: (left: 2pt + ochre), above: 5mm, below: 5mm,
+    )
   } else {
-    block(width: 100%, inset: (left: 4mm, y: 1mm), stroke: (left: (paint: violet, thickness: 1pt, dash: "dashed")), above: 4mm, below: 4mm, breakable: true)[
-      #text(font: sans, size: 7pt, weight: 600, fill: violet, tracking: 0.12em, upper(L.hypothesis))
-      #v(0.5mm)
-      #set text(style: "italic")
-      #for p in b.paragraphs [#par(p)]
-      #small[#L.basis #b.notes.join(" · ")]
-    ]
+    keep(
+      [#text(font: sans, size: 7pt, weight: 600, fill: violet, tracking: 0.12em, upper(L.hypothesis)) #v(0.5mm)],
+      [
+        #set text(style: "italic")
+        #for p in b.paragraphs [#par(p)]
+        #small[#L.basis #b.notes.join(" · ")]
+      ],
+      inset: (left: 4mm, y: 1mm), stroke: (left: (paint: violet, thickness: 1pt, dash: "dashed")), above: 5mm, below: 5mm,
+    )
   }
 }
 
 // --- Records, one chapter per generation -------------------------------------------------
-#let strip(points) = {
+// The strip and its labels stay within the text width: the dots at the ends sit on the margins,
+// and a label near an end is aligned on it instead of centred.
+#let strip(points) = layout(size => {
   let y0 = points.first().year
   let y1 = points.last().year
   let span = calc.max(y1 - y0, 1)
+  let r = 1.2mm
+  let w = size.width - 2 * r
+  let lw = 20mm
   box(width: 100%, height: 12mm)[
-    #let x(y) = (y - y0) / span * 100%
-    #place(top + left, dy: 4mm, line(length: 100%, stroke: 2.2pt + rgb("#C9A35B")))
+    #let x(y) = r + (y - y0) / span * w
+    #place(top + left, dx: r, dy: 4mm, line(length: w, stroke: 2.2pt + ochre))
     #for (k, p) in points.enumerate() {
-      place(top + left, dx: x(p.year) - 1.2mm, dy: 2.8mm, circle(radius: 1.2mm, fill: white, stroke: 1pt + ink))
+      place(top + left, dx: x(p.year) - r, dy: 4mm - r, circle(radius: r, fill: white, stroke: 1pt + ink))
       let close = k > 0 and (p.year - points.at(k - 1).year) / span < 0.12
-      place(top + left, dx: x(p.year) - 10mm, dy: if close and calc.odd(k) { -5.5mm } else { 7mm },
-        box(width: 20mm, align(center, text(font: sans, size: 6.2pt)[*#p.year* \ #text(fill: muted, p.label)])))
+      let (dx, a) = if x(p.year) < lw / 2 { (0mm, left) } else if x(p.year) > size.width - lw / 2 {
+        (size.width - lw, right)
+      } else { (x(p.year) - lw / 2, center) }
+      place(top + left, dx: dx, dy: if close and calc.odd(k) { -5.5mm } else { 7mm },
+        box(width: lw, align(a, text(font: sans, size: 6.2pt, hyphenate: false)[*#p.year* \ #text(fill: muted, p.label)])))
     }
   ]
-}
+})
 
 #let family(lines) = {
   set par(justify: false, leading: 0.5em)
-  set text(font: sans, size: 7pt)
+  set text(font: sans, size: 7pt, hyphenate: false)
   for l in lines {
     block(below: 2mm)[
       #text(weight: 600, l.label) \
@@ -209,7 +247,7 @@
     #v(1mm)
     == #s.name
     #text(size: 10pt, style: "italic", fill: muted)[#s.years#if s.subtitle != "" [ · #s.subtitle]]
-    #if s.strip.len() > 0 { v(4mm); strip(s.strip) }
+    #if s.strip.len() > 0 { v(3mm); strip(s.strip) }
   ]
   #grid(columns: (1fr, 34mm), column-gutter: 5mm,
     [
@@ -219,17 +257,26 @@
     [
       #if s.portrait != none { image(s.portrait, width: 100%); v(3mm) }
       #family(s.family)
-      #if s.sources.len() > 0 {
-        small[#text(weight: 600, fill: ink, L.sources) \ #s.sources.join("\n")]
-      }
     ],
   )
+  // The sources close the record, across the page and numbered, as in the reports of genealogy
+  // software: in the narrow margin column, a list of long titles ran past the text.
+  #if s.sources.len() > 0 {
+    block(above: 3mm, below: 0mm, width: 100%, breakable: true)[
+      #set par(justify: false, leading: 0.45em, spacing: 0.9mm)
+      #set text(font: sans, size: 6.6pt, fill: muted, hyphenate: false)
+      #block(sticky: true, below: 1.2mm, text(weight: 600, fill: ink, L.sources))
+      #enum(numbering: "1.", spacing: 1mm, indent: 0mm, body-indent: 1.5mm, ..s.sources)
+    ]
+  }
 ]
 
-#let short-sheet(s) = block(breakable: false, above: 5mm)[
-  #anchor(s.key)
-  #text(weight: 600, size: 10.5pt, s.name) #h(1mm) #text(font: sans, size: 7pt, fill: muted)[#s.number · #s.years]
-  #v(-1mm)
+// A short record breaks like the text (an agent may write a long one), its name never alone.
+#let short-sheet(s) = block(breakable: true, above: 5mm)[
+  #block(breakable: false, sticky: true, below: 1.5mm)[
+    #anchor(s.key)
+    #text(weight: 600, size: 10.5pt, hyphenate: false, s.name) #h(1mm) #text(font: sans, size: 7pt, fill: muted)[#s.number · #s.years]
+  ]
   #s.paragraphs.join(" ")
   #written(s.blocks)
 ]
@@ -282,6 +329,29 @@
     )
   ]
 ]
+
+// --- Web addresses -------------------------------------------------------------------------
+#context {
+  let notes = query(<web-note>)
+  if notes.len() > 0 [
+    = #L.notes
+    #text(font: sans, size: 6.6pt, fill: muted, L.notes_note)
+    #v(4mm)
+    #set par(justify: false, leading: 0.45em)
+    #set text(font: sans, size: 6.8pt, hyphenate: false)
+    #grid(columns: (auto, 1fr, auto), column-gutter: 2.5mm, row-gutter: 2.2mm,
+      ..web-urls().enumerate().map(((k, url)) => {
+        let here = notes.filter(n => n.value.url == url)
+        let pages = here.map(n => str(n.location().page())).dedup().join(", ")
+        (
+          text(fill: muted, str(k + 1)),
+          [#here.first().value.title \ #text(fill: muted, link(url, url))],
+          text(fill: muted, [#L.page~#pages]),
+        )
+      }).flatten()
+    )
+  ]
+}
 
 // --- Index --------------------------------------------------------------------------------
 = #L.index
