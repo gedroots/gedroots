@@ -286,6 +286,14 @@ impl Workspace {
         {
             doc.dirty = true;
         }
+        // A saved record closes the leads it fills: the Research page no longer lists them.
+        if outcome == Outcome::Saved
+            && let Some(doc) = &mut self.doc
+            && let Some(p) = doc.ged.agent_proposal(id)
+            && doc.ged.close_found_leads(&p.about) > 0
+        {
+            doc.dirty = true;
+        }
         let note = note.trim().to_string();
         let agent = self.doc.as_ref().and_then(|d| d.ged.agent_proposal(id)).map(|p| p.agent).unwrap_or_default();
         self.review.decided.push(propose::Decision {

@@ -147,6 +147,9 @@ check.code.duplicate_source:
 check.code.possible_duplicate_source:
   en: "Possible duplicate source"
   fr: "Source en double possible"
+check.code.stale_lead:
+  en: "Lead still open"
+  fr: "Piste encore ouverte"
 check.code.conflicting_fact:
   en: "Contradictory events"
   fr: "Événements contradictoires"

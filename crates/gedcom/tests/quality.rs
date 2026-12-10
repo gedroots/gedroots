@@ -603,3 +603,90 @@ fn copies_of_a_source_are_merged() {
     assert_eq!(data.children_with("EVEN").count(), 1);
     assert_eq!(data.path_val(&["EVEN", "DATE"]), Some("FROM 1706 TO 1731"));
 }
+
+#[test]
+fn a_lead_whose_record_is_cited_is_closed() {
+    let mut g = Gedcom::parse(
+        "0 HEAD
+1 GEDC
+2 VERS 7.0
+0 @I1@ INDI
+1 NAME Anna /HOFER/
+1 BAPM
+2 DATE 19 MAY 1819
+2 SOUR @S1@
+1 DEAT
+2 DATE 1880
+1 _GR_TASK BIRT
+2 _GR_STAT PLANNED
+1 _GR_TASK DEAT
+2 _GR_STAT PLANNED
+1 FAMS @F1@
+0 @I2@ INDI
+1 NAME Josef /BAUER/
+1 BURI
+2 SOUR @S1@
+1 _GR_TASK DEAT
+2 _GR_STAT NOT_FOUND
+1 FAMS @F1@
+0 @F1@ FAM
+1 HUSB @I2@
+1 WIFE @I1@
+1 MARR
+2 SOUR @S1@
+1 _GR_TASK MARR
+1 _GR_TASK MARR
+2 _GR_STAT PLANNED
+0 @S1@ SOUR
+1 TITL Register
+0 TRLR
+",
+    )
+    .unwrap();
+    let issues: Vec<_> = quality::run(&g).into_iter().filter(|i| i.code == "stale_lead").collect();
+    // The baptism is cited, the marriage too (two logs of it, as a merge of two families leaves
+    // them); the death has no citation; a lead searched in vain is left to the user.
+    let mut found: Vec<(&str, Vec<usize>)> = issues.iter().map(|i| (i.xref.as_str(), i.path.clone())).collect();
+    found.sort();
+    assert_eq!(found, [("F1", vec![3]), ("F1", vec![4]), ("I1", vec![3])]);
+    assert_eq!(quality::category("stale_lead"), Category::Research);
+
+    assert_eq!(g.fix_issues(&issues), 3);
+    assert!(quality::run(&g).iter().all(|i| i.code != "stale_lead"));
+    use gedcom::leads::Goal;
+    use gedcom::research_log::TaskState;
+    assert_eq!(g.research_task("I1", Goal::Birth).unwrap().state, TaskState::Found);
+    assert_eq!(g.research_task("F1", Goal::Marriage).unwrap().state, TaskState::Found);
+    assert_eq!(g.research_task("I1", Goal::Death).unwrap().state, TaskState::Planned);
+}
+
+#[test]
+fn saving_a_record_closes_the_leads_it_fills() {
+    let mut g = Gedcom::parse(
+        "0 HEAD
+1 GEDC
+2 VERS 7.0
+0 @I1@ INDI
+1 NAME Anna /HOFER/
+1 BIRT
+2 SOUR @S1@
+1 _GR_TASK BIRT
+2 _GR_STAT PLANNED
+0 @I2@ INDI
+1 NAME Josef /BAUER/
+1 BIRT
+2 SOUR @S1@
+1 _GR_TASK BIRT
+2 _GR_STAT PLANNED
+0 @S1@ SOUR
+1 TITL Register
+0 TRLR
+",
+    )
+    .unwrap();
+    assert_eq!(g.close_found_leads(&["I1".to_string()]), 1);
+    use gedcom::leads::Goal;
+    use gedcom::research_log::TaskState;
+    assert_eq!(g.research_task("I1", Goal::Birth).unwrap().state, TaskState::Found);
+    assert_eq!(g.research_task("I2", Goal::Birth).unwrap().state, TaskState::Planned);
+}

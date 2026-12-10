@@ -30,6 +30,9 @@ quality.category.places:
 quality.category.coords:
   en: "Places Without Coordinates"
   fr: "Lieux sans coordonnées"
+quality.category.research:
+  en: "Research Leads"
+  fr: "Pistes de recherche"
 quality.category.sources:
   en: "Events Without Sources"
   fr: "Événements sans source"
@@ -78,6 +81,12 @@ quality.fix.delete_estimate:
 quality.fix.delete_estimates:
   en: "Delete All Estimates"
   fr: "Supprimer toutes les estimations"
+quality.fix.close_found:
+  en: "Close as Found"
+  fr: "Fermer comme trouvée"
+quality.fix.close_all_found:
+  en: "Close All as Found"
+  fr: "Tout fermer comme trouvées"
 quality.fix.merge:
   en: "Merge"
   fr: "Fusionner"
@@ -186,6 +195,9 @@ quality.duplicate_source:
 quality.possible_duplicate_source:
   en: "“%{a}” and “%{b}” are cited for the same page of the same register by one fact"
   fr: "« %{a} » et « %{b} » sont citées pour la même page du même registre par un même fait"
+quality.stale_lead:
+  en: "%{lead} of %{who}: the lead is still open although the record is cited"
+  fr: "%{lead} de %{who} : la piste est encore ouverte alors que l’acte est cité"
 quality.duplicate_media:
   en: "“%{a}” and “%{b}” point to the same file"
   fr: "« %{a} » et « %{b} » désignent le même fichier"
