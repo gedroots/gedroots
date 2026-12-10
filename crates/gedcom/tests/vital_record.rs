@@ -411,6 +411,19 @@ fn ages() {
     assert_eq!(vital_record::parse_age_years("6 mois"), Some(0));
     assert_eq!(vital_record::parse_age_years("81"), Some(81));
     assert_eq!(vital_record::parse_age_years(""), None);
+    // Other languages of the archives: years are not days.
+    assert_eq!(vital_record::parse_age_years("90 Jahre"), Some(90));
+    assert_eq!(vital_record::parse_age_years("62 annorum"), Some(62));
+    assert_eq!(vital_record::parse_age_years("40 jaar"), Some(40));
+    assert_eq!(vital_record::parse_age_years("3 Tage"), Some(0));
+    assert_eq!(vital_record::parse_age_years("8 Wochen"), Some(0));
+    assert_eq!(vital_record::parse_age_years("12 días"), Some(0));
+    assert_eq!(vital_record::gedcom_age("90 Jahre").as_deref(), Some("90y"));
+    assert_eq!(vital_record::gedcom_age("3 Tage").as_deref(), Some("3d"));
+    assert_eq!(vital_record::gedcom_age("5 jours").as_deref(), Some("5d"));
+    // A bare “j” is French days or German years: no guess.
+    assert_eq!(vital_record::parse_age_years("60 J."), None);
+    assert_eq!(vital_record::gedcom_age("60 J."), None);
 }
 
 #[test]
@@ -542,4 +555,41 @@ fn quality_is_written_on_the_citations_and_reread_per_fact() {
     assert_eq!(a.quality, Some(3));
     assert_eq!(a.participants[0].facts, vec![birth, trade], "{:?}", a.participants[0]);
     assert_eq!(vital_record::quality_label(Some(2)), "Qualité : Indirecte");
+}
+
+#[test]
+fn a_record_can_rename_a_person_of_the_tree() {
+    french();
+    let base = Gedcom::parse(SAMPLE).unwrap();
+    let names = |g: &Gedcom| -> Vec<String> {
+        g.get("I00002").unwrap().children.iter().filter(|c| c.tag == "NAME").map(|c| c.val().to_string()).collect()
+    };
+    let record = |how: Option<Rename>| {
+        let mut e = VitalRecord::new("S00001", "BIRT");
+        e.date = "3 FEB 1914".into();
+        let mut father = person(VitalRecordRole::Father, "MARCHANT", "Émile Pierre");
+        father.choice = PersonChoice::Link("I00002".into());
+        father.rename = how;
+        e.participants = vec![person(VitalRecordRole::Principal, "", "Louise").with(PersonField::Sex, "F"), father];
+        e
+    };
+    // Without `rename`, the tree's name stays.
+    let mut g = base.clone();
+    record(None).save(&mut g).unwrap();
+    assert_eq!(names(&g), ["Émile /MARCHAND/"]);
+    // `Main`: the record's name becomes the name, with its parts.
+    // Shown in the record's preview.
+    let preview = record(Some(Rename::Main)).preview(&base).unwrap();
+    assert!(preview.contains("Émile Pierre /MARCHANT/"), "{preview}");
+    let mut g = base.clone();
+    record(Some(Rename::Main)).save(&mut g).unwrap();
+    assert_eq!(names(&g), ["Émile Pierre /MARCHANT/"]);
+    let name = g.get("I00002").unwrap().child("NAME").unwrap();
+    assert_eq!((name.child_val("GIVN"), name.child_val("SURN")), (Some("Émile Pierre"), Some("MARCHANT")));
+    // `Other`: added after the names, as another name.
+    let mut g = base.clone();
+    record(Some(Rename::Other)).save(&mut g).unwrap();
+    assert_eq!(names(&g), ["Émile /MARCHAND/", "Émile Pierre /MARCHANT/"]);
+    let other = g.get("I00002").unwrap().children.iter().filter(|c| c.tag == "NAME").nth(1).unwrap();
+    assert_eq!(other.child_val("TYPE"), Some("AKA"));
 }

@@ -19,13 +19,17 @@ const AGENT_JS: &str = include_str!("agent.js");
 const POLL: Duration = Duration::from_millis(700);
 /// Reads before answering with the page as it is (about 20 s).
 const MAX_POLLS: u32 = 28;
-/// How long `record_image` waits for the viewer's image.
-const CAPTURE_TIMEOUT: Duration = Duration::from_secs(90);
+/// How long `record_image` waits for the viewer's image: less than MCP clients wait for an answer
+/// (about a minute), so that the agent hears why and its tab is free again.
+const CAPTURE_TIMEOUT: Duration = Duration::from_secs(45);
 /// How long `hand_over` waits for the user before answering `waiting` (MCP clients give up on
 /// calls longer than a few minutes).
 const HAND_OVER_WAIT: Duration = Duration::from_secs(90);
-/// Tabs an agent may have: past them, a new page replaces its oldest.
+/// Tabs an agent may have: past them, a new page replaces the one it left longest ago.
 const MAX_TABS: usize = 4;
+/// Subagents share their agent's name, so its tabs: a tab is taken again only once left this long,
+/// and up to twice `MAX_TABS` open meanwhile.
+const REUSE_AFTER: Duration = Duration::from_secs(180);
 /// Longest side of the image the agent reads a record in: what vision models take without
 /// shrinking it.
 pub const MODEL_SIDE: u32 = 1568;
@@ -66,6 +70,8 @@ pub struct Browse {
     pub text: Option<String>,
     pub enter: bool,
     pub back: bool,
+    /// JavaScript to run in the page.
+    pub script: Option<String>,
     /// Where the page's text starts in the answer.
     pub from: usize,
 }
@@ -110,11 +116,22 @@ pub struct PageRead {
     /// The links, at most 80, runs of numbered links folded like the text.
     pub links: Vec<Link>,
     pub buttons: Vec<String>,
-    /// The fields to type in (`field`), with what they hold now (a viewer's page number).
+    /// `links` and `buttons` are left out: the same as in your last answer from this tab.
+    /// `browse` with `tab` alone sends them again.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub same_links: bool,
+    /// The fields to type in (`field`), with what they hold now (a viewer's page number), and the
+    /// boxes to tick (`click` their label).
     pub fields: Vec<Field>,
     /// The page was still changing when the answer was given: read it again before acting.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub loading: bool,
+    /// What your `script` returned.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub script_result: Option<serde_json::Value>,
+    /// The page's console messages and script errors since your last answer from this tab.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub console: Vec<String>,
     /// The lead of the tab (`owner|GOAL`), for its research log: not sent to the agent.
     #[serde(skip)]
     #[schemars(skip)]
@@ -135,6 +152,7 @@ impl PageRead {
         }
         Some(crate::agent::Viewed {
             lead: self.lead.clone(),
+            tab: self.tab.clone(),
             register: parts.join(" · "),
             goal: register_goal(&format!("{register} {}", self.title)),
             view: Some(view),
@@ -233,6 +251,12 @@ pub struct Field {
     pub label: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub value: String,
+    /// A list's choices: type one of them in the field.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub options: Vec<String>,
+    /// A box to tick or a choice among several: `click` its label to change it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub checked: Option<bool>,
 }
 
 /// What `agent.js` reads of a page.
@@ -259,6 +283,9 @@ pub(super) struct RawRead {
     buttons: Vec<String>,
     #[serde(default)]
     fields: Vec<Field>,
+    /// Console messages and errors since the last read.
+    #[serde(default)]
+    console: Vec<String>,
 }
 
 /// How long a page must have stayed the same to be read.
@@ -323,6 +350,10 @@ pub(super) struct AgentTab {
     pub waiting: Option<Waiting>,
     /// The user answered a hand-over while nobody waited for the answer.
     handed_back: bool,
+    /// The links and buttons of the last answer from this tab (a hash; 0: none yet).
+    shown: u64,
+    /// When the agent last acted or read in it.
+    last: std::time::Instant,
     _watch: Option<Task<()>>,
 }
 
@@ -335,12 +366,32 @@ impl AgentTab {
             pending: None,
             waiting: None,
             handed_back: false,
+            shown: 0,
+            last: std::time::Instant::now(),
             _watch: None,
         }
     }
 
     pub fn busy(&self) -> bool {
         self.pending.is_some()
+    }
+
+    /// Leaves out the links and buttons the agent got in its last answer from this tab: a viewer
+    /// repeats the same ones on every view.
+    fn trim_links(&mut self, page: &mut PageRead) {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        for l in &page.links {
+            (&l.text, &l.url).hash(&mut h);
+        }
+        page.buttons.hash(&mut h);
+        let hash = h.finish().max(1);
+        if hash == self.shown && !(page.links.is_empty() && page.buttons.is_empty()) {
+            page.links.clear();
+            page.buttons.clear();
+            page.same_links = true;
+        }
+        self.shown = hash;
     }
 }
 
@@ -352,6 +403,12 @@ enum Pending {
         from: usize,
         done: Option<String>,
         failed: Option<String>,
+        /// The address asked and the one the tab showed before, for a page opened.
+        opened: Option<(String, String)>,
+        /// A script runs: the answer waits for what it returns.
+        script: bool,
+        result: Option<String>,
+        console: Vec<String>,
     },
     Capture {
         reply: Reply<Captured>,
@@ -454,22 +511,27 @@ impl Archives {
             return Ok(i);
         }
         if open {
-            // Past its tabs, the agent's tab it used least recently, free, is used again.
+            // Past its tabs, the agent's tab left longest ago is used again, once left a while: a
+            // subagent of the same agent may still be reading it.
             let free = |t: &super::Tab| {
-                mine(t) && t.agent.as_ref().is_some_and(|a| !a.busy() && !a.paused && a.waiting.is_none())
+                mine(t)
+                    && t.agent.as_ref().is_some_and(|a| {
+                        !a.busy() && !a.paused && a.waiting.is_none() && a.last.elapsed() >= REUSE_AFTER
+                    })
             };
-            if self.tabs.iter().filter(|t| mine(t)).count() >= MAX_TABS {
-                let i = self
-                    .tabs
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, t)| free(t))
-                    .min_by_key(|(_, t)| t.used)
-                    .map(|(i, _)| i)
-                    .ok_or_else(|| format!("your {MAX_TABS} tabs are all busy or with the user: wait for one"))?;
-                self.tabs[i].lead = None;
-                self.tabs[i].agent = Some(AgentTab::new(agent));
-                return Ok(i);
+            let count = self.tabs.iter().filter(|t| mine(t)).count();
+            if count >= MAX_TABS {
+                let idle = self.tabs.iter().enumerate().filter(|(_, t)| free(t)).min_by_key(|(_, t)| t.used);
+                if let Some((i, _)) = idle {
+                    self.tabs[i].lead = None;
+                    self.tabs[i].agent = Some(AgentTab::new(agent));
+                    return Ok(i);
+                }
+                if count >= 2 * MAX_TABS {
+                    return Err(format!(
+                        "your {count} tabs were all used in the last minutes: give `tab` to go on in one of yours"
+                    ));
+                }
             }
             // The window opened for this agent: its empty tab becomes the agent's.
             let blank = self.tabs.len() == 1
@@ -485,13 +547,19 @@ impl Archives {
             self.tabs[i].agent = Some(AgentTab::new(agent));
             return Ok(i);
         }
-        self.tabs
-            .iter()
-            .enumerate()
-            .filter(|(_, t)| mine(t))
-            .max_by_key(|(_, t)| t.used)
-            .map(|(i, _)| i)
-            .ok_or_else(|| "you have no tab open: give `url` or a lead to open one".to_string())
+        // Without `tab`, its only tab: with several, a subagent could act in another one's.
+        let own: Vec<usize> = (0..self.tabs.len()).filter(|&i| mine(&self.tabs[i])).collect();
+        match own.as_slice() {
+            [] => Err("you have no tab open: give `url` or a lead to open one".to_string()),
+            [i] => Ok(*i),
+            _ => Err(format!(
+                "you have several tabs: say which with `tab` ({})",
+                own.iter()
+                    .map(|&i| format!("{} {}", tab_name(self.tabs[i].id), self.tabs[i].url))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )),
+        }
     }
 
     /// A tab at the end, not brought to the front: the user keeps reading theirs.
@@ -563,6 +631,7 @@ impl Archives {
         if let (Some(l), Some(ws)) = (b.lead, ws) {
             self.tabs[i].lead = Some(LeadTab { key: l.key, title: l.title, sosa: l.sosa, ws });
         }
+        let opened = go.clone().map(|url| (url, self.tabs[i].url.clone()));
         if let Some(url) = &go {
             self.tabs[i].url = url.clone();
             // The tab in front (the window opened for the agent): its address, not the empty field.
@@ -581,6 +650,9 @@ impl Archives {
         let clock = self.clock;
         let tab = &mut self.tabs[i];
         tab.used = clock;
+        if let Some(a) = tab.agent.as_mut() {
+            a.last = std::time::Instant::now();
+        }
         let page = tab.page.as_ref().expect("made above");
         let quote = |s: &str| serde_json::to_string(s).unwrap_or_default();
         let (doing, acted) = if let Some(url) = &go {
@@ -595,6 +667,11 @@ impl Archives {
         } else if let Some(text) = &b.click {
             page.run(&format!("{AGENT_JS};window.__grAgent.click({})", quote(text)));
             (t!("archives.agent.clicks", what = text), true)
+        } else if let Some(code) = &b.script {
+            page.run(&format!("{AGENT_JS};window.__grAgent.script({})", quote(code)));
+            // What runs is shown to the user, in the strip above the page.
+            let first: String = code.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect();
+            (t!("archives.agent.runs", what = first), true)
         } else if let Some(field) = &b.field {
             let text = b.text.clone().unwrap_or_default();
             page.run(&format!("{AGENT_JS};window.__grAgent.type({},{},{})", quote(field), quote(&text), b.enter));
@@ -604,8 +681,23 @@ impl Archives {
         };
         let id = tab.id;
         let agent = tab.agent.as_mut().expect("an agent's tab");
+        if !acted {
+            // A plain read: the whole page, links and buttons included.
+            agent.shown = 0;
+        }
         agent.doing = doing.into();
-        agent.pending = Some(Pending::Read { reply, last: None, polls: 0, from: b.from, done: None, failed: None });
+        agent.pending = Some(Pending::Read {
+            reply,
+            last: None,
+            polls: 0,
+            from: b.from,
+            done: None,
+            failed: None,
+            opened,
+            script: b.script.is_some(),
+            result: None,
+            console: Vec::new(),
+        });
         self.agent_watch(i, id, if acted { POLL } else { Duration::ZERO }, window, cx);
         cx.notify();
     }
@@ -640,10 +732,21 @@ impl Archives {
         if *polls > MAX_POLLS {
             // The page never settled (a viewer that animates…): as it was last read.
             let last = last.take();
-            let Some(Pending::Read { reply, done, failed, from, .. }) = agent.pending.take() else { return false };
+            let Some(Pending::Read { reply, done, failed, from, opened, result, mut console, .. }) =
+                agent.pending.take()
+            else {
+                return false;
+            };
             agent.doing = SharedString::default();
             let answer = match last {
-                Some(raw) => Ok(PageRead { lead, ..page_read(name, *raw, place, from, done, failed, true) }),
+                Some(mut raw) => {
+                    let (done, failed) = arrived(opened.as_ref(), &raw.url, done, failed);
+                    console.append(&mut raw.console);
+                    let mut page = PageRead { lead, ..page_read(name, *raw, place, from, done, failed, true) };
+                    agent.trim_links(&mut page);
+                    with_script(&mut page, result, console);
+                    Ok(page)
+                }
                 None => Err(format!("the page of tab {name} does not answer (still loading): try again")),
             };
             let _ = reply.send(answer);
@@ -669,26 +772,38 @@ impl Archives {
         let place = Place::of(&tab.url, &tab.title);
         let lead = tab.lead.as_ref().map(|l| l.key.clone());
         let Some(agent) = tab.agent.as_mut() else { return };
-        let Some(Pending::Read { last, .. }) = agent.pending.as_mut() else { return };
+        let Some(Pending::Read { last, script, done, failed, console, .. }) = agent.pending.as_mut() else { return };
+        let mut raw = raw;
+        // Kept from every read: the answer is made from the last one.
+        console.append(&mut raw.console);
+        let ran = !*script || done.is_some() || failed.is_some();
         let settled = raw.settled(last.as_deref());
-        if !settled {
+        if !settled || !ran {
             *last = Some(Box::new(raw));
             return;
         }
-        let Some(Pending::Read { reply, from, done, failed, .. }) = agent.pending.take() else { return };
+        let Some(Pending::Read { reply, from, done, failed, opened, result, console, .. }) = agent.pending.take()
+        else {
+            return;
+        };
+        let (done, failed) = arrived(opened.as_ref(), &raw.url, done, failed);
         agent.doing = SharedString::default();
         agent._watch = None;
-        let _ = reply.send(Ok(PageRead { lead, ..page_read(name, raw, place, from, done, failed, false) }));
+        let mut page = PageRead { lead, ..page_read(name, raw, place, from, done, failed, false) };
+        agent.trim_links(&mut page);
+        with_script(&mut page, result, console);
+        let _ = reply.send(Ok(page));
         cx.notify();
     }
 
     /// `agent.js` clicked or typed (or could not).
-    pub(super) fn agent_acted(&mut self, i: usize, done: Option<String>, failed: Option<String>) {
-        if let Some(Pending::Read { done: d, failed: f, .. }) =
+    pub(super) fn agent_acted(&mut self, i: usize, done: Option<String>, failed: Option<String>, out: Option<String>) {
+        if let Some(Pending::Read { done: d, failed: f, result, .. }) =
             self.tabs[i].agent.as_mut().and_then(|a| a.pending.as_mut())
         {
             *d = done;
             *f = failed;
+            *result = out;
         }
     }
 
@@ -731,11 +846,15 @@ impl Archives {
         let id = tab.id;
         let agent = tab.agent.as_mut().expect("an agent's tab");
         agent.doing = t!("archives.agent.captures").into();
+        agent.last = std::time::Instant::now();
         agent.pending = Some(Pending::Capture { reply, shot });
         agent._watch = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(CAPTURE_TIMEOUT).await;
             let _ = this.update(cx, |a, cx| {
-                a.agent_captured(id, Err("the viewer gave no image in time: is the record shown?".into()), cx)
+                a.agent_captured(id, Err(format!(
+                    "the viewer gave no image in {} s: is a view shown? `browse` with `tab` alone says what the tab shows",
+                    CAPTURE_TIMEOUT.as_secs()
+                )), cx)
             });
         }));
         cx.notify();
@@ -896,6 +1015,36 @@ fn attention(window: &Window) {
     let _ = window;
 }
 
+/// Whether the page asked opened: a tab still on the page before, or blank, did not; a viewer that
+/// shows another view of the register than the one asked (past its last view) says so.
+fn arrived(
+    opened: Option<&(String, String)>,
+    shown: &str,
+    done: Option<String>,
+    failed: Option<String>,
+) -> (Option<String>, Option<String>) {
+    let Some((asked, before)) = opened else { return (done, failed) };
+    let norm = |u: &str| u.split('#').next().unwrap_or("").trim_end_matches('/').to_string();
+    let (asked_n, shown_n) = (norm(asked), norm(shown));
+    if failed.is_some() || asked_n == shown_n {
+        return (done, failed);
+    }
+    if shown.starts_with("about:") || (!before.is_empty() && shown_n == norm(before)) {
+        let why = format!(
+            "the page asked did not open: the tab still shows {shown}. The site may refuse to be shown here, or still be loading: read the tab again before going on"
+        );
+        return (done, Some(why));
+    }
+    let path = |u: &str| u.split(['?', '#']).next().unwrap_or("").trim_end_matches('/').to_string();
+    if path(asked) == path(shown) {
+        let note = format!(
+            "the site shows {shown}, not the address asked ({asked}): the view asked may not exist (past the register's last view)"
+        );
+        return (Some(done.map_or(note.clone(), |d| format!("{d}; {note}"))), failed);
+    }
+    (done, failed)
+}
+
 fn page_read(
     tab: String,
     raw: RawRead,
@@ -921,10 +1070,34 @@ fn page_read(
         from,
         links,
         buttons: raw.buttons,
+        same_links: false,
         fields: raw.fields,
         loading,
+        script_result: None,
+        console: Vec::new(),
         lead: None,
     }
+}
+
+/// Longest answer of a script, in characters.
+const SCRIPT_CHARS: usize = 20_000;
+/// Console lines sent with an answer: the last ones.
+const CONSOLE_LINES: usize = 50;
+
+/// What the script returned (JSON as the page made it), and the console since the last answer.
+fn with_script(page: &mut PageRead, result: Option<String>, mut console: Vec<String>) {
+    page.script_result = result.map(|r| {
+        if r.chars().count() > SCRIPT_CHARS {
+            let cut: String = r.chars().take(SCRIPT_CHARS).collect();
+            serde_json::Value::String(format!("{cut}… (cut at {SCRIPT_CHARS} characters: return less)"))
+        } else {
+            serde_json::from_str(&r).unwrap_or(serde_json::Value::String(r))
+        }
+    });
+    if console.len() > CONSOLE_LINES {
+        console.drain(..console.len() - CONSOLE_LINES);
+    }
+    page.console = console;
 }
 
 /// The original saved for `propose_record`, and what the model sees of it.
@@ -1051,14 +1224,36 @@ fn fold_links(links: Vec<Link>) -> Vec<Link> {
 #[cfg(test)]
 mod tests {
     use super::{
-        Field, Link, MODEL_SIDE, RawRead, Shot, captured, fold_links, fold_text, register_goal, tab_id, view_number,
-        without_view,
+        Field, Link, MODEL_SIDE, RawRead, SCRIPT_CHARS, Shot, arrived, captured, fold_links, fold_text, register_goal,
+        tab_id, view_number, without_view,
     };
     use gedcom::leads::Goal;
 
     #[test]
+    fn says_when_the_page_asked_did_not_open() {
+        let asked = ("https://wiki.example/Orte".to_string(), "https://reg.example/r/1/?pg=58".to_string());
+        let (_, failed) = arrived(Some(&asked), "https://reg.example/r/1/?pg=58", None, None);
+        assert!(failed.unwrap().contains("did not open"));
+        let (_, failed) = arrived(Some(&asked), "about:blank", None, None);
+        assert!(failed.is_some());
+        let past = ("https://reg.example/r/2/?pg=120".to_string(), String::new());
+        let (done, failed) = arrived(Some(&past), "https://reg.example/r/2/?pg=1", None, None);
+        assert!(failed.is_none() && done.unwrap().contains("may not exist"));
+        let (done, failed) = arrived(Some(&past), "https://reg.example/r/2/?pg=120", None, None);
+        assert!(done.is_none() && failed.is_none());
+        // A redirection to another site (a sign-in) is the site's own answer.
+        let (done, failed) = arrived(Some(&past), "https://login.example/", None, None);
+        assert!(done.is_none() && failed.is_none());
+    }
+
+    #[test]
     fn the_view_shown_and_its_register() {
-        let field = |label: &str, value: &str| Field { label: label.into(), value: value.into() };
+        let field = |label: &str, value: &str| Field {
+            label: label.into(),
+            value: value.into(),
+            options: vec![],
+            checked: None,
+        };
         // The viewer's page field, “/ 342”, else the address.
         assert_eq!(view_number(&[field("Vue / 342", "31")], "http://x/r"), Some(31));
         assert_eq!(view_number(&[field("Rechercher", "Rouxel")], "http://x/r?pg=7"), Some(7));
@@ -1115,6 +1310,26 @@ mod tests {
     }
 
     #[test]
+    fn a_script_answers_with_what_it_returned() {
+        let raw: RawRead = serde_json::from_str(r#"{"url":"https://a.fr/v","console":["log: 3 views"]}"#).unwrap();
+        let read = |result: Option<&str>, console: Vec<String>| {
+            let place = crate::archives::Place::of("https://a.fr/v", "");
+            let mut page = super::page_read("t1".into(), raw.clone(), place, 0, None, None, false);
+            super::with_script(&mut page, result.map(str::to_string), console);
+            page
+        };
+        let page = read(Some(r#"{"views":340}"#), raw.console.clone());
+        assert_eq!(page.script_result, Some(serde_json::json!({"views": 340})));
+        assert_eq!(page.console, ["log: 3 views"]);
+        // A long answer is cut and says so; the console keeps its last lines.
+        let long = format!("\"{}\"", "x".repeat(SCRIPT_CHARS + 10));
+        let lines: Vec<String> = (0..80).map(|i| format!("log: {i}")).collect();
+        let page = read(Some(&long), lines);
+        assert!(page.script_result.unwrap().as_str().unwrap().ends_with("return less)"));
+        assert_eq!((page.console.len(), page.console[0].as_str()), (50, "log: 30"));
+    }
+
+    #[test]
     fn reads_settle() {
         let raw = |text: &str| RawRead {
             ready: true,
@@ -1126,6 +1341,7 @@ mod tests {
             links: vec![],
             buttons: vec![],
             fields: vec![],
+            console: vec![],
         };
         assert!(raw("a").settled(Some(&raw("a"))));
         assert!(!raw("a").settled(None));

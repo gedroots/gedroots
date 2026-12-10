@@ -168,6 +168,9 @@ enum Message {
         done: Option<String>,
         #[serde(default)]
         failed: Option<String>,
+        /// What a script returned, as JSON.
+        #[serde(default)]
+        result: Option<String>,
     },
 }
 
@@ -455,7 +458,7 @@ impl Archives {
                     _ => {}
                 },
                 Ok(Message::Read(raw)) => self.agent_read(i, raw, cx),
-                Ok(Message::Acted { done, failed }) => self.agent_acted(i, done, failed),
+                Ok(Message::Acted { done, failed, result }) => self.agent_acted(i, done, failed, result),
                 Ok(m @ Message::Capture { .. }) if self.agent_capturing(i) => self.agent_capture_message(i, m, cx),
                 Ok(Message::Capture { ok, url, .. }) if ok && !url.is_empty() => {
                     let task = cx.background_executor().spawn(async move { download_image(&url) });

@@ -138,6 +138,12 @@ pub enum Edit {
         relation: Relation,
         other: String,
     },
+    /// Two families of the same couple (or where one has a single spouse) become one: `other`'s
+    /// children, events, notes and sources go to `keep`.
+    MergeFamilies {
+        keep: String,
+        other: String,
+    },
     /// How a child belongs to their parents' family (`FAMC.PEDI`: `BIRTH`, `ADOPTED`, `FOSTER`,
     /// `SEALING`, `OTHER`). `parent`: one of the parents, to pick the family when there are several.
     SetPedigree {
@@ -216,6 +222,7 @@ impl Edit {
             Edit::SetAge { .. } => "set_age",
             Edit::LinkRelative { .. } => "link_relative",
             Edit::UnlinkRelative { .. } => "unlink_relative",
+            Edit::MergeFamilies { .. } => "merge_families",
             Edit::SetPedigree { .. } => "set_pedigree",
             Edit::AddNote { .. } => "add_note",
             Edit::SetNote { .. } => "set_note",
@@ -240,6 +247,7 @@ impl Edit {
             | Edit::RemoveAssociate { record, .. }
             | Edit::AttachMedia { record, .. }
             | Edit::DetachMedia { record, .. } => Some(record),
+            Edit::MergeFamilies { keep, .. } => Some(keep),
             Edit::SetRepository { source, .. } => Some(source),
             Edit::SetSex { person, .. }
             | Edit::SetName { person, .. }
@@ -481,6 +489,22 @@ impl QualityChange {
                     format!("{other} is not the {} of {person} in the tree (`person_sheet`)", relation_name(*relation))
                 })
             }
+            Edit::MergeFamilies { keep, other } => {
+                let (Some(k), Some(o)) = (g.family(keep), g.family(other)) else {
+                    return Err(format!("`keep` and `other` are two family ids of the tree ({keep}, {other})"));
+                };
+                if keep == other {
+                    return Err("`keep` and `other` are the same family".into());
+                }
+                for (a, b) in [(k.husband(), o.husband()), (k.wife(), o.wife())] {
+                    if let (Some(a), Some(b)) = (a, b)
+                        && a != b
+                    {
+                        return Err(format!("{keep} and {other} are not the same couple: {a} and {b}"));
+                    }
+                }
+                Ok(())
+            }
             Edit::SetPedigree { person, parent, pedigree } => {
                 individual(g, person)?;
                 if !PEDIGREES.contains(&pedigree.trim().to_uppercase().as_str()) {
@@ -682,6 +706,7 @@ impl QualityChange {
                     Edit::SetNote { note, text, .. } if text.trim().is_empty() => (2, usize::MAX - note),
                     Edit::UnlinkRelative { .. } | Edit::DetachMedia { event: None, .. } => (2, 0),
                     Edit::AddName { .. } | Edit::LinkRelative { .. } => (3, 0),
+                    Edit::MergeFamilies { .. } => (3, 1),
                     Edit::DeleteStructure => (4, 0),
                     _ => (0, 0),
                 });
@@ -848,15 +873,33 @@ impl QualityChange {
                 Ok(())
             }
             Edit::AddEvent { record, tag, value, date, place, address } => {
+                // The event cites the change's evidence: the document it was read in.
+                let source = self.evidence.source.clone().filter(|s| g.get(s).is_some_and(|n| n.tag == "SOUR"));
                 let ev = crate::NewEvent {
                     tag: tag.trim().to_uppercase(),
                     detail: value.trim().to_string(),
                     date: gedcom_date(date)?,
                     place: if place.trim().is_empty() { String::new() } else { g.known_place(place) },
                     address: address.trim().to_string(),
+                    source: source.clone(),
                     ..Default::default()
                 };
-                g.add_event(record, &ev)
+                g.add_event(record, &ev)?;
+                let page = self.evidence.page.trim();
+                if let Some(s) = source
+                    && !page.is_empty()
+                    && let Some(cit) = g
+                        .get_mut(record)
+                        .and_then(|n| n.children.iter_mut().rev().find(|c| c.tag == ev.tag))
+                        .and_then(|e| {
+                            e.children
+                                .iter_mut()
+                                .find(|c| c.tag == "SOUR" && c.val().trim_matches('@') == s.trim_matches('@'))
+                        })
+                {
+                    cit.children.push(Node::with_value("PAGE", page));
+                }
+                Ok(())
             }
             Edit::RenamePlace { place, name } => {
                 let old = g.places().into_iter().find(|p| &p.name == place).ok_or_else(outdated)?;
@@ -967,6 +1010,12 @@ impl QualityChange {
                 Ok(())
             }
             Edit::LinkRelative { person, relation, other } => g.link_relative(person, *relation, other),
+            Edit::MergeFamilies { keep, other } => {
+                if g.family(keep).is_none() || g.family(other).is_none() {
+                    return Err(outdated());
+                }
+                g.merge_families(keep, other)
+            }
             Edit::UnlinkRelative { person, relation, other } => {
                 let fam = link_family(g, person, *relation, other).ok_or_else(outdated)?;
                 match relation {
@@ -1287,6 +1336,10 @@ impl QualityChange {
                         Edit::UnlinkRelative { person, relation, other } => {
                             let label = format!("{} · {}", relation_label(*relation), g.record_label(person));
                             row(label, g.record_label(other), t!("change.deleted").into(), Change::Differs)
+                        }
+                        Edit::MergeFamilies { keep, other } => {
+                            let label = format!("{} · {}", t!("change.merge_families"), g.record_label(keep));
+                            row(label, g.record_label(other), g.record_label(keep), Change::Differs)
                         }
                         Edit::SetPedigree { person, parent, pedigree } => {
                             let fam = parents_family(g, person, parent.as_deref()).ok();

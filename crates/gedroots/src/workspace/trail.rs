@@ -7,6 +7,10 @@
 //! register's title names its kind or the person has a single lead open; the lead the agent last
 //! noted on. Otherwise the views wait, in memory only, for the lead the agent names next (a note,
 //! a proposed record).
+//!
+//! Once a tab's register has a lead, the next views of that register in that tab go to the same
+//! lead: subagents share their agent's name, so what one of them reads or notes meanwhile does not
+//! move the views of another one's tab.
 
 use super::*;
 use crate::agent::Viewed;
@@ -21,8 +25,12 @@ impl Workspace {
     /// An agent read a view in its Archives tab: noted in its lead's log, or kept until the agent
     /// names its lead.
     pub(super) fn agent_viewed(&mut self, agent: &str, v: Viewed, cx: &mut Context<Self>) {
-        match self.lead_of_view(agent, &v) {
-            Some(key) => self.note_views(agent, &key, vec![v], cx),
+        let tab = (agent.to_string(), v.tab.clone());
+        match pinned(&self.research.tab_leads, agent, &v).or_else(|| self.lead_of_view(agent, &v)) {
+            Some(key) => {
+                self.research.tab_leads.insert(tab, (v.register.clone(), key.clone()));
+                self.note_views(agent, &key, vec![v], cx)
+            }
             None => {
                 let kept = self.research.unplaced.entry(agent.to_string()).or_default();
                 kept.push(v);
@@ -104,6 +112,16 @@ impl Workspace {
     }
 }
 
+/// The lead the tab's register was read for so far, when the tab was not opened for a lead.
+fn pinned(tab_leads: &TabLeads, agent: &str, v: &Viewed) -> Option<String> {
+    match (&v.lead, tab_leads.get(&(agent.to_string(), v.tab.clone()))) {
+        (None, Some((register, key))) if *register == v.register => Some(key.clone()),
+        _ => None,
+    }
+}
+
+pub(super) type TabLeads = std::collections::HashMap<(String, String), (String, String)>;
+
 /// `I5|DEAT` → death.
 fn key_goal(key: &str) -> Option<Goal> {
     key.split_once('|').and_then(|(_, tag)| Goal::from_tag(tag))
@@ -113,4 +131,34 @@ fn key_goal(key: &str) -> Option<Goal> {
 fn key_is_about(g: &gedcom::Gedcom, key: &str, person: &str) -> bool {
     let Some((owner, _)) = key.split_once('|') else { return false };
     owner == person || g.family(owner).is_some_and(|f| f.husband() == Some(person) || f.wife() == Some(person))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{TabLeads, Viewed, pinned};
+
+    fn view(tab: &str, register: &str, lead: Option<&str>) -> Viewed {
+        Viewed {
+            lead: lead.map(str::to_string),
+            tab: tab.into(),
+            register: register.into(),
+            goal: None,
+            view: Some(3),
+            url: String::new(),
+        }
+    }
+
+    #[test]
+    fn a_tab_keeps_the_lead_of_its_register() {
+        let mut leads = TabLeads::new();
+        leads.insert(("Claude Code".into(), "t1".into()), ("AD35 · Rennes deaths".into(), "I1|DEAT".into()));
+        // Another subagent noting on another lead meanwhile does not move t1's views.
+        let v = view("t1", "AD35 · Rennes deaths", None);
+        assert_eq!(pinned(&leads, "Claude Code", &v).as_deref(), Some("I1|DEAT"));
+        // Another register, another tab, another agent, or a tab opened for a lead: not pinned.
+        assert_eq!(pinned(&leads, "Claude Code", &view("t1", "AD35 · Rennes births", None)), None);
+        assert_eq!(pinned(&leads, "Claude Code", &view("t2", "AD35 · Rennes deaths", None)), None);
+        assert_eq!(pinned(&leads, "Codex", &v), None);
+        assert_eq!(pinned(&leads, "Claude Code", &view("t1", "AD35 · Rennes deaths", Some("I2|DEAT"))), None);
+    }
 }

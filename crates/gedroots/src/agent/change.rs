@@ -42,7 +42,8 @@ pub struct ChangeParams {
 /// `set_value` (value), `delete_structure` (nothing: the structure the issue designates),
 /// `set_name` (record, given and/or surname or the whole name, name_index), `add_name` (record,
 /// given and/or surname or the whole name, name_type), `set_age` (record, event, age, person on a family event), `link_relative` and
-/// `unlink_relative` (record, relation, person), `set_pedigree` (record, pedigree, person: a
+/// `unlink_relative` (record, relation, person), `merge_families` (keep, other: two family ids of
+/// the same couple, or where one has a single spouse), `set_pedigree` (record, pedigree, person: a
 /// parent), `add_note` (record, event or not, text), `set_note` (record, event or not, note, text),
 /// `add_associate` (record, event, person, role, phrase), `remove_associate` (record, event,
 /// person), `attach_media` (record, event or not; media, or the downloaded file with pdf_page for
@@ -81,9 +82,10 @@ pub struct EditParams {
     pub file: Option<String>,
     /// For `attach_media` with a PDF of several pages: the page to keep (from 1).
     pub pdf_page: Option<usize>,
-    /// For `merge_people` and `merge_places`: the record kept (person id, or place).
+    /// For `merge_people`, `merge_places` and `merge_families`: the record kept (person or family
+    /// id, or place).
     pub keep: Option<String>,
-    /// For `merge_people` and `merge_places`: the record merged into it.
+    /// For `merge_people`, `merge_places` and `merge_families`: the record merged into it.
     pub other: Option<String>,
     /// For `merge_people`: for each fact that differs (`merge.conflicts` of the issue, or the
     /// facts the two sheets give differently), the person whose value is right, e.g.
@@ -101,6 +103,7 @@ pub struct EditParams {
     /// for `set_value`, the structure's new value.
     pub value: Option<String>,
     /// For `add_event`: GEDCOM tag of the event or attribute (`OCCU`, `RESI`, `BIRT`, `EVEN`…).
+    /// The event cites the evidence's `source` and `page`.
     pub tag: Option<String>,
     /// Given names, as the document writes them.
     pub given: Option<String>,
@@ -331,6 +334,9 @@ fn edit(p: &EditParams, ged: &gedcom::Gedcom, images: bool) -> Result<Edit, Stri
             relation: relation(need(p.relation.as_deref(), k, "relation")?)?,
             other: need(id(&p.person), k, "person")?,
         },
+        "merge_families" => {
+            Edit::MergeFamilies { keep: need(id(&p.keep), k, "keep")?, other: need(id(&p.other), k, "other")? }
+        }
         "unlink_relative" => Edit::UnlinkRelative {
             person: need(id(&p.record), k, "record")?,
             relation: relation(need(p.relation.as_deref(), k, "relation")?)?,

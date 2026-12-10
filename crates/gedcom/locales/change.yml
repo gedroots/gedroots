@@ -42,6 +42,9 @@ change.new_repository:
 change.age:
   en: "Age"
   fr: "Âge"
+change.merge_families:
+  en: "Merged family"
+  fr: "Famille fusionnée"
 change.pedigree:
   en: "Pedigree"
   fr: "Filiation"

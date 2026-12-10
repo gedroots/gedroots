@@ -384,11 +384,22 @@ pub struct Participant {
     pub choice: PersonChoice,
     /// Other facts the record gives about them.
     pub facts: Vec<Fact>,
+    /// A person of the tree whom the record names otherwise: what to do with the record's name.
+    pub rename: Option<Rename>,
+}
+
+/// The name a record gives a person of the tree, when it differs from the tree's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Rename {
+    /// It becomes the person's name.
+    Main,
+    /// It is added as another name (`TYPE AKA`).
+    Other,
 }
 
 impl Participant {
     pub fn new(role: VitalRecordRole) -> Self {
-        Self { role, of: 0, values: Vec::new(), choice: PersonChoice::Create, facts: Vec::new() }
+        Self { role, of: 0, values: Vec::new(), choice: PersonChoice::Create, facts: Vec::new(), rename: None }
     }
 
     pub fn get(&self, f: PersonField) -> &str {
@@ -1094,6 +1105,12 @@ impl VitalRecord {
                         n.set_child_val("SEX", &sex);
                         w.touch(x);
                     }
+                    if let Some(how) = p.rename
+                        && let Some(n) = w.ged.get_mut(x)
+                        && rename(n, how, p.get(Given), p.get(Surname))
+                    {
+                        w.touch(x);
+                    }
                     Some(x.clone())
                 }
                 PersonChoice::Create => {
@@ -1499,7 +1516,36 @@ pub fn increment_first_number(s: &str) -> String {
     }
 }
 
-/// Age in years from free input (“32 ans”, “32”, “6 mois” → 0).
+/// Unit of an age as records and people write it, in the languages of the archives (French,
+/// English, German, Latin, Dutch, Italian, Spanish).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum AgeUnit {
+    Years,
+    Months,
+    Weeks,
+    Days,
+}
+
+/// The unit of `unit` (lowercase, unaccented): `None` when it may be days or years (a bare “j”:
+/// French *jours*, German *Jahre*). No unit, or a word that is none of these: years.
+fn age_unit(unit: &str) -> Option<AgeUnit> {
+    let word: String = unit.trim().chars().take_while(|c| c.is_alphabetic()).collect();
+    let has = |prefixes: &[&str]| prefixes.iter().any(|p| word.starts_with(p));
+    Some(match word.as_str() {
+        "j" => return None,
+        "" | "a" | "an" | "ans" | "y" | "yr" | "yrs" | "jr" => AgeUnit::Years,
+        "m" | "mo" | "mos" => AgeUnit::Months,
+        "d" | "t" => AgeUnit::Days,
+        "w" | "wk" | "wks" | "s" | "sem" => AgeUnit::Weeks,
+        _ if has(&["jour", "day", "dies", "dieb", "tag", "giorn", "dia", "dag"]) => AgeUnit::Days,
+        _ if has(&["semain", "week", "woch", "hebdom", "settiman", "seman", "wek"]) => AgeUnit::Weeks,
+        _ if has(&["mois", "month", "monat", "mens", "mes", "maand"]) => AgeUnit::Months,
+        _ => AgeUnit::Years,
+    })
+}
+
+/// Age in years from free input (“32 ans”, “32”, “90 Jahre”, “6 mois” → 0): `None` when its unit
+/// may be days or years.
 pub fn parse_age_years(s: &str) -> Option<i32> {
     let s = sort_key(s.trim());
     if s.is_empty() {
@@ -1507,30 +1553,22 @@ pub fn parse_age_years(s: &str) -> Option<i32> {
     }
     let digits: String = s.chars().take_while(|c| c.is_ascii_digit()).collect();
     let n: i32 = digits.parse().ok()?;
-    let unit = s[digits.len()..].trim();
-    if unit.starts_with('m')
-        || unit.starts_with('j')
-        || unit.starts_with('s')
-        || unit.starts_with('d')
-        || unit.starts_with('w')
-    {
-        Some(0)
-    } else {
-        Some(n)
+    match age_unit(&s[digits.len()..])? {
+        AgeUnit::Years => Some(n),
+        _ => Some(0),
     }
 }
 
-/// Age in GEDCOM 7 format (`32y`, `6m`, `12d`).
+/// Age in GEDCOM 7 format (`32y`, `6m`, `3w`, `12d`): `None` when its unit may be days or years.
 pub fn gedcom_age(s: &str) -> Option<String> {
     let k = sort_key(s.trim());
     let digits: String = k.chars().take_while(|c| c.is_ascii_digit()).collect();
     let n: u32 = digits.parse().ok()?;
-    let unit = k[digits.len()..].trim();
-    Some(match unit.chars().next() {
-        Some('m') => format!("{n}m"),
-        Some('j') | Some('d') => format!("{n}d"),
-        Some('s') | Some('w') => format!("{n}w"),
-        _ => format!("{n}y"),
+    Some(match age_unit(&k[digits.len()..])? {
+        AgeUnit::Years => format!("{n}y"),
+        AgeUnit::Months => format!("{n}m"),
+        AgeUnit::Weeks => format!("{n}w"),
+        AgeUnit::Days => format!("{n}d"),
     })
 }
 
@@ -2638,4 +2676,40 @@ impl VitalRecord {
 fn suggestion_label(i: &Individual) -> String {
     let years = i.years();
     if years.is_empty() { i.display_name() } else { format!("{} ({years})", i.display_name()) }
+}
+/// Gives a person the name a record writes: as their name, or as another one. False when the
+/// record gives no name or the same one.
+fn rename(n: &mut Node, how: Rename, given: &str, surname: &str) -> bool {
+    let (given, surname) = (given.trim(), surname.trim());
+    if given.is_empty() && surname.is_empty() {
+        return false;
+    }
+    let value = format!("{given} /{surname}/").trim_start().to_string();
+    if n.children.iter().any(|c| c.tag == "NAME" && c.value.as_deref() == Some(value.as_str())) {
+        return false;
+    }
+    let fill = |name: &mut Node| {
+        name.value = Some(value.clone());
+        for (tag, v) in [("GIVN", given), ("SURN", surname)] {
+            if v.is_empty() {
+                name.children.retain(|c| c.tag != tag);
+            } else {
+                name.set_child_val(tag, v);
+            }
+        }
+    };
+    match (how, n.children.iter().position(|c| c.tag == "NAME")) {
+        (Rename::Main, Some(i)) => fill(&mut n.children[i]),
+        (_, at) => {
+            let mut name = Node::new("NAME");
+            fill(&mut name);
+            if how == Rename::Other {
+                name.children.push(Node::with_value("TYPE", "AKA"));
+            }
+            // After the last name, before the rest of the record.
+            let last = n.children.iter().rposition(|c| c.tag == "NAME").map(|p| p + 1);
+            n.children.insert(last.or(at).unwrap_or(0), name);
+        }
+    }
+    true
 }

@@ -11,6 +11,22 @@
   };
   const clean = (s) => (s || '').trim().replace(/\s+/g, ' ');
   const name = (el) => clean(el.innerText || el.value || el.getAttribute('aria-label') || el.title || el.getAttribute('alt'));
+  // A link that shows only an icon (a register's permalink): its image's or tooltip's words, or
+  // where it leads.
+  const iconName = (a) => {
+    const inner = a.querySelector('img[alt], img[title], [title], [aria-label]');
+    const words = clean(
+      a.getAttribute('data-original-title') || a.getAttribute('data-title') ||
+        (inner && (inner.getAttribute('alt') || inner.getAttribute('title') || inner.getAttribute('aria-label')))
+    );
+    if (words) return words;
+    try {
+      const u = new URL(a.href);
+      return `[icon] ${u.host}${u.pathname === '/' ? '' : u.pathname}`;
+    } catch (e) {
+      return '';
+    }
+  };
   // The page and the frames it can read (a viewer framed from the same site).
   const docs = () => {
     const out = [document];
@@ -26,6 +42,7 @@
   const fold = (s) => clean(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const CLICKABLE = 'a[href], button, [role=button], [role=link], [role=tab], input[type=submit], input[type=button], [onclick], [aria-label][tabindex]';
   const FIELDS = 'input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=checkbox]):not([type=radio]), textarea, select';
+  const BOXES = 'input[type=checkbox], input[type=radio], [role=checkbox], [role=radio], [role=switch]';
   // The element named `text`: same words first, then its label or tooltip, then containing them.
   const find = (sel, text, label) => {
     const t = fold(text);
@@ -46,6 +63,7 @@
   const fieldLabel = (e) =>
     clean((e.labels && e.labels[0] && e.labels[0].innerText) || e.placeholder || e.getAttribute('aria-label') || e.title || e.name || around(e));
   // A field is found by its label, else by what it holds (the agent sees both in `fields`).
+  const checked = (b) => (b.matches('input') ? b.checked : b.getAttribute('aria-checked') === 'true');
   const findField = (text) => find(FIELDS, text, fieldLabel) || all(FIELDS).filter(visible).find((e) => fold(e.value) === fold(text));
 
   const post = (o) => window.ipc.postMessage(JSON.stringify(o));
@@ -55,7 +73,15 @@
   window.__grAgent = {
     click(text) {
       const el = find(CLICKABLE, text, name);
-      if (!el) return failed('no link or button “' + text + '” on the page');
+      if (!el) {
+        // A box to tick, named by its label: a site styles it, so the box itself may be hidden.
+        const box = find(BOXES, text, fieldLabel) || all(BOXES).find((b) => b.labels && [...b.labels].some((l) => fold(l.innerText) === fold(text)));
+        if (!box) return failed('no link, button or box “' + text + '” on the page');
+        const target = visible(box) ? box : (box.labels && box.labels[0]) || box;
+        target.scrollIntoView({ block: 'center' });
+        target.click();
+        return acted((checked(box) ? 'ticked “' : 'unticked “') + fieldLabel(box).slice(0, 60) + '”');
+      }
       acted('clicked “' + name(el).slice(0, 80) + '”');
       el.scrollIntoView({ block: 'center' });
       el.click();
@@ -64,6 +90,14 @@
       const el = findField(field);
       if (!el) return failed('no field “' + field + '” on the page');
       el.focus();
+      if (el.tagName === 'SELECT') {
+        // A list: the choice by what it shows (“Deaths”), else by its value (“D”).
+        const opts = [...el.options];
+        const t = fold(text);
+        const opt = opts.find((o) => fold(o.text) === t || fold(o.value) === t) || opts.find((o) => fold(o.text).includes(t));
+        if (!opt) return failed('no choice “' + text + '” in “' + fieldLabel(el).slice(0, 60) + '”: ' + opts.map((o) => clean(o.text)).filter(Boolean).slice(0, 40).join(', '));
+        text = opt.value;
+      }
       // As typed: the value through the element's own setter, so that the page's framework sees it.
       const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value');
       if (setter && setter.set) setter.set.call(el, text);
@@ -78,6 +112,23 @@
         if (el.form) el.form.requestSubmit ? el.form.requestSubmit() : el.form.submit();
       }
     },
+    // An agent's own script, as the body of an async function: what it returns, as JSON.
+    async script(code) {
+      try {
+        const run = new (Object.getPrototypeOf(async function () {}).constructor)(code);
+        const value = await run();
+        let result;
+        try {
+          result = JSON.stringify(value === undefined ? null : value);
+        } catch (e) {
+          result = JSON.stringify(String(value));
+        }
+        post({ kind: 'acted', done: 'the script ran', result: result === undefined ? 'null' : result });
+      } catch (e) {
+        // WebKit's stack leaves out the message.
+        failed(('the script failed: ' + String(e) + (e && e.stack ? '\n' + e.stack : '')).slice(0, 1000));
+      }
+    },
     // The whole text and links: the app folds numbered runs (a viewer's list of images) and
     // keeps the part from `from` (`agent.rs`).
     read() {
@@ -88,7 +139,7 @@
         .trim();
       const links = all('a[href]')
         .filter(visible)
-        .map((a) => ({ text: name(a).slice(0, 100), url: a.href }))
+        .map((a) => ({ text: (name(a) || iconName(a)).slice(0, 100), url: a.href }))
         .filter((l) => l.text && /^https?:/.test(l.url))
         .slice(0, 600);
       const buttons = [...new Set(all('button, [role=button], [role=tab], input[type=submit], input[type=button]').filter(usable).map(name).filter(Boolean).map((s) => s.slice(0, 60)))].slice(0, 50);
@@ -96,9 +147,21 @@
       const seen = new Set();
       const fields = all(FIELDS)
         .filter(visible)
-        .map((e) => ({ label: fieldLabel(e), value: clean(e.type === 'password' ? '' : e.value).slice(0, 100) }))
+        .map((e) => {
+          if (e.tagName !== 'SELECT') return { label: fieldLabel(e), value: clean(e.type === 'password' ? '' : e.value).slice(0, 100) };
+          const shown = e.selectedOptions && e.selectedOptions[0] ? clean(e.selectedOptions[0].text) : '';
+          const options = [...e.options].map((o) => clean(o.text).slice(0, 60)).filter(Boolean).slice(0, 40);
+          return { label: fieldLabel(e), value: shown.slice(0, 100), options };
+        })
         .filter((f) => (f.label || f.value) && !seen.has(f.label + '\n' + f.value) && seen.add(f.label + '\n' + f.value))
         .slice(0, 30);
+      // The boxes, styled ones too: a site often hides the input and draws its label.
+      const boxes = all(BOXES)
+        .filter((b) => visible(b) || (b.labels && [...b.labels].some(visible)))
+        .map((b) => ({ label: fieldLabel(b).slice(0, 80), checked: checked(b) }))
+        .filter((f) => f.label && !seen.has('box\n' + f.label) && seen.add('box\n' + f.label))
+        .slice(0, 30);
+      fields.push(...boxes);
       const answer = {
         kind: 'read',
         ready: document.readyState === 'complete',
@@ -111,6 +174,8 @@
         links,
         buttons,
         fields,
+        // The console since the last read (init.js), emptied: the app keeps it until it answers.
+        console: window.__grConsole ? window.__grConsole.splice(0) : [],
       };
       post(answer);
     },

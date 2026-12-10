@@ -112,7 +112,8 @@ pub enum NoteKind {
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct BrowseParams {
     /// Your tab (`t3`, from a previous answer): to act in it or read it again. Without it, `url` or
-    /// the lead opens a tab of your own, and an action goes to the tab you last used.
+    /// the lead opens a tab of your own, and an action goes to your only tab (with several, give
+    /// it).
     pub tab: Option<String>,
     /// Page to open.
     pub url: Option<String>,
@@ -128,9 +129,11 @@ pub struct BrowseParams {
     pub where_index: Option<usize>,
     /// Tree of the lead, as `file_context` names it in `trees`, when several are open.
     pub tree: Option<String>,
-    /// Clicks the link or button with this text or label.
+    /// Clicks the link or button with this text or label, or ticks the box with this label (a
+    /// choice among several: picks it).
     pub click: Option<String>,
     /// Types `text` in the field with this label, placeholder or value (`fields` in the answer).
+    /// In a list, `text` is one of its `options`.
     /// In a viewer, its page number field (“/ 340”) with `enter` goes straight to a view: better
     /// than many clicks on next or previous.
     pub field: Option<String>,
@@ -139,6 +142,11 @@ pub struct BrowseParams {
     pub enter: Option<bool>,
     /// Goes back to the previous page.
     pub back: Option<bool>,
+    /// JavaScript run in your tab's page, as the body of an async function: `return` a value (sent
+    /// back as JSON in `script_result`), `await` works. For what the other options cannot do: a
+    /// form or a viewer they miss, the site's own data (its JSON, a IIIF manifest). The page's
+    /// console and errors come in `console`.
+    pub script: Option<String>,
     /// Where the page's text starts in the answer, to read a long page further (`length`).
     pub from: Option<usize>,
     /// Also sends the image of the view, once the page has settled, as `record_image` takes it:
@@ -236,6 +244,10 @@ pub struct NoteParams {
     pub next: Option<String>,
     /// Nothing left to search for this lead for now: it becomes `not_found`.
     pub finished: Option<bool>,
+    /// To correct an entry of this lead's log (a misread name, a search noted on the wrong lead):
+    /// the start of its `text`. This note takes its place; with an empty `text`, the entry is
+    /// removed.
+    pub corrects: Option<String>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -541,10 +553,48 @@ pub struct Resume {
     pub waiting: Vec<WaitingProposal>,
     /// What became of the others, most recent first.
     pub decided: Vec<DecidedProposal>,
+    /// Leads left out, the last ones, so that the answer stays readable: ask for fewer (`limit`),
+    /// a narrower `focus`, or one `person`.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub left_out: usize,
 }
 
 fn is_zero(n: &usize) -> bool {
     *n == 0
+}
+
+/// `note_research`'s answer: the lead as it stands after the note, without its log.
+#[derive(Debug, Serialize, JsonSchema)]
+pub struct Noted {
+    pub person: PersonRef,
+    pub goal: Goal,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub spouse: Option<PersonRef>,
+    /// suggested, planned, not found, found or ignored.
+    pub state: TaskState,
+    /// The years still to search, narrowed by the searches noted.
+    pub years: Option<Years>,
+    /// Entries in the lead's log, this one included (`resume_research` with `person` gives them).
+    pub entries: usize,
+    /// The next search, from the last handoff.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub next: String,
+}
+
+impl Noted {
+    fn of(lead: Lead) -> Self {
+        let next =
+            lead.log.iter().rev().find(|e| e.kind == LogKind::Handoff).map(|e| e.next.clone()).unwrap_or_default();
+        Noted {
+            person: lead.person,
+            goal: lead.goal,
+            spouse: lead.spouse,
+            state: lead.state,
+            years: lead.years,
+            entries: lead.log.len(),
+            next,
+        }
+    }
 }
 
 /// Entries of a lead's log given besides its clues when the whole tree's research is resumed.
@@ -553,15 +603,46 @@ const BRIEF_LOG: usize = 3;
 /// A log cut for the tree's overview: its clues (they wait for another record), then its last
 /// [`BRIEF_LOG`] other entries, in their order.
 fn brief_log(log: &mut Vec<gedcom::leads::LogEntry>) {
-    let others = log.iter().filter(|e| e.kind != gedcom::leads::LogKind::Clue).count();
+    use gedcom::leads::LogKind::{Clue, Views};
+    let others = log.iter().filter(|e| !matches!(e.kind, Clue | Views)).count();
     let mut skip = others.saturating_sub(BRIEF_LOG);
+    // The views GEDRoots noted: only the last register's.
+    let last_views = log.iter().rposition(|e| e.kind == Views);
+    let mut i = 0;
     log.retain(|e| {
-        if e.kind == gedcom::leads::LogKind::Clue || skip == 0 {
-            return true;
+        let at = i;
+        i += 1;
+        match e.kind {
+            Clue => true,
+            Views => Some(at) == last_views,
+            _ if skip == 0 => true,
+            _ => {
+                skip -= 1;
+                false
+            }
         }
-        skip -= 1;
-        false
     });
+}
+
+/// Longest `resume_research` answer, in characters (about 15,000 tokens): past it, clients cut
+/// the answer or refuse it.
+const RESUME_BUDGET: usize = 60_000;
+
+/// Fits the answer in [`RESUME_BUDGET`]: the logs briefed first, then the last leads left out.
+fn fit(r: &mut Resume) {
+    let size = |r: &Resume| serde_json::to_string(r).map(|s| s.len()).unwrap_or(0);
+    if size(r) <= RESUME_BUDGET {
+        return;
+    }
+    for l in r.in_progress.iter_mut().chain(r.other_leads.iter_mut()) {
+        brief_log(&mut l.log);
+    }
+    while size(r) > RESUME_BUDGET {
+        if r.other_leads.pop().is_none() && r.in_progress.pop().is_none() {
+            break;
+        }
+        r.left_out += 1;
+    }
 }
 
 #[cfg(test)]
@@ -582,6 +663,39 @@ mod brief_log_tests {
         super::brief_log(&mut log);
         let kept: Vec<&str> = log.iter().map(|e| e.text.as_str()).collect();
         assert_eq!(kept, ["c1", "s3", "s4", "h1"]);
+    }
+
+    #[test]
+    fn a_resume_fits_its_budget() {
+        let g =
+            gedcom::Gedcom::parse("0 HEAD\n1 GEDC\n2 VERS 7.0\n0 @I1@ INDI\n1 NAME Jean /BLANC/\n0 TRLR\n").unwrap();
+        let entry = LogEntry { kind: LogKind::Search, text: "x".repeat(500), ..Default::default() };
+        let mut lead = gedcom::leads::closed_lead(&g, "I1", gedcom::leads::Goal::Birth, None);
+        lead.log = vec![entry; 40];
+        let mut r = super::Resume {
+            language: String::new(),
+            in_progress: vec![lead.clone(); 20],
+            in_progress_total: 20,
+            other_leads: vec![lead; 20],
+            other_total: 20,
+            changes_requested: vec![],
+            waiting: vec![],
+            decided: vec![],
+            left_out: 0,
+        };
+        super::fit(&mut r);
+        assert!(serde_json::to_string(&r).unwrap().len() <= super::RESUME_BUDGET);
+        assert!(r.in_progress.iter().all(|l| l.log.len() == 3));
+        assert_eq!(r.in_progress.len() + r.other_leads.len() + r.left_out, 40);
+    }
+
+    #[test]
+    fn keeps_the_last_views_only() {
+        let e = |kind, text: &str| LogEntry { kind, text: text.into(), ..Default::default() };
+        let mut log = vec![e(LogKind::Views, "v1"), e(LogKind::Search, "s1"), e(LogKind::Views, "v2")];
+        super::brief_log(&mut log);
+        let kept: Vec<&str> = log.iter().map(|e| e.text.as_str()).collect();
+        assert_eq!(kept, ["s1", "v2"]);
     }
 }
 
@@ -930,8 +1044,14 @@ impl GedrootsMcp {
                 (leads, g.agent_proposals())
             }
         };
-        let other: Vec<Lead> = other.into_iter().filter(|l| !in_progress.iter().any(|i| same(i, l))).collect();
+        let mut other: Vec<Lead> = other.into_iter().filter(|l| !in_progress.iter().any(|i| same(i, l))).collect();
         let other_total = other.len();
+        other.truncate(limit);
+        if person.is_none() {
+            for l in &mut other {
+                brief_log(&mut l.log);
+            }
+        }
         let waiting = proposals
             .iter()
             .filter(|pr| pr.outcome == Outcome::Waiting)
@@ -968,24 +1088,24 @@ impl GedrootsMcp {
             .take(30)
             .map(decided_proposal)
             .collect();
-        self.answer(
-            &s,
-            Resume {
-                language: g.header.child_val("LANG").unwrap_or("").trim().to_string(),
-                in_progress,
-                in_progress_total,
-                other_leads: other.into_iter().take(limit).collect(),
-                other_total,
-                changes_requested,
-                waiting,
-                decided,
-            },
-        )
+        let mut resume = Resume {
+            language: g.header.child_val("LANG").unwrap_or("").trim().to_string(),
+            in_progress,
+            in_progress_total,
+            other_leads: other,
+            other_total,
+            changes_requested,
+            waiting,
+            decided,
+            left_out: 0,
+        };
+        fit(&mut resume);
+        self.answer(&s, resume)
     }
 
     #[tool(
         name = "note_research",
-        description = "Writes in the research log of a lead, which GEDRoots keeps in the file for the user and every agent (shown in its Research page; written at once, with an undo point; the tree's data is not changed). `plan`: a lead you are about to search, with why in `text`. `search`: every register, index or database you looked at, whatever its result (`found`, `nothing`, `partial` for a mention or an index entry without the record), with the years, place and viewer page: the next search, yours or anyone's, starts from there and the estimated years narrow. `clue`: a record that may be the one but that you cannot tie to the person (an age that contradicts the tree, two people of the same name): give its viewer page and what speaks `for` and `against`; it waits here until another record settles it, and is never written to the tree. `handoff`: before you stop, where the lead stands and the `next` search to make, so that another agent carries on without asking. A record found is still proposed with `propose_record`. Write in the tree's language (`language` in resume_research), like the rest of the file, whatever language the archive or the conversation is in; names, places and quotes from a record keep their spelling. Returns the lead as it is now.",
+        description = "Writes in the research log of a lead, which GEDRoots keeps in the file for the user and every agent (shown in its Research page; written at once, with an undo point; the tree's data is not changed). `plan`: a lead you are about to search, with why in `text`. `search`: every register, index or database you looked at, whatever its result (`found`, `nothing`, `partial` for a mention or an index entry without the record), with the years, place and viewer page: the next search, yours or anyone's, starts from there and the estimated years narrow. `clue`: a record that may be the one but that you cannot tie to the person (an age that contradicts the tree, two people of the same name): give its viewer page and what speaks `for` and `against`; it waits here until another record settles it, and is never written to the tree. `handoff`: before you stop, where the lead stands and the `next` search to make, so that another agent carries on without asking. A record found is still proposed with `propose_record`. An entry that was wrong (a misread name, a search noted on the wrong lead): `corrects` with the start of its text replaces it, or removes it with an empty `text`. Write in the tree's language (`language` in resume_research), like the rest of the file, whatever language the archive or the conversation is in; names, places and quotes from a record keep their spelling. Returns where the lead stands now (its state, the years left to search), without its log.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,
@@ -993,7 +1113,7 @@ impl GedrootsMcp {
             open_world_hint = false
         )
     )]
-    async fn note_research(&self, Parameters(p): Parameters<NoteParams>) -> Res<Lead> {
+    async fn note_research(&self, Parameters(p): Parameters<NoteParams>) -> Res<Noted> {
         let tree = p.tree.clone();
         let s = self.snapshot(tree.as_deref()).await?;
         let year = current_year();
@@ -1001,7 +1121,11 @@ impl GedrootsMcp {
         let spouse = person_opt(&s, p.spouse.as_deref())?;
         let (own, family) = owner(&s.ged, &x, p.goal, spouse.as_deref())?;
         let text = p.text.trim().to_string();
-        if text.is_empty() {
+        let corrects = p.corrects.as_deref().map(str::trim).filter(|c| !c.is_empty()).map(str::to_string);
+        if corrects.is_some() && p.kind == NoteKind::Plan {
+            return Err("a plan replaces no entry: correct a search, a clue or a handoff".into());
+        }
+        if text.is_empty() && corrects.is_none() {
             return Err(match p.kind {
                 NoteKind::Plan => "give the reason of this lead in `text`",
                 NoteKind::Search => "say in `text` what you searched (register, place, years, names)",
@@ -1057,18 +1181,30 @@ impl GedrootsMcp {
                     agent: self.agent_name(),
                 };
                 let finished = p.finished.unwrap_or(false);
-                (
-                    Box::new(move |g| match g.log_research(&own, goal, &entry, finished) {
-                        true => Ok(()),
-                        false => Err("could not note this".into()),
-                    }),
-                    match kind {
-                        NoteKind::Clue => crate::t!("agent.clue", what = text),
-                        NoteKind::Handoff => crate::t!("agent.handoff", what = text),
-                        _ => crate::t!("agent.logged", what = text),
-                    }
-                    .into_owned(),
-                )
+                if let Some(start) = corrects {
+                    let removed = text.is_empty();
+                    let message = match removed {
+                        true => crate::t!("agent.removed_entry", what = start),
+                        false => crate::t!("agent.corrected_entry", what = text),
+                    };
+                    (
+                        Box::new(move |g| g.correct_research(&own, goal, &start, (!removed).then_some(&entry))),
+                        message.into_owned(),
+                    )
+                } else {
+                    (
+                        Box::new(move |g| match g.log_research(&own, goal, &entry, finished) {
+                            true => Ok(()),
+                            false => Err("could not note this".into()),
+                        }),
+                        match kind {
+                            NoteKind::Clue => crate::t!("agent.clue", what = text),
+                            NoteKind::Handoff => crate::t!("agent.handoff", what = text),
+                            _ => crate::t!("agent.logged", what = text),
+                        }
+                        .into_owned(),
+                    )
+                }
             }
         };
         self.edit(tree.as_deref(), apply, message).await?;
@@ -1083,17 +1219,18 @@ impl GedrootsMcp {
             super::Doing::Notes { lead: format!("{lead_owner}|{}", goal.tag()), kind, text: p.text.trim().to_string() },
         );
         let s = self.snapshot(tree.as_deref()).await?;
-        match s.ged.lead(&x, goal, family.as_deref(), year) {
-            Ok(lead) => self.answer(&s, lead),
+        let lead = match s.ged.lead(&x, goal, family.as_deref(), year) {
+            Ok(lead) => lead,
             // The record is already cited: the lead is closed, its log stays.
             Err(_) => {
                 let mut lead = gedcom::leads::closed_lead(&s.ged, &x, goal, family.as_deref());
                 if let Some(t) = s.ged.research_task(lead.owner(), goal) {
                     (lead.state, lead.note, lead.log) = (t.state, t.note, t.log);
                 }
-                self.answer(&s, lead)
+                lead
             }
-        }
+        };
+        self.answer(&s, Noted::of(lead))
     }
 
     #[tool(
@@ -1568,6 +1705,7 @@ impl GedrootsMcp {
             text: p.text,
             enter: p.enter.unwrap_or(false),
             back: p.back.unwrap_or(false),
+            script: p.script.filter(|s| !s.trim().is_empty()),
             from: p.from.unwrap_or(0),
         };
         if let Some(u) = &b.url
@@ -2093,15 +2231,16 @@ mod tests {
             "text":"Decennial tables of Rennes, deaths, MARCHAND","result":"nothing","from_year":1863,"to_year":1872}),
         );
         let lead = &logged["result"]["structuredContent"];
-        assert_eq!(lead["log"][0]["result"], "nothing", "{logged}");
-        assert_eq!(lead["log"][0]["agent"], "test");
+        assert_eq!(lead["entries"], 1, "{logged}");
+        assert!(lead.get("log").is_none(), "{logged}");
         let handoff = call(
             23,
             "note_research",
             serde_json::json!({"kind":"handoff","person":"I1","goal":"death",
             "text":"Rennes tables searched in vain","next":"Saint-Malo deaths 1863-1872"}),
         );
-        assert_eq!(handoff["result"]["structuredContent"]["log"][1]["kind"], "handoff", "{handoff}");
+        assert_eq!(handoff["result"]["structuredContent"]["entries"], 2, "{handoff}");
+        assert_eq!(handoff["result"]["structuredContent"]["next"], "Saint-Malo deaths 1863-1872", "{handoff}");
         // A search needs its result; a sourced or unknown record cannot be planned.
         let refused =
             call(24, "note_research", serde_json::json!({"kind":"search","person":"I1","goal":"death","text":"x"}));
@@ -2134,8 +2273,18 @@ mod tests {
             "params":{"name":"note_research","arguments":{"kind":"clue","person":"I1","goal":"death",
             "text":"Burial of Jean MARCHAND, 1868, Saint-Malo","for":"Same name","against":"Aged 30"}}}),
         );
-        let entry = &clue["result"]["structuredContent"]["log"][2];
-        assert_eq!((entry["kind"].as_str(), entry["agent"].as_str()), (Some("clue"), Some("codex")), "{clue}");
+        assert_eq!(clue["result"]["structuredContent"]["entries"], 3, "{clue}");
+        let (_, _, resumed) = post(
+            port,
+            "secret",
+            Some(&other),
+            serde_json::json!({"jsonrpc":"2.0","id":28,"method":"tools/call",
+            "params":{"name":"resume_research","arguments":{"person":"I1"}}}),
+        );
+        let log = &resumed["result"]["structuredContent"]["in_progress"][0]["log"];
+        assert_eq!((log[0]["result"].as_str(), log[0]["agent"].as_str()), (Some("nothing"), Some("test")), "{resumed}");
+        let entry = &log[2];
+        assert_eq!((entry["kind"].as_str(), entry["agent"].as_str()), (Some("clue"), Some("codex")), "{resumed}");
         assert_eq!(entry["for"], "Same name");
         // The working methods are served as prompts, with or without an argument.
         let (_, _, prompts) =
