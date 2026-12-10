@@ -181,10 +181,14 @@ pub struct ProposeParams {
     /// a line break between its parts (body, marginal mentions, signatures). Only the record: your
     /// remarks go in `remarks`.
     pub transcription: Option<String>,
-    /// Your remarks on the record: doubtful readings, facts left out and why, a correction to make by
-    /// hand. Shown beside the record in the review page, then kept with it in the tree as the note
-    /// of its citation.
+    /// Your remarks on the record itself, for whoever reads it later: doubtful readings, facts
+    /// left out and why. Kept with it in the tree as the note of its citation. A message for the
+    /// user reviewing it goes in `to_reviewer`.
     pub remarks: Option<String>,
+    /// A message for the user reviewing the proposal, not about the record: what to do after
+    /// saving it, a question, the proposal it depends on. Shown in the review page only, never
+    /// written to the tree.
+    pub to_reviewer: Option<String>,
     pub people: Vec<PersonParams>,
     /// Absolute path of the downloaded image or PDF of the record, when you downloaded one.
     pub file: Option<String>,
@@ -224,6 +228,8 @@ pub struct Pending {
     pub replaces: Option<String>,
     /// The agent's remarks, shown beside the record (also in `proposal.record.note`, written with it).
     pub remarks: String,
+    /// The agent's message to the reviewer: shown in the review page, never written.
+    pub to_reviewer: String,
     /// Its id when it is queued again as the file opens (`P3`); a new one is given otherwise.
     pub id: Option<String>,
     /// The agent that sent it.
@@ -503,6 +509,24 @@ pub fn check_identities(proposal: &Proposal, ruled_out: &[Vec<String>], h: &Hypo
     ))
 }
 
+/// A reference with a web address in it (`acte 12, https://…/ark:/…/v5`): the reference without
+/// it, and the address. The separators left around it go too.
+pub fn split_url(page: &str) -> (String, Option<String>) {
+    let Some(start) = page.find("https://").or_else(|| page.find("http://")) else {
+        return (page.trim().to_string(), None);
+    };
+    let end = page[start..].find(char::is_whitespace).map_or(page.len(), |e| start + e);
+    let url = page[start..end].trim_end_matches(['.', ',', ';', ')', ']']).to_string();
+    let seps: &[char] = &[' ', ',', ';', ':', '-', '–', '—', '(', ')', '[', ']', '|', '·'];
+    let before = page[..start].trim_end_matches(seps);
+    let after = page[start + url.len()..].trim_start_matches(seps);
+    let rest = match (before.is_empty(), after.is_empty()) {
+        (false, false) => format!("{before}, {after}"),
+        _ => format!("{before}{after}"),
+    };
+    (rest.trim().to_string(), Some(url))
+}
+
 fn opt(s: &Option<String>) -> &str {
     s.as_deref().map(str::trim).unwrap_or("")
 }
@@ -582,7 +606,9 @@ pub fn to_proposal(p: &ProposeParams) -> Result<Proposal, String> {
     vital_record.record_date = opt(&p.record_date).to_string();
     vital_record.place = opt(&p.place).to_string();
     vital_record.address = opt(&p.address).to_string();
-    vital_record.page = opt(&p.page).to_string();
+    // A web address in the page is the record's web link, not its reference.
+    let (page, page_url) = split_url(opt(&p.page));
+    vital_record.page = page;
     vital_record.transcription = opt(&p.transcription).to_string();
     vital_record.quality = quality(p.quality, "quality")?;
     // Kept with the record: the note of its citation.
@@ -676,7 +702,11 @@ pub fn to_proposal(p: &ProposeParams) -> Result<Proposal, String> {
             reason: opt(&l.reason).to_string(),
         });
     }
-    Ok(Proposal { source, vital_record, url: opt(&p.url).to_string(), conflicts: Default::default(), locations })
+    let url = match opt(&p.url) {
+        "" => page_url.unwrap_or_default(),
+        url => url.to_string(),
+    };
+    Ok(Proposal { source, vital_record, url, conflicts: Default::default(), locations })
 }
 
 /// `relation/415228` (a candidate's `osm`) as an `EXID` value and `TYPE`.
@@ -767,6 +797,7 @@ pub fn build(p: &ProposeParams, ged: &Gedcom, queue: &Queue, agent: &str) -> Res
         temps,
         replaces,
         remarks: p.remarks.as_deref().unwrap_or("").trim().to_string(),
+        to_reviewer: opt(&p.to_reviewer).trim().to_string(),
         id: None,
         agent: agent.to_string(),
         request: request.to_string(),
@@ -1183,6 +1214,52 @@ mod tests {
         let out = ged.to_gedcom_string();
         assert!(out.contains("CONT Check the margin by hand."), "{out}");
         assert!(gedcom::Gedcom::parse(&out).is_ok());
+    }
+
+    #[test]
+    fn the_message_to_the_reviewer_is_never_written() {
+        let mut ged = gedcom::Gedcom::parse(
+            "0 HEAD\n1 GEDC\n2 VERS 7.0\n0 @I1@ INDI\n1 NAME Jean /BLANC/\n1 SEX M\n0 @S1@ SOUR\n1 TITL Rennes\n0 TRLR\n",
+        )
+        .unwrap();
+        let p: ProposeParams = serde_json::from_value(serde_json::json!({
+            "event": "BAPM", "date": "2 MAR 1800", "source": {"id": "S1"},
+            "remarks": "Godfather's age unreadable.",
+            "to_reviewer": "Save P3 first: it creates the father.",
+            "people": [{"role": "principal", "identity": "link", "id": "I1"}]
+        }))
+        .unwrap();
+        let mut prop = to_proposal(&p).unwrap();
+        prop.complete(&ged);
+        prop.apply(&mut ged).unwrap();
+        let out = ged.to_gedcom_string();
+        assert!(out.contains("Godfather's age unreadable."), "{out}");
+        assert!(!out.contains("Save P3"), "{out}");
+    }
+
+    #[test]
+    fn a_web_address_in_the_page_becomes_the_web_link() {
+        assert_eq!(
+            split_url("acte 12, https://data.matricula-online.eu/de/oesterreich/wien/01-st-stephan/01-005/?pg=31"),
+            (
+                "acte 12".to_string(),
+                Some("https://data.matricula-online.eu/de/oesterreich/wien/01-st-stephan/01-005/?pg=31".to_string())
+            )
+        );
+        assert_eq!(
+            split_url("fol. 3 (https://example.org/ark:/1/v5) vue 5"),
+            ("fol. 3, vue 5".to_string(), Some("https://example.org/ark:/1/v5".to_string()))
+        );
+        assert_eq!(split_url("acte 12, vue 5"), ("acte 12, vue 5".to_string(), None));
+        let p: ProposeParams = serde_json::from_value(serde_json::json!({
+            "event": "BAPM", "date": "2 MAR 1800", "source": {"id": "S1"},
+            "page": "acte 12 — https://example.org/ark:/1/v5",
+            "people": [{"role": "principal", "identity": "link", "id": "I1"}]
+        }))
+        .unwrap();
+        let prop = to_proposal(&p).unwrap();
+        assert_eq!(prop.vital_record.page, "acte 12");
+        assert_eq!(prop.url, "https://example.org/ark:/1/v5");
     }
 
     #[test]

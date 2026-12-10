@@ -689,3 +689,24 @@ fn a_correction_merges_two_families_of_a_couple() {
     let wrong = correction(vec![Edit::MergeFamilies { keep: "F1".into(), other: "F2".into() }]);
     assert!(wrong.check(&remarried, &rerun).unwrap_err().contains("not the same couple"));
 }
+
+#[test]
+fn a_note_that_is_a_lead_moves_to_the_research_log() {
+    use gedcom::leads::Goal;
+    let mut g = Gedcom::parse(
+        "0 HEAD\n1 GEDC\n2 VERS 7.0\n0 @I1@ INDI\n1 NAME Jean /BLANC/\n1 NOTE Called Pierrot\n\
+         1 NOTE Lead: search the burials of Agneaux, 1850-1860\n1 FAMS @F1@\n0 @F1@ FAM\n1 HUSB @I1@\n0 TRLR\n",
+    )
+    .unwrap();
+    let edit = Edit::MoveNoteToResearch { record: "I1".into(), event: None, note: 1, goal: Goal::Death };
+    correction(vec![edit]).apply(&mut g).unwrap();
+    let notes: Vec<String> = g.get("I1").unwrap().children_with("NOTE").map(|n| n.text()).collect();
+    assert_eq!(notes, ["Called Pierrot"]);
+    let task = g.research_task("I1", Goal::Death).unwrap();
+    assert_eq!(task.log.len(), 1);
+    assert_eq!(task.log[0].text, "Lead: search the burials of Agneaux, 1850-1860");
+    // A marriage lead goes to the person's only union.
+    let marriage = Edit::MoveNoteToResearch { record: "I1".into(), event: None, note: 0, goal: Goal::Marriage };
+    correction(vec![marriage]).apply(&mut g).unwrap();
+    assert_eq!(g.research_task("F1", Goal::Marriage).unwrap().log[0].text, "Called Pierrot");
+}

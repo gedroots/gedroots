@@ -1338,6 +1338,7 @@ impl Workspace {
 
         let transcription = p.vital_record.transcription.trim().to_string();
         let remarks = item.pending.remarks.clone();
+        let to_reviewer = item.pending.to_reviewer.clone();
         let url = item.pending.proposal.url.trim().to_string();
         let can_save = problem.is_none();
         let detail = v_flex()
@@ -1365,6 +1366,14 @@ impl Workspace {
                     .gap_4()
                     .when_some(problem, |d, e| d.child(div().text_sm().text_color(theme::danger()).child(e)))
                     .children(self.your_request(&item.id))
+                    .when(!to_reviewer.is_empty(), |d| {
+                        d.child(
+                            v_flex()
+                                .gap_1()
+                                .child(label_caps(t!("review.to_reviewer").into_owned()))
+                                .child(paragraphs(&to_reviewer)),
+                        )
+                    })
                     .child(v_flex().gap_1().child(label_caps(t!("review.record").into_owned())).child(grid))
                     .when_some(facts, |d, facts| {
                         d.child(v_flex().gap_1().child(label_caps(t!("review.facts").into_owned())).child(facts))

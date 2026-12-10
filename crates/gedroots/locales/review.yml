@@ -137,6 +137,9 @@ review:
   remarks:
     en: Agent’s remarks
     fr: Remarques de l’agent
+  to_reviewer:
+    en: Message for You
+    fr: Message pour vous
   open_page:
     en: Open the Archive Page
     fr: Ouvrir la page des archives

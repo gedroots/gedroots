@@ -165,6 +165,15 @@ pub enum Edit {
         note: usize,
         text: String,
     },
+    /// A note that is a research lead rather than a comment on the facts (“Lead: search the
+    /// burials of 1850”, “to check”): it leaves the record (or its event) and becomes an entry of
+    /// the research log of the record's lead `goal`.
+    MoveNoteToResearch {
+        record: String,
+        event: Option<usize>,
+        note: usize,
+        goal: crate::leads::Goal,
+    },
     /// A person who took part in an event without being its principal (`ASSO` / `ROLE`): witness,
     /// godparent, officiant… `phrase` says more (“uncle of the bride”); required for `OTHER`.
     AddAssociate {
@@ -226,6 +235,7 @@ impl Edit {
             Edit::SetPedigree { .. } => "set_pedigree",
             Edit::AddNote { .. } => "add_note",
             Edit::SetNote { .. } => "set_note",
+            Edit::MoveNoteToResearch { .. } => "move_note_to_research",
             Edit::AddAssociate { .. } => "add_associate",
             Edit::RemoveAssociate { .. } => "remove_associate",
             Edit::AttachMedia { .. } => "attach_media",
@@ -243,6 +253,7 @@ impl Edit {
             | Edit::SetAge { record, .. }
             | Edit::AddNote { record, .. }
             | Edit::SetNote { record, .. }
+            | Edit::MoveNoteToResearch { record, .. }
             | Edit::AddAssociate { record, .. }
             | Edit::RemoveAssociate { record, .. }
             | Edit::AttachMedia { record, .. }
@@ -528,6 +539,15 @@ impl QualityChange {
                 }
                 Ok(())
             }
+            Edit::MoveNoteToResearch { record, event, note, goal } => {
+                let n = note_holder(g, record, *event)?.children_with("NOTE").nth(*note).ok_or_else(|| {
+                    format!("{record} has no note {note} there: `note` counts from 0 (`notes` in `person_sheet`)")
+                })?;
+                if n.pointer().is_some() {
+                    return Err("this note is shared between records: the user moves it in GEDRoots".into());
+                }
+                research_owner(g, record, *goal).map(|_| ())
+            }
             Edit::AddAssociate { record, index, person, role, phrase } => {
                 event_ref(g, record, *index)?;
                 individual(g, person)?;
@@ -704,6 +724,7 @@ impl QualityChange {
                 order.sort_by_key(|e| match e {
                     Edit::DeleteEvent { index, .. } => (1, usize::MAX - index),
                     Edit::SetNote { note, text, .. } if text.trim().is_empty() => (2, usize::MAX - note),
+                    Edit::MoveNoteToResearch { note, .. } => (2, usize::MAX - note),
                     Edit::UnlinkRelative { .. } | Edit::DetachMedia { event: None, .. } => (2, 0),
                     Edit::AddName { .. } | Edit::LinkRelative { .. } => (3, 0),
                     Edit::MergeFamilies { .. } => (3, 1),
@@ -1072,6 +1093,28 @@ impl QualityChange {
                 }
                 Ok(())
             }
+            Edit::MoveNoteToResearch { record, event, note, goal } => {
+                let owner = research_owner(g, record, *goal)?;
+                let holder = note_holder_mut(g, record, *event)?;
+                let at = holder
+                    .children
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, c)| c.tag == "NOTE" && c.pointer().is_none())
+                    .nth(*note)
+                    .map(|(i, _)| i)
+                    .ok_or_else(outdated)?;
+                let text = holder.children.remove(at).text();
+                let entry = crate::research_log::NewEntry {
+                    kind: crate::leads::LogKind::Handoff,
+                    text: text.trim().to_string(),
+                    ..Default::default()
+                };
+                if !g.log_research(&owner, *goal, &entry, false) {
+                    return Err(outdated());
+                }
+                Ok(())
+            }
             Edit::AddAssociate { record, index, person, role, phrase } => {
                 let mut r = Node::with_value("ROLE", role.trim().to_uppercase());
                 if !phrase.trim().is_empty() {
@@ -1377,6 +1420,18 @@ impl QualityChange {
                             };
                             row(note_label(g, record, *event), or_dash(current), proposed, Change::Differs)
                         }
+                        Edit::MoveNoteToResearch { record, event, note, goal } => {
+                            let current = note_holder(g, record, *event)
+                                .ok()
+                                .and_then(|h| h.children_with("NOTE").nth(*note))
+                                .map(|n| n.text())
+                                .unwrap_or_default();
+                            let lead = crate::model::event_label(goal.tag())
+                                .map(|l| l.into_owned())
+                                .unwrap_or_else(|| goal.name().to_string());
+                            let to = t!("change.moved_to_research", lead = lead).into_owned();
+                            row(note_label(g, record, *event), or_dash(current), to, Change::Differs)
+                        }
                         Edit::AddAssociate { record, index, person, role, phrase } => {
                             let sex = g.individual(person).map(|i| i.sex().to_string()).unwrap_or_default();
                             let (role, detail) =
@@ -1608,6 +1663,24 @@ fn note_holder<'a>(g: &'a Gedcom, record: &str, event: Option<usize>) -> Result<
     match event {
         Some(i) => event_ref(g, record, i),
         None => g.get(record).ok_or_else(|| format!("no record {record} in the tree")),
+    }
+}
+
+/// The record whose research log holds the lead `goal` of `record`: the person, or for a marriage
+/// the family (a person with one union: that union).
+fn research_owner(g: &Gedcom, record: &str, goal: crate::leads::Goal) -> Result<String, String> {
+    let r = g.get(record).ok_or_else(|| format!("no record {record} in the tree"))?;
+    match (r.tag.as_str(), goal) {
+        ("FAM", crate::leads::Goal::Marriage) => Ok(record.to_string()),
+        ("FAM", _) => Err("a family's lead is its marriage: `goal` marriage".into()),
+        ("INDI", crate::leads::Goal::Marriage) => {
+            match g.individual(record).map(|i| i.fams()).unwrap_or_default()[..] {
+                [f] => Ok(f.to_string()),
+                _ => Err("this person has several unions, or none: give the family as `record`".into()),
+            }
+        }
+        ("INDI", _) => Ok(record.to_string()),
+        _ => Err(format!("{record} is not a person or a family")),
     }
 }
 

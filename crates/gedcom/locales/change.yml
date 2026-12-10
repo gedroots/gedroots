@@ -9,6 +9,9 @@ change.issue:
 change.hidden:
   en: "Hidden"
   fr: "Masquée"
+change.moved_to_research:
+  en: "Moved to the research log (%{lead})"
+  fr: "Déplacée dans le journal de recherche (%{lead})"
 change.deleted:
   en: "Deleted"
   fr: "Supprimé"
