@@ -313,8 +313,11 @@ viewer page or a quote). Any edit may be proposed on any record, for a Data Qual
 - **sources and places**: `cite_source`, `set_repository` (an existing repository, or one to
   create, as in `propose_record`), `rename_place` (everywhere it is used, its coordinates kept),
   `set_coordinates` (with the `osm` of the `locate_place` candidate, kept as the place's `EXID`);
-- **family links**: `link_relative`, `unlink_relative` (a child taken from a wrong father stays
-  with the mother, in a family of their own, and the couple's union stays), `set_pedigree`
+- **family links**: `link_relative` (a parent joins the other parent's family; when the two
+  parents already form a couple elsewhere, the two families become one), `unlink_relative` (a
+  child taken from a wrong father stays with the mother, in a family of their own, and the
+  couple's union stays), `merge_families` (two families of the same couple, or where one has a
+  single spouse: children, events, notes and sources go to the family kept), `set_pedigree`
   (`FAMC.PEDI`);
 - **notes**: `add_note` and `set_note` (empty text removes it), on a record or one of its events;
 - **media**: `attach_media` (an existing media, or the file the agent downloaded, which goes

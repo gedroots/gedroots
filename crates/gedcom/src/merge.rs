@@ -371,14 +371,14 @@ impl Gedcom {
         for f in fams {
             let Some(c) = couple(self, &f) else { continue };
             match seen.iter().find(|(_, s)| *s == c).map(|(f, _)| f.clone()) {
-                Some(first) => self.merge_families(&first, &f),
+                Some(first) => self.merge_family_into(&first, &f),
                 None => seen.push((f, c)),
             }
         }
     }
 
     /// Merges family `other` into `keep` (same spouses).
-    fn merge_families(&mut self, keep: &str, other: &str) {
+    pub(crate) fn merge_family_into(&mut self, keep: &str, other: &str) {
         let Some(o) = self.get(other).cloned() else { return };
         let Some(k) = self.get_mut(keep) else { return };
         for c in o.children.iter().filter(|c| !SKIPPED.contains(&c.tag.as_str())) {

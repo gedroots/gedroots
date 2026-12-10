@@ -620,3 +620,72 @@ fn an_added_event_cites_the_evidence() {
     assert_eq!(cit.val(), "@S1@");
     assert_eq!(cit.child_val("PAGE"), Some("p. 74"));
 }
+
+const COUPLE: &str = "0 HEAD
+1 GEDC
+2 VERS 7.0
+0 @I1@ INDI
+1 NAME Pierre /ROUXEL/
+1 SEX M
+1 FAMS @F1@
+1 FAMS @F2@
+0 @I2@ INDI
+1 NAME Anne /GERNIGON/
+1 SEX F
+1 FAMS @F1@
+0 @I3@ INDI
+1 NAME Louis /ROUXEL/
+1 SEX M
+0 @I4@ INDI
+1 NAME Rose /ROUXEL/
+1 SEX F
+1 FAMC @F2@
+0 @F1@ FAM
+1 HUSB @I1@
+1 WIFE @I2@
+1 MARR
+2 DATE 1850
+0 @F2@ FAM
+1 HUSB @I1@
+1 CHIL @I4@
+1 NOTE Baptism names the father only
+0 TRLR
+";
+
+#[test]
+fn linking_both_parents_of_a_couple_uses_their_family() {
+    use gedcom::relations::Relation;
+    let mut g = Gedcom::parse(COUPLE).unwrap();
+    g.link_relative("I3", Relation::Father, "I1").unwrap();
+    g.link_relative("I3", Relation::Mother, "I2").unwrap();
+    let (father, mother) = g.parents("I3");
+    assert_eq!(father.map(|f| f.xref().to_string()).as_deref(), Some("I1"));
+    assert_eq!(mother.map(|m| m.xref().to_string()).as_deref(), Some("I2"));
+    // One family for the couple: their marriage's, with Louis as a child.
+    assert_eq!(g.individual("I1").unwrap().fams(), ["F1", "F2"]);
+    assert_eq!(g.individual("I3").unwrap().famc(), ["F1"]);
+    assert!(g.family("F1").unwrap().children().contains(&"I3"));
+}
+
+#[test]
+fn a_correction_merges_two_families_of_a_couple() {
+    let g = Gedcom::parse(COUPLE).unwrap();
+    let c = correction(vec![Edit::MergeFamilies { keep: "F1".into(), other: "F2".into() }]);
+    c.check(&g, &rerun).unwrap();
+    assert_eq!(c.rows(&g)[0].proposed, "Pierre ROUXEL & Anne GERNIGON");
+    let mut g2 = g.clone();
+    c.apply(&mut g2).unwrap();
+    assert!(g2.family("F2").is_none());
+    let f1 = g2.family("F1").unwrap();
+    assert_eq!((f1.husband(), f1.wife(), f1.children()), (Some("I1"), Some("I2"), vec!["I4"]));
+    assert_eq!(g2.individual("I1").unwrap().fams(), ["F1"]);
+    assert_eq!(g2.individual("I4").unwrap().famc(), ["F1"]);
+    assert!(gedcom::parse::node_to_string(g2.get("F1").unwrap()).contains("1 NOTE Baptism names the father only"));
+    // A family that is not in the tree, or two different husbands, are refused.
+    let missing = correction(vec![Edit::MergeFamilies { keep: "F1".into(), other: "F9".into() }]);
+    assert!(missing.check(&g, &rerun).is_err());
+    let mut remarried = g.clone();
+    remarried.get_mut("F2").unwrap().children[0].value = Some("@I3@".into());
+    let wrong = correction(vec![Edit::MergeFamilies { keep: "F1".into(), other: "F2".into() }]);
+    assert!(wrong.check(&remarried, &rerun).unwrap_err().contains("not the same couple"));
+}
