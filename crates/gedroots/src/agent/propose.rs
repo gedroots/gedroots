@@ -1001,7 +1001,7 @@ pub fn cache_dir() -> PathBuf {
 
 #[cfg(test)]
 mod tests {
-    use super::{ProposeParams, check_identities, prepare_file, ruled_out, to_proposal};
+    use super::{ProposeParams, check_identities, prepare_file, ruled_out, split_url, to_proposal};
     use gedcom::proposal::SourceChoice;
 
     #[test]
