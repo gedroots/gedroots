@@ -11,3 +11,9 @@ GGML_BMI2 = "ON"
 GGML_FMA = "ON"
 GGML_F16C = "ON"
 GGML_SSE42 = "ON"
+
+# llama.cpp's HTTP helper (cpp-httplib) is not used: the app downloads the model itself
+# (crates/transcribe). Without OpenSSL, llama.cpp builds the same on every machine; with it, a
+# CMake cache made where OpenSSL was elsewhere (another CI runner image) fails to link
+# `OpenSSL::SSL`. The build script passes CMAKE_* variables to CMake.
+CMAKE_DISABLE_FIND_PACKAGE_OpenSSL = "TRUE"
