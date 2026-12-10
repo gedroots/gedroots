@@ -70,6 +70,8 @@ pub struct Browse {
     pub text: Option<String>,
     pub enter: bool,
     pub back: bool,
+    /// JavaScript to run in the page.
+    pub script: Option<String>,
     /// Where the page's text starts in the answer.
     pub from: usize,
 }
@@ -124,6 +126,12 @@ pub struct PageRead {
     /// The page was still changing when the answer was given: read it again before acting.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub loading: bool,
+    /// What your `script` returned.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub script_result: Option<serde_json::Value>,
+    /// The page's console messages and script errors since your last answer from this tab.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub console: Vec<String>,
     /// The lead of the tab (`owner|GOAL`), for its research log: not sent to the agent.
     #[serde(skip)]
     #[schemars(skip)]
@@ -275,6 +283,9 @@ pub(super) struct RawRead {
     buttons: Vec<String>,
     #[serde(default)]
     fields: Vec<Field>,
+    /// Console messages and errors since the last read.
+    #[serde(default)]
+    console: Vec<String>,
 }
 
 /// How long a page must have stayed the same to be read.
@@ -394,6 +405,10 @@ enum Pending {
         failed: Option<String>,
         /// The address asked and the one the tab showed before, for a page opened.
         opened: Option<(String, String)>,
+        /// A script runs: the answer waits for what it returns.
+        script: bool,
+        result: Option<String>,
+        console: Vec<String>,
     },
     Capture {
         reply: Reply<Captured>,
@@ -652,6 +667,11 @@ impl Archives {
         } else if let Some(text) = &b.click {
             page.run(&format!("{AGENT_JS};window.__grAgent.click({})", quote(text)));
             (t!("archives.agent.clicks", what = text), true)
+        } else if let Some(code) = &b.script {
+            page.run(&format!("{AGENT_JS};window.__grAgent.script({})", quote(code)));
+            // What runs is shown to the user, in the strip above the page.
+            let first: String = code.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect();
+            (t!("archives.agent.runs", what = first), true)
         } else if let Some(field) = &b.field {
             let text = b.text.clone().unwrap_or_default();
             page.run(&format!("{AGENT_JS};window.__grAgent.type({},{},{})", quote(field), quote(&text), b.enter));
@@ -666,8 +686,18 @@ impl Archives {
             agent.shown = 0;
         }
         agent.doing = doing.into();
-        agent.pending =
-            Some(Pending::Read { reply, last: None, polls: 0, from: b.from, done: None, failed: None, opened });
+        agent.pending = Some(Pending::Read {
+            reply,
+            last: None,
+            polls: 0,
+            from: b.from,
+            done: None,
+            failed: None,
+            opened,
+            script: b.script.is_some(),
+            result: None,
+            console: Vec::new(),
+        });
         self.agent_watch(i, id, if acted { POLL } else { Duration::ZERO }, window, cx);
         cx.notify();
     }
@@ -702,15 +732,19 @@ impl Archives {
         if *polls > MAX_POLLS {
             // The page never settled (a viewer that animates…): as it was last read.
             let last = last.take();
-            let Some(Pending::Read { reply, done, failed, from, opened, .. }) = agent.pending.take() else {
+            let Some(Pending::Read { reply, done, failed, from, opened, result, mut console, .. }) =
+                agent.pending.take()
+            else {
                 return false;
             };
             agent.doing = SharedString::default();
             let answer = match last {
-                Some(raw) => {
+                Some(mut raw) => {
                     let (done, failed) = arrived(opened.as_ref(), &raw.url, done, failed);
+                    console.append(&mut raw.console);
                     let mut page = PageRead { lead, ..page_read(name, *raw, place, from, done, failed, true) };
                     agent.trim_links(&mut page);
+                    with_script(&mut page, result, console);
                     Ok(page)
                 }
                 None => Err(format!("the page of tab {name} does not answer (still loading): try again")),
@@ -738,29 +772,38 @@ impl Archives {
         let place = Place::of(&tab.url, &tab.title);
         let lead = tab.lead.as_ref().map(|l| l.key.clone());
         let Some(agent) = tab.agent.as_mut() else { return };
-        let Some(Pending::Read { last, .. }) = agent.pending.as_mut() else { return };
+        let Some(Pending::Read { last, script, done, failed, console, .. }) = agent.pending.as_mut() else { return };
+        let mut raw = raw;
+        // Kept from every read: the answer is made from the last one.
+        console.append(&mut raw.console);
+        let ran = !*script || done.is_some() || failed.is_some();
         let settled = raw.settled(last.as_deref());
-        if !settled {
+        if !settled || !ran {
             *last = Some(Box::new(raw));
             return;
         }
-        let Some(Pending::Read { reply, from, done, failed, opened, .. }) = agent.pending.take() else { return };
+        let Some(Pending::Read { reply, from, done, failed, opened, result, console, .. }) = agent.pending.take()
+        else {
+            return;
+        };
         let (done, failed) = arrived(opened.as_ref(), &raw.url, done, failed);
         agent.doing = SharedString::default();
         agent._watch = None;
         let mut page = PageRead { lead, ..page_read(name, raw, place, from, done, failed, false) };
         agent.trim_links(&mut page);
+        with_script(&mut page, result, console);
         let _ = reply.send(Ok(page));
         cx.notify();
     }
 
     /// `agent.js` clicked or typed (or could not).
-    pub(super) fn agent_acted(&mut self, i: usize, done: Option<String>, failed: Option<String>) {
-        if let Some(Pending::Read { done: d, failed: f, .. }) =
+    pub(super) fn agent_acted(&mut self, i: usize, done: Option<String>, failed: Option<String>, out: Option<String>) {
+        if let Some(Pending::Read { done: d, failed: f, result, .. }) =
             self.tabs[i].agent.as_mut().and_then(|a| a.pending.as_mut())
         {
             *d = done;
             *f = failed;
+            *result = out;
         }
     }
 
@@ -1030,8 +1073,31 @@ fn page_read(
         same_links: false,
         fields: raw.fields,
         loading,
+        script_result: None,
+        console: Vec::new(),
         lead: None,
     }
+}
+
+/// Longest answer of a script, in characters.
+const SCRIPT_CHARS: usize = 20_000;
+/// Console lines sent with an answer: the last ones.
+const CONSOLE_LINES: usize = 50;
+
+/// What the script returned (JSON as the page made it), and the console since the last answer.
+fn with_script(page: &mut PageRead, result: Option<String>, mut console: Vec<String>) {
+    page.script_result = result.map(|r| {
+        if r.chars().count() > SCRIPT_CHARS {
+            let cut: String = r.chars().take(SCRIPT_CHARS).collect();
+            serde_json::Value::String(format!("{cut}… (cut at {SCRIPT_CHARS} characters: return less)"))
+        } else {
+            serde_json::from_str(&r).unwrap_or(serde_json::Value::String(r))
+        }
+    });
+    if console.len() > CONSOLE_LINES {
+        console.drain(..console.len() - CONSOLE_LINES);
+    }
+    page.console = console;
 }
 
 /// The original saved for `propose_record`, and what the model sees of it.
@@ -1158,8 +1224,8 @@ fn fold_links(links: Vec<Link>) -> Vec<Link> {
 #[cfg(test)]
 mod tests {
     use super::{
-        Field, Link, MODEL_SIDE, RawRead, Shot, arrived, captured, fold_links, fold_text, register_goal, tab_id,
-        view_number, without_view,
+        Field, Link, MODEL_SIDE, RawRead, SCRIPT_CHARS, Shot, arrived, captured, fold_links, fold_text, register_goal,
+        tab_id, view_number, without_view,
     };
     use gedcom::leads::Goal;
 
@@ -1244,6 +1310,26 @@ mod tests {
     }
 
     #[test]
+    fn a_script_answers_with_what_it_returned() {
+        let raw: RawRead = serde_json::from_str(r#"{"url":"https://a.fr/v","console":["log: 3 views"]}"#).unwrap();
+        let read = |result: Option<&str>, console: Vec<String>| {
+            let place = crate::archives::Place::of("https://a.fr/v", "");
+            let mut page = super::page_read("t1".into(), raw.clone(), place, 0, None, None, false);
+            super::with_script(&mut page, result.map(str::to_string), console);
+            page
+        };
+        let page = read(Some(r#"{"views":340}"#), raw.console.clone());
+        assert_eq!(page.script_result, Some(serde_json::json!({"views": 340})));
+        assert_eq!(page.console, ["log: 3 views"]);
+        // A long answer is cut and says so; the console keeps its last lines.
+        let long = format!("\"{}\"", "x".repeat(SCRIPT_CHARS + 10));
+        let lines: Vec<String> = (0..80).map(|i| format!("log: {i}")).collect();
+        let page = read(Some(&long), lines);
+        assert!(page.script_result.unwrap().as_str().unwrap().ends_with("return less)"));
+        assert_eq!((page.console.len(), page.console[0].as_str()), (50, "log: 30"));
+    }
+
+    #[test]
     fn reads_settle() {
         let raw = |text: &str| RawRead {
             ready: true,
@@ -1255,6 +1341,7 @@ mod tests {
             links: vec![],
             buttons: vec![],
             fields: vec![],
+            console: vec![],
         };
         assert!(raw("a").settled(Some(&raw("a"))));
         assert!(!raw("a").settled(None));

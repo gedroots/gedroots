@@ -142,6 +142,11 @@ pub struct BrowseParams {
     pub enter: Option<bool>,
     /// Goes back to the previous page.
     pub back: Option<bool>,
+    /// JavaScript run in your tab's page, as the body of an async function: `return` a value (sent
+    /// back as JSON in `script_result`), `await` works. For what the other options cannot do: a
+    /// form or a viewer they miss, the site's own data (its JSON, a IIIF manifest). The page's
+    /// console and errors come in `console`.
+    pub script: Option<String>,
     /// Where the page's text starts in the answer, to read a long page further (`length`).
     pub from: Option<usize>,
     /// Also sends the image of the view, once the page has settled, as `record_image` takes it:
@@ -1680,6 +1685,7 @@ impl GedrootsMcp {
             text: p.text,
             enter: p.enter.unwrap_or(false),
             back: p.back.unwrap_or(false),
+            script: p.script.filter(|s| !s.trim().is_empty()),
             from: p.from.unwrap_or(0),
         };
         if let Some(u) = &b.url
