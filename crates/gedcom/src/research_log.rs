@@ -354,8 +354,8 @@ impl Gedcom {
             return false;
         }
         self.declare_task_tags();
+        let log = log_node(&self.placed(entry));
         let Some(task) = self.task_mut(owner, goal) else { return false };
-        let log = log_node(entry);
         task.children.push(log);
         let result = entry.result.unwrap_or(SearchResult::Nothing);
         let current = TaskState::parse(task.child_val(STAT_TAG).unwrap_or(""));
@@ -377,6 +377,17 @@ impl Gedcom {
             task.children.insert(0, stat);
         }
         true
+    }
+
+    /// The entry with its place written as the tree writes it, like an event's
+    /// ([`Gedcom::known_place`]): the full name of a place of the tree, or of its only municipality
+    /// of that name.
+    fn placed(&self, entry: &NewEntry) -> NewEntry {
+        let mut e = entry.clone();
+        if !e.place.trim().is_empty() {
+            e.place = self.known_place(&e.place);
+        }
+        e
     }
 
     /// Corrects an entry of a lead's log (a misread name, a search noted on the wrong lead): the
@@ -410,8 +421,9 @@ impl Gedcom {
             [] => return Err(format!("no entry of this lead's log starts with “{start}”")),
             _ => return Err(format!("{} entries start with “{start}”: give more of the text", found.len())),
         };
+        let entry = entry.map(|e| self.placed(e));
         let task = self.task_mut(owner, goal).expect("found above");
-        match entry {
+        match &entry {
             Some(e) => task.children[i] = log_node(e),
             None => {
                 task.children.remove(i);
@@ -749,5 +761,19 @@ mod tests {
         assert!(text.contains("2 TAG _GR_VIEWS "));
         let again = Gedcom::parse(&text).unwrap().research_task("I1", Goal::Death).unwrap();
         assert_eq!(again.log[1].views, "31-33");
+    }
+
+    #[test]
+    fn a_logged_place_is_written_as_the_tree_writes_it() {
+        let file = FILE.replace("2 PLAC Rennes", "2 PLAC Rennes, Ille-et-Vilaine, Bretagne, France");
+        let mut g = Gedcom::parse(&file).unwrap();
+        let search = NewEntry { text: "Deaths 1883–1892".into(), place: "rennes".into(), ..Default::default() };
+        assert!(g.log_research("I1", Goal::Death, &search, false));
+        let other = NewEntry { text: "Deaths, Vitré".into(), place: "Vitré".into(), ..Default::default() };
+        assert!(g.log_research("I1", Goal::Death, &other, false));
+        let log = g.research_task("I1", Goal::Death).unwrap().log;
+        // A place of the tree takes its full name; another stays as written.
+        assert_eq!(log[0].place, "Rennes, Ille-et-Vilaine, Bretagne, France");
+        assert_eq!(log[1].place, "Vitré");
     }
 }

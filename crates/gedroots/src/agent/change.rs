@@ -45,6 +45,8 @@ pub struct ChangeParams {
 /// `unlink_relative` (record, relation, person), `merge_families` (keep, other: two family ids of
 /// the same couple, or where one has a single spouse), `set_pedigree` (record, pedigree, person: a
 /// parent), `add_note` (record, event or not, text), `set_note` (record, event or not, note, text),
+/// `move_note_to_research` (record, event or not, note, goal: a note that is a research lead or a
+/// thing to check, not a comment on the facts, becomes an entry of that lead's research log),
 /// `add_associate` (record, event, person, role, phrase), `remove_associate` (record, event,
 /// person), `attach_media` (record, event or not; media, or the downloaded file with pdf_page for
 /// a PDF), `detach_media` (record, event or not, media).
@@ -135,6 +137,9 @@ pub struct EditParams {
     /// For `set_note`: position of the note among the notes of the record or event (`notes` in
     /// `person_sheet`, from 0).
     pub note: Option<usize>,
+    /// For `move_note_to_research`: the lead the note is about (`birth`, `marriage`, `death` or
+    /// `parents`); for a marriage, `record` is the family, or a person with one union.
+    pub goal: Option<gedcom::leads::Goal>,
     /// For `add_associate`: `WITN`, `GODP`, `OFFICIATOR`, `CLERGY`, `NGHBR`, `FRIEND`, `PARENT` or
     /// `OTHER`.
     pub role: Option<String>,
@@ -358,6 +363,12 @@ fn edit(p: &EditParams, ged: &gedcom::Gedcom, images: bool) -> Result<Edit, Stri
             note: need(p.note, k, "note")?,
             text: need(p.text.clone(), k, "text")?,
         },
+        "move_note_to_research" => Edit::MoveNoteToResearch {
+            record: need(id(&p.record), k, "record")?,
+            event: p.event,
+            note: need(p.note, k, "note")?,
+            goal: need(p.goal, k, "goal")?,
+        },
         "add_associate" => Edit::AddAssociate {
             record: need(id(&p.record), k, "record")?,
             index: need(p.event, k, "event")?,
@@ -451,11 +462,16 @@ pub fn to_request(p: &ChangeParams, ged: &Gedcom) -> Result<ChangeRequest, Strin
     let evidence = p
         .evidence
         .as_ref()
-        .map(|e| Evidence {
-            source: id(&e.source),
-            page: e.page.clone().unwrap_or_default().trim().to_string(),
-            url: e.url.clone().unwrap_or_default().trim().to_string(),
-            quote: e.quote.clone().unwrap_or_default().trim().to_string(),
+        .map(|e| {
+            // A web address in the page is the document's web page, not its reference.
+            let (page, page_url) = super::propose::split_url(e.page.as_deref().unwrap_or_default());
+            let url = e.url.clone().unwrap_or_default().trim().to_string();
+            Evidence {
+                source: id(&e.source),
+                page,
+                url: if url.is_empty() { page_url.unwrap_or_default() } else { url },
+                quote: e.quote.clone().unwrap_or_default().trim().to_string(),
+            }
         })
         .unwrap_or_default();
     // Kept as sent, without what only concerns this call.
