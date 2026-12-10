@@ -578,6 +578,9 @@ fn a_record_can_rename_a_person_of_the_tree() {
     record(None).save(&mut g).unwrap();
     assert_eq!(names(&g), ["Émile /MARCHAND/"]);
     // `Main`: the record's name becomes the name, with its parts.
+    // Shown in the record's preview.
+    let preview = record(Some(Rename::Main)).preview(&base).unwrap();
+    assert!(preview.contains("Émile Pierre /MARCHANT/"), "{preview}");
     let mut g = base.clone();
     record(Some(Rename::Main)).save(&mut g).unwrap();
     assert_eq!(names(&g), ["Émile Pierre /MARCHANT/"]);
