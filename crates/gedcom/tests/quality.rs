@@ -306,6 +306,10 @@ fn repeated_vital_events_merge_or_conflict() {
 2 DATE 1960
 1 DEAT
 2 DATE 1962
+1 CHR
+2 DATE EST 1747
+1 CHR
+2 DATE ABT 1754
 1 BURI
 2 TYPE civil
 2 DATE 1962
@@ -327,9 +331,17 @@ fn repeated_vital_events_merge_or_conflict() {
         .map(|i| (i.code, i.path.clone()))
         .collect();
     found.sort();
-    // The second birth fits the first, the second baptism and death contradict theirs, the
-    // burials have different types.
-    assert_eq!(found, [("conflicting_fact", vec![4]), ("conflicting_fact", vec![6]), ("duplicate_fact", vec![3])]);
+    // The second birth is within the first; the second baptism and death contradict theirs; two
+    // estimates that only overlap are two readings, not one event; the burials have different types.
+    assert_eq!(
+        found,
+        [
+            ("conflicting_fact", vec![4]),
+            ("conflicting_fact", vec![6]),
+            ("conflicting_fact", vec![8]),
+            ("duplicate_fact", vec![3])
+        ]
+    );
     assert_eq!(quality::category("duplicate_fact"), Category::Duplicates);
     assert_eq!(quality::category("conflicting_fact"), Category::Dates);
 
