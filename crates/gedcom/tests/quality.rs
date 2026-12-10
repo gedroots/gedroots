@@ -414,3 +414,47 @@ fn an_estimate_beside_an_exact_baptism_or_burial_goes() {
     assert!(r.child("BIRT").is_none() && r.child("DEAT").is_none());
     assert_eq!(r.child("BAPM").unwrap().child("SOUR").and_then(|s| s.pointer()), Some("S1"));
 }
+
+#[test]
+fn an_age_far_from_the_dates_is_reported() {
+    let g = Gedcom::parse(
+        "0 HEAD
+1 GEDC
+2 VERS 7.0
+0 @I1@ INDI
+1 NAME Anna /HOFER/
+1 BAPM
+2 DATE 19 MAY 1819
+1 DEAT
+2 DATE 3 MAR 1909
+2 AGE 90d
+1 BURI
+2 DATE 5 MAR 1909
+2 AGE 91y
+1 FAMS @F1@
+0 @I2@ INDI
+1 NAME Josef /BAUER/
+1 BIRT
+2 DATE 1815
+1 FAMS @F1@
+0 @F1@ FAM
+1 HUSB @I2@
+1 WIFE @I1@
+1 MARR
+2 DATE 12 JUN 1845
+2 HUSB
+3 AGE 24y
+2 WIFE
+3 AGE 26y
+0 TRLR
+",
+    )
+    .unwrap();
+    let mut found: Vec<(String, Vec<usize>)> =
+        quality::run(&g).into_iter().filter(|i| i.code == "age_mismatch").map(|i| (i.xref, i.path)).collect();
+    found.sort();
+    // 90 days for a death at 89 years; the burial's 91 is within 2 years; the husband born in 1815
+    // could be 29 or 30, not 24; the wife's 26 is right.
+    assert_eq!(found, [("F1".to_string(), vec![2, 1]), ("I1".to_string(), vec![2])]);
+    assert_eq!(quality::category("age_mismatch"), Category::Dates);
+}
