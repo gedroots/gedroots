@@ -384,11 +384,22 @@ pub struct Participant {
     pub choice: PersonChoice,
     /// Other facts the record gives about them.
     pub facts: Vec<Fact>,
+    /// A person of the tree whom the record names otherwise: what to do with the record's name.
+    pub rename: Option<Rename>,
+}
+
+/// The name a record gives a person of the tree, when it differs from the tree's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Rename {
+    /// It becomes the person's name.
+    Main,
+    /// It is added as another name (`TYPE AKA`).
+    Other,
 }
 
 impl Participant {
     pub fn new(role: VitalRecordRole) -> Self {
-        Self { role, of: 0, values: Vec::new(), choice: PersonChoice::Create, facts: Vec::new() }
+        Self { role, of: 0, values: Vec::new(), choice: PersonChoice::Create, facts: Vec::new(), rename: None }
     }
 
     pub fn get(&self, f: PersonField) -> &str {
@@ -1092,6 +1103,12 @@ impl VitalRecord {
                         && n.child_val("SEX").is_none_or(|s| s == "U")
                     {
                         n.set_child_val("SEX", &sex);
+                        w.touch(x);
+                    }
+                    if let Some(how) = p.rename
+                        && let Some(n) = w.ged.get_mut(x)
+                        && rename(n, how, p.get(Given), p.get(Surname))
+                    {
                         w.touch(x);
                     }
                     Some(x.clone())
@@ -2659,4 +2676,40 @@ impl VitalRecord {
 fn suggestion_label(i: &Individual) -> String {
     let years = i.years();
     if years.is_empty() { i.display_name() } else { format!("{} ({years})", i.display_name()) }
+}
+/// Gives a person the name a record writes: as their name, or as another one. False when the
+/// record gives no name or the same one.
+fn rename(n: &mut Node, how: Rename, given: &str, surname: &str) -> bool {
+    let (given, surname) = (given.trim(), surname.trim());
+    if given.is_empty() && surname.is_empty() {
+        return false;
+    }
+    let value = format!("{given} /{surname}/").trim_start().to_string();
+    if n.children.iter().any(|c| c.tag == "NAME" && c.value.as_deref() == Some(value.as_str())) {
+        return false;
+    }
+    let fill = |name: &mut Node| {
+        name.value = Some(value.clone());
+        for (tag, v) in [("GIVN", given), ("SURN", surname)] {
+            if v.is_empty() {
+                name.children.retain(|c| c.tag != tag);
+            } else {
+                name.set_child_val(tag, v);
+            }
+        }
+    };
+    match (how, n.children.iter().position(|c| c.tag == "NAME")) {
+        (Rename::Main, Some(i)) => fill(&mut n.children[i]),
+        (_, at) => {
+            let mut name = Node::new("NAME");
+            fill(&mut name);
+            if how == Rename::Other {
+                name.children.push(Node::with_value("TYPE", "AKA"));
+            }
+            // After the last name, before the rest of the record.
+            let last = n.children.iter().rposition(|c| c.tag == "NAME").map(|p| p + 1);
+            n.children.insert(last.or(at).unwrap_or(0), name);
+        }
+    }
+    true
 }

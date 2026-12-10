@@ -11,6 +11,12 @@ agent:
   logged:
     en: "An AI agent noted a search: %{what}"
     fr: "Un agent IA a noté une recherche : %{what}"
+  corrected_entry:
+    en: "An AI agent corrected its research log: %{what}"
+    fr: "Un agent IA a corrigé son journal de recherche : %{what}"
+  removed_entry:
+    en: "An AI agent removed an entry of its research log: %{what}"
+    fr: "Un agent IA a retiré une entrée de son journal de recherche : %{what}"
   clue:
     en: "An AI agent noted a clue: %{what}"
     fr: "Un agent IA a noté un indice : %{what}"

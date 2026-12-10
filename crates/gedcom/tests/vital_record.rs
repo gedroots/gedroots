@@ -556,3 +556,37 @@ fn quality_is_written_on_the_citations_and_reread_per_fact() {
     assert_eq!(a.participants[0].facts, vec![birth, trade], "{:?}", a.participants[0]);
     assert_eq!(vital_record::quality_label(Some(2)), "Qualité : Indirecte");
 }
+
+#[test]
+fn a_record_can_rename_a_person_of_the_tree() {
+    french();
+    let base = Gedcom::parse(SAMPLE).unwrap();
+    let names = |g: &Gedcom| -> Vec<String> {
+        g.get("I00002").unwrap().children.iter().filter(|c| c.tag == "NAME").map(|c| c.val().to_string()).collect()
+    };
+    let record = |how: Option<Rename>| {
+        let mut e = VitalRecord::new("S00001", "BIRT");
+        e.date = "3 FEB 1914".into();
+        let mut father = person(VitalRecordRole::Father, "MARCHANT", "Émile Pierre");
+        father.choice = PersonChoice::Link("I00002".into());
+        father.rename = how;
+        e.participants = vec![person(VitalRecordRole::Principal, "", "Louise").with(PersonField::Sex, "F"), father];
+        e
+    };
+    // Without `rename`, the tree's name stays.
+    let mut g = base.clone();
+    record(None).save(&mut g).unwrap();
+    assert_eq!(names(&g), ["Émile /MARCHAND/"]);
+    // `Main`: the record's name becomes the name, with its parts.
+    let mut g = base.clone();
+    record(Some(Rename::Main)).save(&mut g).unwrap();
+    assert_eq!(names(&g), ["Émile Pierre /MARCHANT/"]);
+    let name = g.get("I00002").unwrap().child("NAME").unwrap();
+    assert_eq!((name.child_val("GIVN"), name.child_val("SURN")), (Some("Émile Pierre"), Some("MARCHANT")));
+    // `Other`: added after the names, as another name.
+    let mut g = base.clone();
+    record(Some(Rename::Other)).save(&mut g).unwrap();
+    assert_eq!(names(&g), ["Émile /MARCHAND/", "Émile Pierre /MARCHANT/"]);
+    let other = g.get("I00002").unwrap().children.iter().filter(|c| c.tag == "NAME").nth(1).unwrap();
+    assert_eq!(other.child_val("TYPE"), Some("AKA"));
+}

@@ -244,6 +244,10 @@ pub struct NoteParams {
     pub next: Option<String>,
     /// Nothing left to search for this lead for now: it becomes `not_found`.
     pub finished: Option<bool>,
+    /// To correct an entry of this lead's log (a misread name, a search noted on the wrong lead):
+    /// the start of its `text`. This note takes its place; with an empty `text`, the entry is
+    /// removed.
+    pub corrects: Option<String>,
 }
 
 #[derive(Debug, Deserialize, JsonSchema)]
@@ -1101,7 +1105,7 @@ impl GedrootsMcp {
 
     #[tool(
         name = "note_research",
-        description = "Writes in the research log of a lead, which GEDRoots keeps in the file for the user and every agent (shown in its Research page; written at once, with an undo point; the tree's data is not changed). `plan`: a lead you are about to search, with why in `text`. `search`: every register, index or database you looked at, whatever its result (`found`, `nothing`, `partial` for a mention or an index entry without the record), with the years, place and viewer page: the next search, yours or anyone's, starts from there and the estimated years narrow. `clue`: a record that may be the one but that you cannot tie to the person (an age that contradicts the tree, two people of the same name): give its viewer page and what speaks `for` and `against`; it waits here until another record settles it, and is never written to the tree. `handoff`: before you stop, where the lead stands and the `next` search to make, so that another agent carries on without asking. A record found is still proposed with `propose_record`. Write in the tree's language (`language` in resume_research), like the rest of the file, whatever language the archive or the conversation is in; names, places and quotes from a record keep their spelling. Returns where the lead stands now (its state, the years left to search), without its log.",
+        description = "Writes in the research log of a lead, which GEDRoots keeps in the file for the user and every agent (shown in its Research page; written at once, with an undo point; the tree's data is not changed). `plan`: a lead you are about to search, with why in `text`. `search`: every register, index or database you looked at, whatever its result (`found`, `nothing`, `partial` for a mention or an index entry without the record), with the years, place and viewer page: the next search, yours or anyone's, starts from there and the estimated years narrow. `clue`: a record that may be the one but that you cannot tie to the person (an age that contradicts the tree, two people of the same name): give its viewer page and what speaks `for` and `against`; it waits here until another record settles it, and is never written to the tree. `handoff`: before you stop, where the lead stands and the `next` search to make, so that another agent carries on without asking. A record found is still proposed with `propose_record`. An entry that was wrong (a misread name, a search noted on the wrong lead): `corrects` with the start of its text replaces it, or removes it with an empty `text`. Write in the tree's language (`language` in resume_research), like the rest of the file, whatever language the archive or the conversation is in; names, places and quotes from a record keep their spelling. Returns where the lead stands now (its state, the years left to search), without its log.",
         annotations(
             read_only_hint = false,
             destructive_hint = false,
@@ -1117,7 +1121,11 @@ impl GedrootsMcp {
         let spouse = person_opt(&s, p.spouse.as_deref())?;
         let (own, family) = owner(&s.ged, &x, p.goal, spouse.as_deref())?;
         let text = p.text.trim().to_string();
-        if text.is_empty() {
+        let corrects = p.corrects.as_deref().map(str::trim).filter(|c| !c.is_empty()).map(str::to_string);
+        if corrects.is_some() && p.kind == NoteKind::Plan {
+            return Err("a plan replaces no entry: correct a search, a clue or a handoff".into());
+        }
+        if text.is_empty() && corrects.is_none() {
             return Err(match p.kind {
                 NoteKind::Plan => "give the reason of this lead in `text`",
                 NoteKind::Search => "say in `text` what you searched (register, place, years, names)",
@@ -1173,18 +1181,30 @@ impl GedrootsMcp {
                     agent: self.agent_name(),
                 };
                 let finished = p.finished.unwrap_or(false);
-                (
-                    Box::new(move |g| match g.log_research(&own, goal, &entry, finished) {
-                        true => Ok(()),
-                        false => Err("could not note this".into()),
-                    }),
-                    match kind {
-                        NoteKind::Clue => crate::t!("agent.clue", what = text),
-                        NoteKind::Handoff => crate::t!("agent.handoff", what = text),
-                        _ => crate::t!("agent.logged", what = text),
-                    }
-                    .into_owned(),
-                )
+                if let Some(start) = corrects {
+                    let removed = text.is_empty();
+                    let message = match removed {
+                        true => crate::t!("agent.removed_entry", what = start),
+                        false => crate::t!("agent.corrected_entry", what = text),
+                    };
+                    (
+                        Box::new(move |g| g.correct_research(&own, goal, &start, (!removed).then_some(&entry))),
+                        message.into_owned(),
+                    )
+                } else {
+                    (
+                        Box::new(move |g| match g.log_research(&own, goal, &entry, finished) {
+                            true => Ok(()),
+                            false => Err("could not note this".into()),
+                        }),
+                        match kind {
+                            NoteKind::Clue => crate::t!("agent.clue", what = text),
+                            NoteKind::Handoff => crate::t!("agent.handoff", what = text),
+                            _ => crate::t!("agent.logged", what = text),
+                        }
+                        .into_owned(),
+                    )
+                }
             }
         };
         self.edit(tree.as_deref(), apply, message).await?;
