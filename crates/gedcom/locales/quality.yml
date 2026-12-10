@@ -177,6 +177,9 @@ quality.age_mismatch:
 quality.age_from_dates:
   en: "age written %{written}, %{computed} from the dates"
   fr: "âge noté %{written}, %{computed} d’après les dates"
+quality.same_couple:
+  en: "%{family} is recorded as two families"
+  fr: "%{family} figure dans deux familles"
 quality.duplicate_media:
   en: "“%{a}” and “%{b}” point to the same file"
   fr: "« %{a} » et « %{b} » désignent le même fichier"

@@ -138,6 +138,9 @@ check.code.superseded_estimate:
 check.code.age_mismatch:
   en: "Age contradicted by the dates"
   fr: "Âge contredit par les dates"
+check.code.same_couple:
+  en: "Couple in two families"
+  fr: "Couple dans deux familles"
 check.code.conflicting_fact:
   en: "Contradictory events"
   fr: "Événements contradictoires"

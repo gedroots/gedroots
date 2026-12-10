@@ -458,3 +458,70 @@ fn an_age_far_from_the_dates_is_reported() {
     assert_eq!(found, [("F1".to_string(), vec![2, 1]), ("I1".to_string(), vec![2])]);
     assert_eq!(quality::category("age_mismatch"), Category::Dates);
 }
+
+#[test]
+fn the_same_couple_in_two_families_is_merged() {
+    let mut g = Gedcom::parse(
+        "0 HEAD
+1 GEDC
+2 VERS 7.0
+0 @I1@ INDI
+1 NAME Josef /BAUER/
+1 FAMS @F1@
+1 FAMS @F2@
+1 FAMS @F3@
+1 FAMS @F4@
+0 @I2@ INDI
+1 NAME Anna /HOFER/
+1 FAMS @F1@
+1 FAMS @F2@
+1 FAMS @F5@
+0 @I3@ INDI
+1 NAME Maria /BAUER/
+1 FAMC @F2@
+1 FAMC @F3@
+0 @I4@ INDI
+1 NAME Other /WIFE/
+1 FAMS @F4@
+0 @I5@ INDI
+1 NAME Lone /CHILD/
+1 FAMC @F5@
+0 @F1@ FAM
+1 HUSB @I1@
+1 WIFE @I2@
+1 MARR
+2 DATE 1845
+0 @F2@ FAM
+1 HUSB @I1@
+1 WIFE @I2@
+1 CHIL @I3@
+1 RESI
+2 PLAC Wien
+0 @F3@ FAM
+1 HUSB @I1@
+1 CHIL @I3@
+0 @F4@ FAM
+1 HUSB @I1@
+1 WIFE @I4@
+0 @F5@ FAM
+1 WIFE @I2@
+1 CHIL @I5@
+0 TRLR
+",
+    )
+    .unwrap();
+    let issues: Vec<_> = quality::run(&g).into_iter().filter(|i| i.code == "same_couple").collect();
+    // F1, F2 (same spouses) and F3 (the husband alone, a child of F2) are one union, kept in F2
+    // (a child and an event); another wife, or a mother alone with another child, are not.
+    let mut found: Vec<(&str, &str)> = issues.iter().map(|i| (i.xref.as_str(), i.related[0].as_str())).collect();
+    found.sort();
+    assert_eq!(found, [("F1", "F2"), ("F3", "F2")]);
+    assert_eq!(quality::category("same_couple"), Category::Duplicates);
+
+    assert_eq!(g.fix_issues(&issues), 2);
+    assert!(g.get("F1").is_none() && g.get("F3").is_none());
+    let f = g.family("F2").unwrap();
+    assert_eq!(f.children(), ["I3"]);
+    assert_eq!(f.events().len(), 2);
+    assert!(g.get("F4").is_some() && g.get("F5").is_some());
+}

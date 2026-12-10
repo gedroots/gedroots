@@ -127,6 +127,7 @@ pub fn code_label(code: &str) -> Cow<'static, str> {
         "conflicting_fact" => t!("check.code.conflicting_fact"),
         "superseded_estimate" => t!("check.code.superseded_estimate"),
         "age_mismatch" => t!("check.code.age_mismatch"),
+        "same_couple" => t!("check.code.same_couple"),
         _ => t!("check.code.other"),
     }
 }
