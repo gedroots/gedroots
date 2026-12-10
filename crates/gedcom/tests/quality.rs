@@ -450,12 +450,18 @@ fn an_age_far_from_the_dates_is_reported() {
 ",
     )
     .unwrap();
-    let mut found: Vec<(String, Vec<usize>)> =
-        quality::run(&g).into_iter().filter(|i| i.code == "age_mismatch").map(|i| (i.xref, i.path)).collect();
+    let mut found: Vec<(&str, String, Vec<usize>)> = quality::run(&g)
+        .into_iter()
+        .filter(|i| matches!(i.code, "age_mismatch" | "age_read_as_days"))
+        .map(|i| (i.code, i.xref, i.path))
+        .collect();
     found.sort();
-    // 90 days for a death at 89 years; the burial's 91 is within 2 years; the husband born in 1815
-    // could be 29 or 30, not 24; the wife's 26 is right.
-    assert_eq!(found, [("F1".to_string(), vec![2, 1]), ("I1".to_string(), vec![2])]);
+    // 90 days for a death at 89 years (years read as days); the burial's 91 is within 2 years; the
+    // husband born in 1815 could be 29 or 30, not 24; the wife's 26 is right.
+    assert_eq!(
+        found,
+        [("age_mismatch", "F1".to_string(), vec![2, 1]), ("age_read_as_days", "I1".to_string(), vec![2])]
+    );
     assert_eq!(quality::category("age_mismatch"), Category::Dates);
 }
 
@@ -689,4 +695,109 @@ fn saving_a_record_closes_the_leads_it_fills() {
     use gedcom::research_log::TaskState;
     assert_eq!(g.research_task("I1", Goal::Birth).unwrap().state, TaskState::Found);
     assert_eq!(g.research_task("I2", Goal::Birth).unwrap().state, TaskState::Planned);
+}
+
+#[test]
+fn an_age_in_years_written_as_days_is_read_in_years() {
+    let mut g = Gedcom::parse(
+        "0 HEAD
+1 GEDC
+2 VERS 7.0
+0 @I1@ INDI
+1 NAME Anna /HOFER/
+1 BAPM
+2 DATE 19 MAY 1819
+1 DEAT
+2 DATE 3 MAR 1909
+2 AGE 89d
+1 BURI
+2 DATE 5 MAR 1909
+2 AGE 6d
+1 FAMS @F1@
+0 @I2@ INDI
+1 NAME Josef /BAUER/
+1 BIRT
+2 DATE 1 JAN 1815
+1 FAMS @F1@
+0 @I3@ INDI
+1 NAME Maria /BAUER/
+1 BIRT
+2 DATE 1 JAN 1850
+1 DEAT
+2 DATE 10 JAN 1850
+2 AGE 9d
+0 @F1@ FAM
+1 HUSB @I2@
+1 WIFE @I1@
+1 MARR
+2 DATE 12 JUN 1845
+2 HUSB
+3 AGE 30d
+0 TRLR
+",
+    )
+    .unwrap();
+    let issues = quality::run(&g);
+    let of = |code| -> Vec<(String, Vec<usize>)> {
+        let mut v: Vec<_> =
+            issues.iter().filter(|i| i.code == code).map(|i| (i.xref.clone(), i.path.clone())).collect();
+        v.sort();
+        v
+    };
+    // 89 days at 89 years and a husband's 30 at 30 are years; 6 at 89 years is another mistake; a
+    // baby's 9 days are right.
+    assert_eq!(of("age_read_as_days"), [("F1".to_string(), vec![2, 1]), ("I1".to_string(), vec![2])]);
+    assert_eq!(of("age_mismatch"), [("I1".to_string(), vec![3])]);
+    assert_eq!(quality::category("age_read_as_days"), Category::Dates);
+
+    let days: Vec<_> = issues.into_iter().filter(|i| i.code == "age_read_as_days").collect();
+    assert_eq!(g.fix_issues(&days), 2);
+    assert_eq!(g.get("I1").unwrap().path_val(&["DEAT", "AGE"]), Some("89y"));
+    assert_eq!(g.get("F1").unwrap().path_val(&["MARR", "HUSB", "AGE"]), Some("30y"));
+    assert_eq!(g.get("I1").unwrap().path_val(&["BURI", "AGE"]), Some("6d"));
+}
+
+#[test]
+fn a_merge_closes_the_leads_it_fills_in_the_same_pass() {
+    let mut g = Gedcom::parse(
+        "0 HEAD
+1 GEDC
+2 VERS 7.0
+0 @I1@ INDI
+1 NAME Josef /BAUER/
+1 FAMS @F1@
+1 FAMS @F2@
+0 @I2@ INDI
+1 NAME Anna /HOFER/
+1 FAMS @F1@
+1 FAMS @F2@
+0 @I3@ INDI
+1 NAME Maria /BAUER/
+1 FAMC @F2@
+0 @F1@ FAM
+1 HUSB @I1@
+1 WIFE @I2@
+1 _GR_TASK MARR
+2 _GR_STAT PLANNED
+0 @F2@ FAM
+1 HUSB @I1@
+1 WIFE @I2@
+1 CHIL @I3@
+1 MARR
+2 DATE 1845
+2 SOUR @S1@
+0 @S1@ SOUR
+1 TITL Register
+0 TRLR
+",
+    )
+    .unwrap();
+    let all: Vec<_> = quality::run(&g).into_iter().filter(|i| i.code == "same_couple").collect();
+    assert_eq!(all.len(), 1);
+    g.fix_issues(&all);
+    // The lead of F1 now sits beside the cited marriage of F2: closed by the same fix.
+    assert!(quality::run(&g).iter().all(|i| i.code != "stale_lead"));
+    use gedcom::leads::Goal;
+    use gedcom::research_log::TaskState;
+    assert_eq!(g.research_task("F2", Goal::Marriage).unwrap().state, TaskState::Found);
 }

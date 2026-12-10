@@ -170,6 +170,9 @@ pub fn fix_of(code: &str) -> Option<Fix> {
             Fix { label: t!("quality.fix.create_media"), batch: Some(t!("quality.fix.create_all_media")) }
         }
         "place_hierarchy" => Fix { label: t!("quality.fix.harmonize"), batch: None },
+        "age_read_as_days" => {
+            Fix { label: t!("quality.fix.read_in_years"), batch: Some(t!("quality.fix.read_all_in_years")) }
+        }
         "stale_lead" => Fix { label: t!("quality.fix.close_found"), batch: Some(t!("quality.fix.close_all_found")) },
         "superseded_estimate" => {
             Fix { label: t!("quality.fix.delete_estimate"), batch: Some(t!("quality.fix.delete_estimates")) }
@@ -628,9 +631,23 @@ fn age_off(age: Option<&str>, date: Option<&str>, birth: &Span) -> Option<String
     })
 }
 
+/// An age written in days whose number is the age in years the dates give (`45d` for a death at
+/// 45 years: the German *Jahre* read as days), within [`AGE_MARGIN_YEARS`]: that number, to read in
+/// years. Never for someone the dates make younger than 2, whose age in days may be right.
+fn days_as_years(age: Option<&str>, date: Option<&str>, birth: &Span) -> Option<u32> {
+    use crate::analysis::span::Age;
+    let n: u32 = age?.trim().strip_suffix('d')?.parse().ok()?;
+    let computed = Age::between(birth, &Span::parse(date?)?);
+    let years = |d: i64| (d as f64 / 365.2425).floor();
+    let (min, max) = (years(computed.min?), years(computed.max?));
+    let n_f = f64::from(n);
+    (min >= 2. && n_f >= min - AGE_MARGIN_YEARS && n_f <= max + AGE_MARGIN_YEARS).then_some(n)
+}
+
 /// Ages written on a person's events (death, burial, census…) or on the spouses of a family event
 /// (`HUSB.AGE`, `WIFE.AGE`) that the birth and event dates contradict, such as an age in years read
-/// as days. No automatic fix: the record decides which is wrong.
+/// as days. An age in days that is the age in years ([`days_as_years`]) is `age_read_as_days`, read
+/// in years by its fix; for the others the record decides which is wrong.
 fn ages(g: &Gedcom, out: &mut Vec<Issue>) {
     let birth = |x: &str| g.get(x).and_then(|r| check::life(r).birth);
     for r in g.records_of(RecordKind::Individual) {
@@ -641,9 +658,11 @@ fn ages(g: &Gedcom, out: &mut Vec<Issue>) {
                 continue;
             }
             let Some(label) = event_label(&e.tag) else { continue };
-            if let Some(ages) = age_off(e.child_val("AGE"), e.child_val("DATE"), &b) {
+            let (age, date) = (e.child_val("AGE"), e.child_val("DATE"));
+            if let Some(ages) = age_off(age, date, &b) {
                 let message = t!("quality.age_mismatch", event = label, who = g.record_label(x), ages = ages);
-                out.push(issue(Severity::Warning, "age_mismatch", x, vec![i], message.into()));
+                let code = if days_as_years(age, date, &b).is_some() { "age_read_as_days" } else { "age_mismatch" };
+                out.push(issue(Severity::Warning, code, x, vec![i], message.into()));
             }
         }
     }
@@ -654,9 +673,11 @@ fn ages(g: &Gedcom, out: &mut Vec<Issue>) {
             for (j, role) in e.children.iter().enumerate().filter(|(_, c)| matches!(c.tag.as_str(), "HUSB" | "WIFE")) {
                 let Some(p) = r.child(&role.tag).and_then(|n| n.pointer()) else { continue };
                 let Some(b) = birth(p) else { continue };
-                if let Some(ages) = age_off(role.child_val("AGE"), e.child_val("DATE"), &b) {
+                let (age, date) = (role.child_val("AGE"), e.child_val("DATE"));
+                if let Some(ages) = age_off(age, date, &b) {
                     let message = t!("quality.age_mismatch", event = label, who = g.record_label(p), ages = ages);
-                    let mut found = issue(Severity::Warning, "age_mismatch", f, vec![i, j], message.into());
+                    let code = if days_as_years(age, date, &b).is_some() { "age_read_as_days" } else { "age_mismatch" };
+                    let mut found = issue(Severity::Warning, code, f, vec![i, j], message.into());
                     found.related = vec![p.to_string()];
                     out.push(found);
                 }
@@ -1254,6 +1275,7 @@ impl Gedcom {
         fixable.sort_by_key(|i| i.code == "place_hierarchy");
         let mut done = 0;
         let mut touched: HashSet<String> = HashSet::new();
+        let mut merged: Vec<String> = Vec::new();
         for i in fixable {
             let ok = match i.code {
                 "empty_fact" | "empty_note" if !i.path.is_empty() => self.remove_at(&i.xref, &i.path, &["NOTE"]),
@@ -1267,6 +1289,7 @@ impl Gedcom {
                 "superseded_estimate" => self.delete_estimate(&i.xref, &i.path),
                 "same_couple" => i.related.first().is_some_and(|keep| self.merge_families(keep, &i.xref).is_ok()),
                 "stale_lead" => self.close_stale_lead(&i.xref, &i.path),
+                "age_read_as_days" => self.read_age_in_years(&i.xref, &i.path),
                 "duplicate_source" => i.related.first().is_some_and(|keep| self.merge_sources(keep, &i.xref).is_ok()),
                 "place_hierarchy" => match (&i.related[..], i.path.first()) {
                     ([parent, from, to], Some(&level)) => self.rename_jurisdiction(level, parent, from, to) > 0,
@@ -1281,7 +1304,16 @@ impl Gedcom {
             if ok {
                 done += 1;
                 touched.insert(i.xref.clone());
+                if matches!(i.code, "duplicate_fact" | "superseded_estimate" | "same_couple" | "duplicate_source") {
+                    merged
+                        .extend(std::iter::once(&i.xref).chain(&i.related).filter(|x| self.get(x).is_some()).cloned());
+                }
             }
+        }
+        // A merge can give a lead's record its citation (two families of a couple, the lead in one
+        // and the cited marriage in the other): those leads close in the same pass.
+        if !merged.is_empty() {
+            done += self.close_found_leads(&merged);
         }
         for x in touched {
             if let Some(r) = self.get_mut(&x) {
@@ -1322,6 +1354,35 @@ impl Gedcom {
             }
         }
         r.children.remove(i);
+        true
+    }
+
+    /// Reads in years the age in days at `path` (an individual event, or a spouse of a family
+    /// event) when it is still the age in years the dates give.
+    fn read_age_in_years(&mut self, xref: &str, path: &[usize]) -> bool {
+        let Some(r) = self.get(xref) else { return false };
+        let (node, birth) = match path {
+            [i] if r.tag == "INDI" => (r.children.get(*i), check::life(r).birth),
+            [i, j] if r.tag == "FAM" => {
+                let role = r.children.get(*i).and_then(|e| e.children.get(*j));
+                let person = role.and_then(|n| r.child(&n.tag)).and_then(|n| n.pointer());
+                (role, person.and_then(|p| self.get(p)).and_then(|p| check::life(p).birth))
+            }
+            _ => return false,
+        };
+        let date = match path {
+            [i, _] => r.children.get(*i).and_then(|e| e.child_val("DATE")),
+            _ => node.and_then(|n| n.child_val("DATE")),
+        };
+        let (Some(node), Some(birth)) = (node, birth) else { return false };
+        let Some(n) = days_as_years(node.child_val("AGE"), date, &birth) else { return false };
+        let Some(r) = self.get_mut(xref) else { return false };
+        let node = match path {
+            [i] => &mut r.children[*i],
+            [i, j] => &mut r.children[*i].children[*j],
+            _ => return false,
+        };
+        node.set_child_val("AGE", &format!("{n}y"));
         true
     }
 
