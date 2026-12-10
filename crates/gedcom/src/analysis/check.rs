@@ -126,6 +126,7 @@ pub fn code_label(code: &str) -> Cow<'static, str> {
         "duplicate_fact" => t!("check.code.duplicate_fact"),
         "conflicting_fact" => t!("check.code.conflicting_fact"),
         "superseded_estimate" => t!("check.code.superseded_estimate"),
+        "age_mismatch" => t!("check.code.age_mismatch"),
         _ => t!("check.code.other"),
     }
 }
@@ -145,16 +146,16 @@ fn ignored(node: &Node) -> HashSet<String> {
     out
 }
 
-struct Life {
-    birth: Option<Span>,
-    death: Option<Span>,
+pub(crate) struct Life {
+    pub birth: Option<Span>,
+    pub death: Option<Span>,
 }
 
 fn span_of(node: &Node, tag: &str) -> Option<Span> {
     node.children_with(tag).find_map(|e| e.child_val("DATE").and_then(Span::parse))
 }
 
-fn life(ind: &Node) -> Life {
+pub(crate) fn life(ind: &Node) -> Life {
     Life {
         birth: span_of(ind, "BIRT").or_else(|| span_of(ind, "CHR")).or_else(|| span_of(ind, "BAPM")),
         death: span_of(ind, "DEAT").or_else(|| span_of(ind, "BURI")).or_else(|| span_of(ind, "CREM")),

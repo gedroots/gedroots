@@ -225,6 +225,7 @@ pub fn run_with(g: &Gedcom, files: Option<&Files>) -> Vec<Issue> {
     }
     repeated_facts(g, &mut more);
     superseded_estimates(g, &mut more);
+    ages(g, &mut more);
     empty(g, &mut more);
     unused(g, &mut more);
     media(g, files, &mut more);
@@ -384,6 +385,96 @@ fn superseded_estimates(g: &Gedcom, out: &mut Vec<Issue>) {
                 date = Date::parse(o.child_val("DATE").unwrap_or("")).display()
             );
             out.push(issue(Severity::Warning, "superseded_estimate", x, vec![i], message.into()));
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Ages against dates
+// ---------------------------------------------------------------------------
+
+/// Gap tolerated between a written age and the dates: ages in records are often rounded, or the
+/// person's own guess.
+const AGE_MARGIN_YEARS: f64 = 2.;
+
+/// A GEDCOM age (`32y`, `6m 12d`, `90d`) in days, and the length of its last unit (`32y` is any
+/// age from 32 to 33); `None` with a `<` or `>` qualifier, or unread.
+fn age_days(raw: &str) -> Option<(f64, f64)> {
+    let raw = raw.trim();
+    if raw.is_empty() || raw.starts_with(['<', '>']) {
+        return None;
+    }
+    let (mut days, mut last) = (0., 0.);
+    for part in raw.split_whitespace() {
+        let (n, unit) = part.split_at(part.find(|c: char| !c.is_ascii_digit())?);
+        let n: f64 = n.parse().ok()?;
+        last = match unit {
+            "y" => 365.2425,
+            "m" => 30.436875,
+            "w" => 7.,
+            "d" => 1.,
+            _ => return None,
+        };
+        days += n * last;
+    }
+    (last > 0.).then_some((days, last))
+}
+
+/// “90 days at the death, 89 years from the dates”, when an age written on an event is off by
+/// more than [`AGE_MARGIN_YEARS`] for every possible date of the birth (or baptism) and the event.
+fn age_off(age: Option<&str>, date: Option<&str>, birth: &Span) -> Option<String> {
+    use crate::analysis::span::Age;
+    let (stated, unit) = age_days(age?)?;
+    let at = Span::parse(date?)?;
+    let computed = Age::between(birth, &at);
+    let (min, max) = (computed.min? as f64, computed.max? as f64);
+    let off = if unit > 365. {
+        // In completed years, as records count them: “69” at 67 years and 11 months is 2 years off.
+        let (n, y) = ((stated / unit).round(), |d: f64| (d / unit).floor());
+        n > y(max) + AGE_MARGIN_YEARS || n < y(min) - AGE_MARGIN_YEARS
+    } else {
+        let margin = AGE_MARGIN_YEARS * 365.2425;
+        stated > max + margin || stated + unit < min - margin
+    };
+    off.then(|| {
+        let written = crate::vital_record::age_from_gedcom(age.unwrap_or(""));
+        t!("quality.age_from_dates", written = written, computed = computed.display().unwrap_or_default()).into()
+    })
+}
+
+/// Ages written on a person's events (death, burial, census…) or on the spouses of a family event
+/// (`HUSB.AGE`, `WIFE.AGE`) that the birth and event dates contradict, such as an age in years read
+/// as days. No automatic fix: the record decides which is wrong.
+fn ages(g: &Gedcom, out: &mut Vec<Issue>) {
+    let birth = |x: &str| g.get(x).and_then(|r| check::life(r).birth);
+    for r in g.records_of(RecordKind::Individual) {
+        let Some(x) = r.xref.as_deref() else { continue };
+        let Some(b) = birth(x) else { continue };
+        for (i, e) in r.children.iter().enumerate() {
+            if matches!(e.tag.as_str(), "BIRT" | "CHR" | "BAPM") {
+                continue;
+            }
+            let Some(label) = event_label(&e.tag) else { continue };
+            if let Some(ages) = age_off(e.child_val("AGE"), e.child_val("DATE"), &b) {
+                let message = t!("quality.age_mismatch", event = label, who = g.record_label(x), ages = ages);
+                out.push(issue(Severity::Warning, "age_mismatch", x, vec![i], message.into()));
+            }
+        }
+    }
+    for r in g.records_of(RecordKind::Family) {
+        let Some(f) = r.xref.as_deref() else { continue };
+        for (i, e) in r.children.iter().enumerate() {
+            let Some(label) = event_label(&e.tag) else { continue };
+            for (j, role) in e.children.iter().enumerate().filter(|(_, c)| matches!(c.tag.as_str(), "HUSB" | "WIFE")) {
+                let Some(p) = r.child(&role.tag).and_then(|n| n.pointer()) else { continue };
+                let Some(b) = birth(p) else { continue };
+                if let Some(ages) = age_off(role.child_val("AGE"), e.child_val("DATE"), &b) {
+                    let message = t!("quality.age_mismatch", event = label, who = g.record_label(p), ages = ages);
+                    let mut found = issue(Severity::Warning, "age_mismatch", f, vec![i, j], message.into());
+                    found.related = vec![p.to_string()];
+                    out.push(found);
+                }
+            }
         }
     }
 }

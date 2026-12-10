@@ -135,6 +135,9 @@ check.code.duplicate_fact:
 check.code.superseded_estimate:
   en: "Estimate replaced by an exact date"
   fr: "Estimation remplacée par une date exacte"
+check.code.age_mismatch:
+  en: "Age contradicted by the dates"
+  fr: "Âge contredit par les dates"
 check.code.conflicting_fact:
   en: "Contradictory events"
   fr: "Événements contradictoires"
