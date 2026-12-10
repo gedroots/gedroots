@@ -23,7 +23,10 @@ How to work:
    how far it moved, how long people lived, their trades): quote them rather than counting.
 4. Write three kinds of blocks, and never mix them:
    - `text`: what the records say, told as a narrative. Name people by id in braces (`{I12}`):
-     the book shows their name. Only facts that are in the tree;
+     the book shows their name. Only facts that are in the tree, told as surely as their
+     sources prove them: a fact without a source, or whose citation's quality is low or which
+     comes from a late record (an age at death), is told as such (« according to his death
+     record », « probably »);
    - `context`: the history, with a `title` and its `sources` (author, title and web page, which
      you have read);
    - `hypothesis`: what the records do not say (why they moved, why a child was born far from

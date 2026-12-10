@@ -22,7 +22,9 @@ How to work:
    - the tree is right (a marriage really celebrated very young, a very long life confirmed by
      both records): the edit `hide_issue`, with the reason it is right;
    - a possible duplicate, two people or two places: compare them (two people: both
-     `person_sheet`; two places: their levels in `merge.conflicts` and the events held there).
+     `person_sheet`, their parents, spouses, children, dates and places, and the records each one
+     rests on; a father and son or two cousins of the same name are common, and the same name is
+     never enough; two places: their levels in `merge.conflicts` and the events held there).
      The same: the edit `merge_people` or `merge_places` with the `issue`, and in `choices` the side (`merge.keep` or `merge.other`)
      whose value is right for each fact or level of `merge.conflicts`. Two different ones (two
      neighbouring villages with close names): `hide_issue`, with the reason;

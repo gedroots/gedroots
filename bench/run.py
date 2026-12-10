@@ -32,6 +32,18 @@ import tasks  # noqa: E402
 ROOT = HERE.parent
 MCP_PORT = 47280
 TOKEN = "bench"
+PROMPTS = ROOT / "crates" / "gedroots" / "src" / "agent" / "prompts"
+
+
+def request(task, method):
+    """What the agent is asked: the user's words alone, or wrapped in one of GEDRoots' MCP prompts
+    (`research`, `read_record`) the way the app serves it, so that a change to a prompt's method shows
+    in the bench."""
+    if method == "none":
+        return task.prompt
+    reading = (PROMPTS / "reading.md").read_text(encoding="utf-8").strip()
+    template = (PROMPTS / f"{method}.md").read_text(encoding="utf-8")
+    return template.replace("{reading}", reading).replace("{target}", f"My request: {task.prompt.strip()}")
 
 # Lean system prompt: the agent is a research assistant, not a coding assistant.
 LEAN = ("You are a genealogy research assistant working for the user of GEDRoots, a family tree app. Your only "
@@ -67,10 +79,15 @@ def display():
 def start_app(app, tree, run_dir, disp):
     """GEDRoots on the tree, with agents on and its own config, data and journal."""
     config = run_dir / "config"
+    env = dict(os.environ)
+    if sys.platform == "darwin":
+        # macOS ignores XDG: GEDRoots reads ~/Library/Application Support, so the run gets a home
+        # of its own rather than the user's settings, agent token and recent files.
+        env["HOME"] = str(run_dir / "home")
+        config = run_dir / "home" / "Library" / "Application Support"
     (config / "GEDRoots").mkdir(parents=True, exist_ok=True)
     (config / "GEDRoots" / "agents").write_text(f"enabled=1\ntoken={TOKEN}\nclient=\n")
-    env = dict(os.environ,
-               XDG_CONFIG_HOME=str(config),
+    env.update(XDG_CONFIG_HOME=str(config),
                XDG_DATA_HOME=str(run_dir / "data"),
                XDG_STATE_HOME=str(run_dir / "state"),
                XDG_CACHE_HOME=str(run_dir / "cache"),
@@ -228,7 +245,7 @@ def journal_metrics(path):
     return m
 
 
-def run_one(task, model, n, out, app, disp, system, max_turns, timeout):
+def run_one(task, model, n, out, app, disp, system, max_turns, timeout, method="none"):
     run_dir = out / f"{task.id}-{model.replace(':', '_')}-{n}"
     if (run_dir / "result.json").exists():
         return json.loads((run_dir / "result.json").read_text())
@@ -245,10 +262,10 @@ def run_one(task, model, n, out, app, disp, system, max_turns, timeout):
             empty = run_dir / "cwd"
             empty.mkdir()
             if is_codex(model):
-                args = codex_args(run_dir) + [task.prompt]
+                args = codex_args(run_dir) + [request(task, method)]
                 env = dict(os.environ, CODEX_HOME=str(codex_home(run_dir, model, system)), GEDROOTS_BENCH_TOKEN=TOKEN)
             else:
-                args, env = claude_args(model, system, max_turns) + [task.prompt], None
+                args, env = claude_args(model, system, max_turns) + [request(task, method)], None
             started = time.time()
             try:
                 subprocess.run(args, cwd=empty, stdin=subprocess.DEVNULL, stdout=o, stderr=e, env=env, timeout=timeout,
@@ -306,6 +323,8 @@ def main():
     ap.add_argument("--out", default=str(HERE / "results"))
     ap.add_argument("--system", choices=["default", "lean"], default="lean",
                     help="Claude Code's own system prompt, or a short research-assistant one")
+    ap.add_argument("--method", choices=["none", "research", "read_record"], default="none",
+                    help="send the user's request alone, or inside GEDRoots' MCP prompt of that name")
     ap.add_argument("--max-turns", type=int, default=60)
     ap.add_argument("--timeout", type=int, default=1200, help="seconds per run")
     ap.add_argument("--trees", metavar="DIR", help="only write the tasks' trees to DIR and stop")
@@ -338,12 +357,13 @@ def main():
             for model in a.models.split(","):
                 for t in chosen:
                     results.append(run_one(t, model, n, out, pathlib.Path(a.app), disp, a.system, a.max_turns,
-                                           a.timeout))
+                                           a.timeout, a.method))
     finally:
         server.shutdown()
         if xvfb:
             xvfb.terminate()
-    meta = dict(label=label, commit=commit, system=a.system, date=datetime.datetime.now().isoformat(timespec="seconds"))
+    meta = dict(label=label, commit=commit, system=a.system, method=a.method,
+                date=datetime.datetime.now().isoformat(timespec="seconds"))
     (out / "summary.json").write_text(json.dumps(dict(meta=meta, runs=results), ensure_ascii=False, indent=2))
     (out / "summary.md").write_text(report.markdown(meta, results))
     print(out / "summary.md")

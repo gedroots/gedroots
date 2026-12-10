@@ -51,8 +51,8 @@ Identifiers such as `I12` are only for passing between tools. The server's instr
 
 | Prompt | Arguments | Does |
 | --- | --- | --- |
-| `research` | `person`, `event`, `focus`, all optional | Carries on from where the research stands: picks a lead, finds the archive and register, searches it at a human pace, notes every search, reads the record found and proposes it, then notes the next search to make |
-| `read_record` | `file`, `person`, both optional | Transcribes the record, checks it against the person's sheet, identifies each person with `search_people`, picks or describes the source with `search_sources`, then calls `propose_record` and corrects the proposal if it's refused |
+| `research` | `person`, `event`, `focus`, all optional | Carries on from where the research stands: picks a lead, finds the archive and register, searches it at a human pace, notes every search (a table that gives nothing is followed by the register itself), reads the record found and proposes it, then notes the next search to make |
+| `read_record` | `file`, `person`, both optional | Transcribes the record, correlates it with the person's sheet and the records already cited, says what contradicts the tree and which evidence it believes, identifies each person with `search_people`, picks or describes the source with `search_sources`, then calls `propose_record` and corrects the proposal if it's refused |
 | `review_quality` | `category`, `person`, both optional | Goes through the Data Quality issues, checks each one against the sheets and sources, and proposes a fix, an edit or hiding it with `propose_change` |
 | `write_book` | `book`, `chapter`, both optional | Writes a family book chapter by chapter, with historical context searched in reliable sources, and proposes it with `propose_chapter` |
 

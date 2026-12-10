@@ -100,7 +100,8 @@ def by_task(runs):
 
 def markdown(meta, runs):
     lines = [f"# Bench {meta['label']}", "",
-             f"Commit `{meta['commit']}`, {meta['date']}, system prompt `{meta['system']}`, {len(runs)} runs.", ""]
+             f"Commit `{meta['commit']}`, {meta['date']}, system prompt `{meta['system']}`, "
+             f"method `{meta.get('method', 'none')}`, {len(runs)} runs.", ""]
     head = ["model", "task"] + list(METRICS)
     lines += ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
     by_model = {}

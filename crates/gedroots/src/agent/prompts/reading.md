@@ -23,9 +23,22 @@
    what you are unsure of too (a doubtful reading, a probable identity), with its honest
    `quality` and your doubt in `remarks`: the user decides when reviewing. Keep a fact only in the
    transcription when it is illegible, and say why in `remarks`. Do not give every fact the record's
-   date: an occupation or residence may be current, former or undated.
-3. Check that the record is about the person in the tree: call `person_sheet` and compare names,
-   dates, places and parents. If it clearly does not match, stop and tell the user why. If it
+   date: an occupation or residence may be current, former or undated. Judge each fact by who gave
+   it: the parents and the officer know a birth first-hand, but a deceased's age, birthplace and
+   parents are often given by a neighbour or a son who reports what he heard. A decennial table,
+   an index, a society's transcription or a later copy is a derivative: use it to find the original,
+   then read and cite the original. Propose from a derivative only when the original is lost or not
+   online, and say so in `remarks`.
+3. Check that the record is about the person in the tree: call `person_sheet` and correlate the
+   record with everything the tree already has. Put its facts on the person's timeline and compare
+   names, ages, places, parents, spouses and occupations with the records already cited. Witnesses,
+   godparents and neighbours who also appear in the family's other records tie the record to the
+   same person; a namesake in the same parish (a father and son, two cousins) is told apart by
+   them, the spouse and the parents, never by the name alone. When the record contradicts the
+   tree (a different age, date or parent), say in `remarks` what disagrees, which evidence you
+   believe and why: made closer to the event, by a first-hand informant, an original rather than
+   a copy, agreeing with other records. Never settle a contradiction silently, in either
+   direction. If it clearly does not match, stop and tell the user why. If it
    probably matches but something is uncertain (a parent's name missing, a date a few years
    off), propose it anyway with a lower `quality` and say what is uncertain in `remarks`. If you
    cannot tell whether it is about this person at all (an age that contradicts the tree, two
