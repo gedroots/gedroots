@@ -509,23 +509,7 @@ pub fn check_identities(proposal: &Proposal, ruled_out: &[Vec<String>], h: &Hypo
     ))
 }
 
-/// A reference with a web address in it (`acte 12, https://…/ark:/…/v5`): the reference without
-/// it, and the address. The separators left around it go too.
-pub fn split_url(page: &str) -> (String, Option<String>) {
-    let Some(start) = page.find("https://").or_else(|| page.find("http://")) else {
-        return (page.trim().to_string(), None);
-    };
-    let end = page[start..].find(char::is_whitespace).map_or(page.len(), |e| start + e);
-    let url = page[start..end].trim_end_matches(['.', ',', ';', ')', ']']).to_string();
-    let seps: &[char] = &[' ', ',', ';', ':', '-', '–', '—', '(', ')', '[', ']', '|', '·'];
-    let before = page[..start].trim_end_matches(seps);
-    let after = page[start + url.len()..].trim_start_matches(seps);
-    let rest = match (before.is_empty(), after.is_empty()) {
-        (false, false) => format!("{before}, {after}"),
-        _ => format!("{before}{after}"),
-    };
-    (rest.trim().to_string(), Some(url))
-}
+pub use gedcom::weblink::split_url;
 
 fn opt(s: &Option<String>) -> &str {
     s.as_deref().map(str::trim).unwrap_or("")

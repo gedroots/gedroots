@@ -577,10 +577,10 @@ fn copies_of_a_source_are_merged() {
 1 PUBL Mariages 1735–1820
 1 REPO @R1@
 0 @S4@ SOUR
-1 TITL Death of Vitus
+1 TITL Death of Vitus KRAUT
 1 PUBL Sterbebuch 1800–1830
 0 @S5@ SOUR
-1 TITL Death register, Hanfthal
+1 TITL Death of Vitus Kraut, Hanfthal
 1 PUBL Sterbebuch 1800-1830
 0 @R1@ REPO
 1 NAME Archives
@@ -800,4 +800,46 @@ fn a_merge_closes_the_leads_it_fills_in_the_same_pass() {
     use gedcom::leads::Goal;
     use gedcom::research_log::TaskState;
     assert_eq!(g.research_task("F2", Goal::Marriage).unwrap().state, TaskState::Found);
+}
+
+#[test]
+fn a_web_address_in_a_reference_moves_to_the_web_link() {
+    let mut g = Gedcom::parse(
+        "0 HEAD
+1 GEDC
+2 VERS 7.0
+0 @I1@ INDI
+1 NAME Anna /HOFER/
+1 BAPM
+2 DATE 19 MAY 1819
+2 SOUR @S1@
+3 PAGE p.122, vue 123 (https://data.matricula-online.eu/de/x/002_01/?pg=123)
+1 DEAT
+2 SOUR @S1@
+3 PAGE ARK https://archives.example.org/ark:/1/v5
+1 BURI
+2 SOUR @S1@
+3 PAGE acte 4, vue 9
+0 @S1@ SOUR
+1 TITL Kammern — Registres paroissiaux
+0 TRLR
+",
+    )
+    .unwrap();
+    let issues: Vec<_> = quality::run(&g).into_iter().filter(|i| i.code == "url_in_page").collect();
+    let paths: Vec<Vec<usize>> = issues.iter().map(|i| i.path.clone()).collect();
+    assert_eq!(paths.len(), 2);
+    assert!(paths.contains(&vec![1, 1]) && paths.contains(&vec![2, 0]));
+    assert_eq!(quality::category("url_in_page"), Category::Citations);
+
+    assert_eq!(g.fix_issues(&issues), 2);
+    let r = g.get("I1").unwrap();
+    assert_eq!(r.path_val(&["BAPM", "SOUR", "PAGE"]), Some("p.122, vue 123"));
+    // A reference that was only the address goes.
+    assert!(r.child("DEAT").unwrap().child("SOUR").unwrap().child("PAGE").is_none());
+    assert_eq!(r.path_val(&["BURI", "SOUR", "PAGE"]), Some("acte 4, vue 9"));
+    let links: Vec<String> = g.web_links("S1").into_iter().map(|l| l.url).collect();
+    assert_eq!(links.len(), 2);
+    assert!(links.iter().any(|u| u.ends_with("?pg=123")));
+    assert!(quality::run(&g).iter().all(|i| i.code != "url_in_page"));
 }

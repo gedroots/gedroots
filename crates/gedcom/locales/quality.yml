@@ -33,6 +33,9 @@ quality.category.coords:
 quality.category.research:
   en: "Research Leads"
   fr: "Pistes de recherche"
+quality.category.citations:
+  en: "Sources and Citations"
+  fr: "Sources et citations"
 quality.category.sources:
   en: "Events Without Sources"
   fr: "Événements sans source"
@@ -93,6 +96,12 @@ quality.fix.read_in_years:
 quality.fix.read_all_in_years:
   en: "Read All in Years"
   fr: "Tout lire en années"
+quality.fix.move_to_link:
+  en: "Move to the Web Link"
+  fr: "Déplacer vers le lien web"
+quality.fix.move_all_to_links:
+  en: "Move All to Web Links"
+  fr: "Tout déplacer vers les liens web"
 quality.fix.merge:
   en: "Merge"
   fr: "Fusionner"
@@ -204,6 +213,9 @@ quality.possible_duplicate_source:
 quality.stale_lead:
   en: "%{lead} of %{who}: the lead is still open although the record is cited"
   fr: "%{lead} de %{who} : la piste est encore ouverte alors que l’acte est cité"
+quality.url_in_page:
+  en: "%{who}, “%{source}”: web address in the reference “%{page}”"
+  fr: "%{who}, « %{source} » : adresse web dans la référence « %{page} »"
 quality.duplicate_media:
   en: "“%{a}” and “%{b}” point to the same file"
   fr: "« %{a} » et « %{b} » désignent le même fichier"

@@ -296,8 +296,9 @@ with the right code.
 | `age_mismatch` | `AGE` of an individual event, or `HUSB.AGE`/`WIFE.AGE` of a family event, more than 2 years off the age the birth (else baptism) and event dates give, for every possible date |
 | `same_couple` | Two `FAM` of the same union: same `HUSB` and `WIFE`, or one spouse in common, no other spouse in one of them and a `CHIL` in both; merged into the one with the most children and events |
 | `duplicate_source` | Two `SOUR` with the same `TITL`, `AUTH`, `PUBL`, `ABBR`, `REPO` and `CALN` (compared loosely); merged into the most cited: its citations, notes, media and data move to it |
-| `possible_duplicate_source` | One fact cites two sources for the same `PAGE` of the same register (`PUBL`, or `REPO` and `CALN`) |
+| `possible_duplicate_source` | One fact cites two sources for the same `PAGE` of the same register (`PUBL`, or `REPO` and `CALN`), whose titles are the same or one within the other |
 | `stale_lead` | `_GR_TASK` still `PLANNED` (or without `_GR_STAT`) whose record is cited in the tree (`BIRT`/`BAPM`/`CHR`, `MARR`, `DEAT`/`BURI`/`CREM` with a `SOUR`); closed as `FOUND` |
+| `url_in_page` | Citation whose `PAGE` holds a web address; the address becomes a web link of the source (`OBJE` with a `FILE` URL, titled with the source and the reference) and leaves the `PAGE` (removed when nothing else is left) |
 | `conflicting_fact` | Two values of a vital event whose dates or places contradict each other, or two estimates that only overlap (same `TYPE` or none) |
 | `possible_duplicate` | Two individuals that may be the same person; hidden with `_GR_DISTINCT` on the pair, not `_GR_IGNORE` |
 
