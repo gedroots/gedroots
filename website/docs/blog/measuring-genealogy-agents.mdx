@@ -1,0 +1,102 @@
+---
+title: Measuring how AI agents do genealogy research
+type: blog
+date: 2026-12-10
+description: We built a bench of research tasks in fictitious registers to see how AI agents use GEDRoots, then changed what GEDRoots sends them. In 2026.12.1, agents read records for half the cost and pass every simple task.
+authors: GEDRoots
+---
+
+*December 10, 2026*
+
+Since GEDRoots can talk to AI agents, people ask them for research: find the baptism of a great-grandmother, check a date in the tree against the record, link a child to their parents. The agent reads the archives, then proposes what it found, and nothing enters the tree until you accept it in **To Review**.
+
+Whether this works depends on the agent, but also on what GEDRoots tells it at each step: how a register page is described, what the research log says, how an error is worded. We had opinions about all of this. We wanted measurements.
+
+## A family that never existed
+
+You can't measure research on a real tree: the answers aren't known, and the people are real. So the bench invents a family. Three generations live in four villages of Brittany in the second half of the 19th century, among other invented families, and they were born, married and died in civil registers that a script writes, one image per view. Three villages have registers in a clean printed hand. The fourth has handwritten ones, kept by three clerks in turn, with the fuller wording of later registers: ages, the declarant, a child born "yesterday". Nobody in it is real.
+
+A small local website serves these registers the way a departmental archive does: a list of towns, then registers by years, then numbered views. It notes which views each agent opens.
+
+The registers hold traps that real ones hold too. Two cousins have the same given names and were born the same year. A clerk wrote a surname the way he heard it. The tree gives a marriage the wrong year. A day was misread when a date was copied into the tree.
+
+Each task starts from a tree with a gap and a request, written the way a person would write it:
+
+| Task | What the agent must do |
+| --- | --- |
+| Find a birth among homonyms | pick the right child among two with the same name |
+| Find a marriage | locate it, transcribe it, propose it with both families |
+| Correct a misread given name | change the name without touching the rest |
+| Resume a search where it stopped | continue from the research log, not from scratch |
+| Link a person to her parents | read several records and create one family, not two |
+| Read a handwritten birth | find the facts in a cursive record |
+| Tell close homonyms apart | use the parents' names, not only the person's |
+| Find a marriage the tree dates wrong | widen the search when the given year is empty |
+| Recognize names the clerk misspelled | match the record, keep the tree's spelling |
+| Correct a date against a handwritten record | read "born yesterday" and count back one day |
+
+The first five are the everyday cases. The last five are harder, and all of them are in the handwritten registers.
+
+GEDRoots and the agent then run on a test machine, with nothing else connected: the agent can only use the GEDRoots tools. When it stops, a script opens the tree and grades what was proposed: the right event, the right date and place, the right people linked, or the right correction. A task passes when every point is met. The script also counts what a person would notice in review: a person created twice, a search missing from the research log.
+
+The bench and its tasks are in [the repository](https://github.com/gedroots/gedroots/tree/main/bench). Anyone can run it, add a task, or try another agent.
+
+## What agents actually do
+
+The bench also records every call the agent makes to GEDRoots. Reading these calls was more useful than the scores.
+
+An agent reads a register the way you do: view after view. Most of its time and most of its cost go to that reading. What a single view costs depends on what GEDRoots sends back: the page's text, its links, an image, a summary of the research so far. Each of these is read again by the model on every following step, so a few extra kilobytes on a view are paid for many times over.
+
+So the work for this release was about the answers, not the agents.
+
+## What changes in 2026.12.1
+
+**Shorter answers when browsing.** A register's table of contents can list sixty views. GEDRoots now folds long numbered lists into one line, such as "views 1 to 62", and keeps the links that matter. The summary of a research in progress gives the clues found and the last steps, not the whole history.
+
+**The image comes with the view.** When an agent opens a view, it can ask for a small image to skim the page, or a full one to read the record. It no longer has to find, download and open the image in separate steps. On the bench, this alone cut the number of calls by about a third.
+
+**The research log writes itself.** Each view an agent opens is noted in the research log of the lead it works on. When you or another agent come back to a search, you can see which pages were already read, without relying on the agent to write it down.
+
+**Clearer parameters.** A name can be given whole, as it appears in the record, rather than split into parts. When a call can't be carried out, the answer says why and what to send instead.
+
+**Proposals carry the agent's name.** In To Review, each proposal shows which agent made it, as the agent reports itself, so you can tell two assistants apart.
+
+## Results
+
+We ran each task twice with two models from Anthropic, Claude Sonnet and Claude Opus, once on GEDRoots as it was before these changes and once on 2026.12.1. The first measure only had the five everyday tasks; the harder ones were written along the way.
+
+Everyday tasks:
+
+| | Before | 2026.12.1 |
+| --- | --- | --- |
+| Sonnet: tasks passed | 93 % | 100 % |
+| Sonnet: cost per task | $0.41 | $0.21 |
+| Opus: tasks passed | 93 % | 100 % |
+| Opus: cost per task | $0.92 | $0.47 |
+| Calls to GEDRoots per task | 24 to 28 | 20 to 22 |
+| Text read by the model per task | 1.2 to 1.4 M tokens | 0.56 M tokens |
+
+Harder tasks, on 2026.12.1:
+
+| | Sonnet | Opus |
+| --- | --- | --- |
+| Tasks passed | 80 % | 100 % |
+| Cost per task | $0.21 | $0.53 |
+
+Costs are at the provider's API prices, for a task that takes under three minutes. The samples are small, two or three runs per task, so a single run moves a percentage by a lot; the cost and the number of calls are steadier than the pass rate.
+
+## Sonnet or Opus?
+
+For the everyday tasks, both pass and Sonnet costs less than half as much. The difference shows on the harder ones, and on one in particular: the marriage the tree dates wrong. In both runs, Sonnet read the whole year the tree gave, found no record, said so plainly, noted what it had read in the research log and suggested where to look next: neighbouring villages, the children's births. It didn't look at the year before, where the record was. Opus did, every time.
+
+That's a reasonable failure: nothing false was proposed, and the log says exactly what was checked. But it suggests a rule of thumb. For finding and reading records the tree points to, Sonnet does the job. When the tree itself may be wrong, the larger model is worth its price.
+
+## A journal for your own sessions
+
+The bench records calls with a journal that GEDRoots now keeps on every computer: one line per call to an agent tool, in the application's log folder. By default it holds only what can be shared without revealing the tree: the tool, how long it took, the size of the answer, and errors with names and dates replaced by placeholders.
+
+If an agent behaves strangely with your file, this journal shows where it stumbled, and you can attach it to a bug report. Where to find it and how to turn on more detail for a test tree is explained in [the agents documentation](https://github.com/gedroots/gedroots/blob/main/docs/agents.md#call-journal).
+
+## Next
+
+We now run the bench before changing what GEDRoots sends agents. It will grow with the cases that real research brings: registers in Latin, tables of ten-year indexes, records split across two views. If you have a research task that agents get wrong, describe it in an [issue](https://github.com/gedroots/gedroots/issues): it can become a task of the bench, with a family that never existed.
