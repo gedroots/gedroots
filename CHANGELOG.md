@@ -1,5 +1,30 @@
 # Changelog
 
+## [2026.12.2](https://github.com/gedroots/gedroots/releases/tag/v2026.12.2) - 2026-12-11
+
+### 🔄 Changed
+
+- Keep research and browse answers small for agents by @antoninguyot in [#218](https://github.com/gedroots/gedroots/pull/218)
+- Read records and pages more faithfully for agents by @antoninguyot in [#220](https://github.com/gedroots/gedroots/pull/220)
+- Let subagents of one agent share the Archives window by @antoninguyot in [#222](https://github.com/gedroots/gedroots/pull/222)
+- Keep one family per couple when agents link parents by @antoninguyot in [#224](https://github.com/gedroots/gedroots/pull/224)
+- Let agents run their own script in their Archives tabs by @antoninguyot in [#225](https://github.com/gedroots/gedroots/pull/225)
+- Let agents fix names from records and wrong log entries by @antoninguyot in [#226](https://github.com/gedroots/gedroots/pull/226)
+- Keep context boxes whole, sources under the record, no hyphenated names by @antoninguyot in [#221](https://github.com/gedroots/gedroots/pull/221)
+- Vital events given twice, merged or flagged as contradictory by @antoninguyot in [#227](https://github.com/gedroots/gedroots/pull/227)
+- Estimated births and deaths beside an exact baptism or burial by @antoninguyot in [#228](https://github.com/gedroots/gedroots/pull/228)
+- Ages written on events that the dates contradict by @antoninguyot in [#230](https://github.com/gedroots/gedroots/pull/230)
+- Build llama.cpp without OpenSSL, which it does not use by @antoninguyot in [#232](https://github.com/gedroots/gedroots/pull/232)
+- The same couple in two families, merged into one by @antoninguyot in [#231](https://github.com/gedroots/gedroots/pull/231)
+- Sources entered twice, merged into one by @antoninguyot in [#233](https://github.com/gedroots/gedroots/pull/233)
+- Close leads whose record is cited, in Quality and when a proposal is saved by @antoninguyot in [#234](https://github.com/gedroots/gedroots/pull/234)
+- Reviewer messages apart, web addresses out of references, tree places in the log, notes moved to the research log by @antoninguyot in [#235](https://github.com/gedroots/gedroots/pull/235)
+- Caches follow .cargo/config.toml, so llama.cpp is configured again by @antoninguyot in [#237](https://github.com/gedroots/gedroots/pull/237)
+- Austria and Czechia by @antoninguyot in [#236](https://github.com/gedroots/gedroots/pull/236)
+- Ages in years written as days read in years; merges close the leads they fill by @antoninguyot in [#238](https://github.com/gedroots/gedroots/pull/238)
+- Web addresses in references move to the source's web links by @antoninguyot in [#239](https://github.com/gedroots/gedroots/pull/239)
+- Let the agents' server listen on another port by @antoninguyot in [#229](https://github.com/gedroots/gedroots/pull/229)
+
 ## [2026.12.1](https://github.com/gedroots/gedroots/releases/tag/v2026.12.1) - 2026-12-09
 
 ### 🔄 Changed
