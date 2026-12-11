@@ -50,13 +50,14 @@ pub enum Category {
     Media,
     Places,
     Research,
+    Citations,
     Sources,
     Files,
     Coords,
 }
 
 impl Category {
-    pub const ALL: [Category; 11] = [
+    pub const ALL: [Category; 12] = [
         Category::Duplicates,
         Category::Dates,
         Category::Family,
@@ -65,6 +66,7 @@ impl Category {
         Category::Media,
         Category::Places,
         Category::Research,
+        Category::Citations,
         Category::Sources,
         Category::Files,
         Category::Coords,
@@ -80,6 +82,7 @@ impl Category {
             Category::Media => t!("quality.category.media"),
             Category::Places => t!("quality.category.places"),
             Category::Research => t!("quality.category.research"),
+            Category::Citations => t!("quality.category.citations"),
             Category::Coords => t!("quality.category.coords"),
             Category::Sources => t!("quality.category.sources"),
             Category::Files => t!("quality.category.files"),
@@ -97,6 +100,7 @@ impl Category {
             Category::Media => "media",
             Category::Places => "places",
             Category::Research => "research",
+            Category::Citations => "citations",
             Category::Coords => "coords",
             Category::Sources => "sources",
             Category::Files => "files",
@@ -131,6 +135,7 @@ pub fn category(code: &str) -> Category {
         "possible_duplicate_place" | "place_hierarchy" | "bad_coords" | "place_format" => Category::Places,
         "missing_coords" => Category::Coords,
         "stale_lead" => Category::Research,
+        "url_in_page" => Category::Citations,
         "possible_duplicate"
         | "duplicate_fact"
         | "superseded_estimate"
@@ -170,6 +175,9 @@ pub fn fix_of(code: &str) -> Option<Fix> {
             Fix { label: t!("quality.fix.create_media"), batch: Some(t!("quality.fix.create_all_media")) }
         }
         "place_hierarchy" => Fix { label: t!("quality.fix.harmonize"), batch: None },
+        "url_in_page" => {
+            Fix { label: t!("quality.fix.move_to_link"), batch: Some(t!("quality.fix.move_all_to_links")) }
+        }
         "age_read_as_days" => {
             Fix { label: t!("quality.fix.read_in_years"), batch: Some(t!("quality.fix.read_all_in_years")) }
         }
@@ -243,6 +251,7 @@ pub fn run_with(g: &Gedcom, files: Option<&Files>) -> Vec<Issue> {
     same_couple(g, &mut more);
     duplicate_sources(g, &mut more);
     stale_leads(g, &mut more);
+    urls_in_pages(g, &mut more);
     empty(g, &mut more);
     unused(g, &mut more);
     media(g, files, &mut more);
@@ -507,9 +516,19 @@ fn source_copies(g: &Gedcom) -> Vec<(String, String)> {
     out
 }
 
+/// Titles of two sources that may name the same record: equal, or one within the other, case,
+/// accents, spaces and punctuation aside. Two records of one register have different titles (the
+/// burial of one person, the marriage of another).
+fn same_title(g: &Gedcom, a: &str, b: &str) -> bool {
+    let title = |x: &str| crate::proposal::loose(g.get(x).and_then(|s| s.child_val("TITL")).unwrap_or(""));
+    let (a, b) = (title(a), title(b));
+    !a.is_empty() && !b.is_empty() && (a.contains(&b) || b.contains(&a))
+}
+
 /// Two copies of a source (`duplicate_source`, merged), and two sources that one fact cites for the
-/// same page of the same register (`possible_duplicate_source`): the same record entered as two
-/// sources, to compare. Two facts citing the same page are not enough: a page holds several records.
+/// same page of the same register, under the same title or one within the other
+/// (`possible_duplicate_source`): the same record entered as two sources, to compare. Two facts
+/// citing the same page are not enough: a page holds several records.
 fn duplicate_sources(g: &Gedcom, out: &mut Vec<Issue>) {
     let label = |x: &str| g.record_label(x);
     for (other, keep) in source_copies(g) {
@@ -549,7 +568,10 @@ fn duplicate_sources(g: &Gedcom, out: &mut Vec<Issue>) {
         for (i, a) in v.iter().enumerate() {
             for b in &v[i + 1..] {
                 let (a, b) = if a < b { (a, b) } else { (b, a) };
-                if g.source_key(a) != g.source_key(b) && !pairs.iter().any(|p| (&p.0, &p.1) == (a, b)) {
+                if g.source_key(a) != g.source_key(b)
+                    && same_title(g, a, b)
+                    && !pairs.iter().any(|p| (&p.0, &p.1) == (a, b))
+                {
                     pairs.push((a.clone(), b.clone()));
                 }
             }
@@ -575,6 +597,50 @@ fn stale_leads(g: &Gedcom, out: &mut Vec<Issue>) {
         let message =
             t!("quality.stale_lead", lead = event_label(goal.tag()).unwrap_or_default(), who = g.record_label(&owner));
         out.push(issue(Severity::Info, "stale_lead", &owner, vec![i], message.into()));
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Citations
+// ---------------------------------------------------------------------------
+
+/// Positions of the citations (`SOUR` with a pointer) of a record, from the record.
+fn citations(r: &Node) -> Vec<Vec<usize>> {
+    fn walk(n: &Node, path: &mut Vec<usize>, out: &mut Vec<Vec<usize>>) {
+        for (i, c) in n.children.iter().enumerate() {
+            path.push(i);
+            if c.tag == "SOUR" && c.pointer().is_some() {
+                out.push(path.clone());
+            }
+            walk(c, path, out);
+            path.pop();
+        }
+    }
+    let mut out = Vec::new();
+    walk(r, &mut Vec::new(), &mut out);
+    out
+}
+
+fn at_path<'a>(r: &'a Node, path: &[usize]) -> Option<&'a Node> {
+    path.iter().try_fold(r, |n, &i| n.children.get(i))
+}
+
+/// A citation whose reference (`PAGE`) holds a web address: the address is the record's web page,
+/// a link of the source, not part of the reference.
+fn urls_in_pages(g: &Gedcom, out: &mut Vec<Issue>) {
+    for r in g.records.iter().filter(|r| matches!(r.tag.as_str(), "INDI" | "FAM")) {
+        let Some(x) = r.xref.as_deref() else { continue };
+        for path in citations(r) {
+            let Some(c) = at_path(r, &path) else { continue };
+            let Some(page) = c.child_val("PAGE").filter(|p| crate::weblink::split_url(p).1.is_some()) else {
+                continue;
+            };
+            let source = c.pointer().map(|s| g.record_label(s)).unwrap_or_default();
+            let message = t!("quality.url_in_page", who = g.record_label(x), source = source, page = page);
+            let mut found = issue(Severity::Warning, "url_in_page", x, path, message.into());
+            found.related = c.pointer().map(str::to_string).into_iter().collect();
+            out.push(found);
+        }
     }
 }
 
@@ -1290,6 +1356,7 @@ impl Gedcom {
                 "same_couple" => i.related.first().is_some_and(|keep| self.merge_families(keep, &i.xref).is_ok()),
                 "stale_lead" => self.close_stale_lead(&i.xref, &i.path),
                 "age_read_as_days" => self.read_age_in_years(&i.xref, &i.path),
+                "url_in_page" => self.move_url_to_link(&i.xref, &i.path),
                 "duplicate_source" => i.related.first().is_some_and(|keep| self.merge_sources(keep, &i.xref).is_ok()),
                 "place_hierarchy" => match (&i.related[..], i.path.first()) {
                     ([parent, from, to], Some(&level)) => self.rename_jurisdiction(level, parent, from, to) > 0,
@@ -1354,6 +1421,31 @@ impl Gedcom {
             }
         }
         r.children.remove(i);
+        true
+    }
+
+    /// Takes the web address out of the reference of the citation at `path`, and makes it a web
+    /// link of the cited source, titled with the source and the reference, as a proposal does.
+    fn move_url_to_link(&mut self, xref: &str, path: &[usize]) -> bool {
+        let Some(c) = self.get(xref).and_then(|r| at_path(r, path)).filter(|c| c.tag == "SOUR") else { return false };
+        let (Some(source), Some(page)) = (c.pointer().map(str::to_string), c.child_val("PAGE")) else { return false };
+        let (rest, Some(url)) = crate::weblink::split_url(page) else { return false };
+        let title =
+            [self.get(&source).and_then(|s| s.child("TITL")).map(|t| t.text()).unwrap_or_default(), rest.clone()]
+                .into_iter()
+                .filter(|s| !s.trim().is_empty())
+                .collect::<Vec<_>>()
+                .join(", ");
+        if self.add_web_link(&source, &url, &title).is_err() {
+            return false;
+        }
+        let Some(r) = self.get_mut(xref) else { return false };
+        let Some(c) = path.iter().try_fold(r, |n, &i| n.children.get_mut(i)) else { return false };
+        if rest.is_empty() {
+            c.children.retain(|p| p.tag != "PAGE");
+        } else {
+            c.set_child_val("PAGE", &rest);
+        }
         true
     }
 
