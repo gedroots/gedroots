@@ -30,6 +30,12 @@ quality.category.places:
 quality.category.coords:
   en: "Places Without Coordinates"
   fr: "Lieux sans coordonnées"
+quality.category.research:
+  en: "Research Leads"
+  fr: "Pistes de recherche"
+quality.category.citations:
+  en: "Sources and Citations"
+  fr: "Sources et citations"
 quality.category.sources:
   en: "Events Without Sources"
   fr: "Événements sans source"
@@ -72,6 +78,30 @@ quality.fix.infer_format:
 quality.fix.infer_formats:
   en: "Infer All Formats"
   fr: "Déduire tous les formats"
+quality.fix.delete_estimate:
+  en: "Delete the Estimate"
+  fr: "Supprimer l’estimation"
+quality.fix.delete_estimates:
+  en: "Delete All Estimates"
+  fr: "Supprimer toutes les estimations"
+quality.fix.close_found:
+  en: "Close as Found"
+  fr: "Fermer comme trouvée"
+quality.fix.close_all_found:
+  en: "Close All as Found"
+  fr: "Tout fermer comme trouvées"
+quality.fix.read_in_years:
+  en: "Read in Years"
+  fr: "Lire en années"
+quality.fix.read_all_in_years:
+  en: "Read All in Years"
+  fr: "Tout lire en années"
+quality.fix.move_to_link:
+  en: "Move to the Web Link"
+  fr: "Déplacer vers le lien web"
+quality.fix.move_all_to_links:
+  en: "Move All to Web Links"
+  fr: "Tout déplacer vers les liens web"
 quality.fix.merge:
   en: "Merge"
   fr: "Fusionner"
@@ -156,6 +186,36 @@ quality.moved_file:
 quality.missing_file:
   en: "%{who}: %{file}"
   fr: "%{who} : %{file}"
+quality.duplicate_fact:
+  en: "%{event} of %{who} given twice: %{a} and %{b}"
+  fr: "%{event} de %{who} en double : %{a} et %{b}"
+quality.conflicting_fact:
+  en: "%{event} of %{who}: %{a} or %{b}?"
+  fr: "%{event} de %{who} : %{a} ou %{b} ?"
+quality.superseded_estimate:
+  en: "%{event} of %{who}: estimate (%{estimate}) beside an exact date (%{exact}, %{date})"
+  fr: "%{event} de %{who} : estimation (%{estimate}) à côté d’une date exacte (%{exact}, %{date})"
+quality.age_mismatch:
+  en: "%{event} of %{who}: %{ages}"
+  fr: "%{event} de %{who} : %{ages}"
+quality.age_from_dates:
+  en: "age written %{written}, %{computed} from the dates"
+  fr: "âge noté %{written}, %{computed} d’après les dates"
+quality.same_couple:
+  en: "%{family} is recorded as two families"
+  fr: "%{family} figure dans deux familles"
+quality.duplicate_source:
+  en: "“%{source}” is entered twice"
+  fr: "« %{source} » est saisie deux fois"
+quality.possible_duplicate_source:
+  en: "“%{a}” and “%{b}” are cited for the same page of the same register by one fact"
+  fr: "« %{a} » et « %{b} » sont citées pour la même page du même registre par un même fait"
+quality.stale_lead:
+  en: "%{lead} of %{who}: the lead is still open although the record is cited"
+  fr: "%{lead} de %{who} : la piste est encore ouverte alors que l’acte est cité"
+quality.url_in_page:
+  en: "%{who}, “%{source}”: web address in the reference “%{page}”"
+  fr: "%{who}, « %{source} » : adresse web dans la référence « %{page} »"
 quality.duplicate_media:
   en: "“%{a}” and “%{b}” point to the same file"
   fr: "« %{a} » et « %{b} » désignent le même fichier"

@@ -68,7 +68,7 @@ impl Goal {
     }
 
     /// Events that count as this record (a baptism for a birth, a burial for a death).
-    fn tags(self) -> &'static [&'static str] {
+    pub(crate) fn tags(self) -> &'static [&'static str] {
         match self {
             Goal::Birth => &["BIRT", "BAPM", "CHR"],
             Goal::Marriage => &["MARR"],

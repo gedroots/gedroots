@@ -1572,8 +1572,8 @@ pub fn gedcom_age(s: &str) -> Option<String> {
     })
 }
 
-/// GEDCOM age (`32y`, `6m`) in French (“32 ans”, “6 mois”).
-fn age_from_gedcom(s: &str) -> String {
+/// GEDCOM age (`32y`, `6m`) in words (“32 years”, “6 months”).
+pub(crate) fn age_from_gedcom(s: &str) -> String {
     let s = s.trim();
     let mut out = Vec::new();
     for part in s.split_whitespace() {

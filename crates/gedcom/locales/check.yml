@@ -129,6 +129,36 @@ check.code.possible_duplicate_place:
 check.code.possible_duplicate:
   en: "Possible duplicate"
   fr: "Doublon possible"
+check.code.duplicate_fact:
+  en: "Event entered twice"
+  fr: "Événement saisi deux fois"
+check.code.superseded_estimate:
+  en: "Estimate replaced by an exact date"
+  fr: "Estimation remplacée par une date exacte"
+check.code.age_mismatch:
+  en: "Age contradicted by the dates"
+  fr: "Âge contredit par les dates"
+check.code.same_couple:
+  en: "Couple in two families"
+  fr: "Couple dans deux familles"
+check.code.duplicate_source:
+  en: "Source entered twice"
+  fr: "Source saisie deux fois"
+check.code.possible_duplicate_source:
+  en: "Possible duplicate source"
+  fr: "Source en double possible"
+check.code.stale_lead:
+  en: "Lead still open"
+  fr: "Piste encore ouverte"
+check.code.age_read_as_days:
+  en: "Age in years written as days"
+  fr: "Âge en années noté en jours"
+check.code.url_in_page:
+  en: "Web address in a reference"
+  fr: "Adresse web dans une référence"
+check.code.conflicting_fact:
+  en: "Contradictory events"
+  fr: "Événements contradictoires"
 check.code.place_format:
   en: "Place outside the place format"
   fr: "Lieu hors du format des lieux"

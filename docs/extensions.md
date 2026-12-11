@@ -290,6 +290,16 @@ with the right code.
 | `possible_duplicate_place` | Two places that may be the same: written differently (case, accents, "St"/"Saint", codes), a shortened form of exactly one other place, or a name that starts the other one ("Leudon" / "Leudon-en-Brie") under the same higher level with the same code or coordinates less than 2 km apart. Compared in the **Merge Two Places** window; hidden with `_GR_DISTINCT` in the header. An agent proposes to merge them (its choice for each level that differs) or to hide them, reviewed in To Review |
 | `place_format` | Place whose name does not split into the jurisdictions of the place format (`HEAD.PLAC.FORM`): too few or too many commas. Located and completed in the place's record (**Place › Locate…** or **Complete…**), or by an agent |
 | `place_hierarchy` | The same division attached to two higher divisions ("Loire" in "Rhône-Alpes" and in "Auvergne-Rhône-Alpes"); "Harmonize" keeps the most frequent |
+| `duplicate_fact` | A vital event (`BIRT`, `CHR`, `BAPM`, `DEAT`, `BURI`, `CREM`) given twice where one date is within the other (or missing) and the place is the same; merged into the first |
+| `superseded_estimate` | `BIRT` or `DEAT` with an `ABT`/`EST`/`CAL`/`BEF`/`AFT`/`BET` date beside an exact `BAPM`/`CHR` or `BURI`/`CREM` it does not contradict; deleted, its citations, notes and media moved to the exact event |
+| `age_read_as_days` | `AGE` in days (`45d`) whose number is the age in years the dates give, within 2 years, for someone the dates make at least 2: read in years (`45y`) |
+| `age_mismatch` | `AGE` of an individual event, or `HUSB.AGE`/`WIFE.AGE` of a family event, more than 2 years off the age the birth (else baptism) and event dates give, for every possible date |
+| `same_couple` | Two `FAM` of the same union: same `HUSB` and `WIFE`, or one spouse in common, no other spouse in one of them and a `CHIL` in both; merged into the one with the most children and events |
+| `duplicate_source` | Two `SOUR` with the same `TITL`, `AUTH`, `PUBL`, `ABBR`, `REPO` and `CALN` (compared loosely); merged into the most cited: its citations, notes, media and data move to it |
+| `possible_duplicate_source` | One fact cites two sources for the same `PAGE` of the same register (`PUBL`, or `REPO` and `CALN`), whose titles are the same or one within the other |
+| `stale_lead` | `_GR_TASK` still `PLANNED` (or without `_GR_STAT`) whose record is cited in the tree (`BIRT`/`BAPM`/`CHR`, `MARR`, `DEAT`/`BURI`/`CREM` with a `SOUR`); closed as `FOUND` |
+| `url_in_page` | Citation whose `PAGE` holds a web address; the address becomes a web link of the source (`OBJE` with a `FILE` URL, titled with the source and the reference) and leaves the `PAGE` (removed when nothing else is left) |
+| `conflicting_fact` | Two values of a vital event whose dates or places contradict each other, or two estimates that only overlap (same `TYPE` or none) |
 | `possible_duplicate` | Two individuals that may be the same person; hidden with `_GR_DISTINCT` on the pair, not `_GR_IGNORE` |
 
 File and place issues cannot be hidden: they concern no record where `_GR_IGNORE` could be
@@ -491,7 +501,8 @@ themselves are computed, not stored.
   `FAMC` (the parents of a person whose parents are unknown).
 - **Substructures**:
   - `_GR_STAT <state>`: `PLANNED`, `NOT_FOUND` (searched in vain for now), `FOUND`, `IGNORED`;
-    absent: only suggested;
+    absent: only suggested. Saving a proposal sets `FOUND` on the planned or suggested leads of
+    the records it is about whose record is now cited;
   - `NOTE <text>`: why it is planned or ignored;
   - `_GR_LOG`, one per entry, oldest first:
     - `DATE <date>` with `TIME <time>` (UTC): when it was noted;

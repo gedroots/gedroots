@@ -286,6 +286,14 @@ impl Workspace {
         {
             doc.dirty = true;
         }
+        // A saved record closes the leads it fills: the Research page no longer lists them.
+        if outcome == Outcome::Saved
+            && let Some(doc) = &mut self.doc
+            && let Some(p) = doc.ged.agent_proposal(id)
+            && doc.ged.close_found_leads(&p.about) > 0
+        {
+            doc.dirty = true;
+        }
         let note = note.trim().to_string();
         let agent = self.doc.as_ref().and_then(|d| d.ged.agent_proposal(id)).map(|p| p.agent).unwrap_or_default();
         self.review.decided.push(propose::Decision {
@@ -1330,6 +1338,7 @@ impl Workspace {
 
         let transcription = p.vital_record.transcription.trim().to_string();
         let remarks = item.pending.remarks.clone();
+        let to_reviewer = item.pending.to_reviewer.clone();
         let url = item.pending.proposal.url.trim().to_string();
         let can_save = problem.is_none();
         let detail = v_flex()
@@ -1357,6 +1366,14 @@ impl Workspace {
                     .gap_4()
                     .when_some(problem, |d, e| d.child(div().text_sm().text_color(theme::danger()).child(e)))
                     .children(self.your_request(&item.id))
+                    .when(!to_reviewer.is_empty(), |d| {
+                        d.child(
+                            v_flex()
+                                .gap_1()
+                                .child(label_caps(t!("review.to_reviewer").into_owned()))
+                                .child(paragraphs(&to_reviewer)),
+                        )
+                    })
                     .child(v_flex().gap_1().child(label_caps(t!("review.record").into_owned())).child(grid))
                     .when_some(facts, |d, facts| {
                         d.child(v_flex().gap_1().child(label_caps(t!("review.facts").into_owned())).child(facts))

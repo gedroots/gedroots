@@ -10,6 +10,7 @@
 //! [`fix_of`].
 
 use crate::analysis::check::{self, Issue, Severity, Thresholds};
+use crate::analysis::span::Span;
 use crate::date::Date;
 use crate::document::{Gedcom, RecordKind};
 use crate::model::{Place, event_label, place_label, sort_key};
@@ -48,13 +49,15 @@ pub enum Category {
     Empty,
     Media,
     Places,
+    Research,
+    Citations,
     Sources,
     Files,
     Coords,
 }
 
 impl Category {
-    pub const ALL: [Category; 10] = [
+    pub const ALL: [Category; 12] = [
         Category::Duplicates,
         Category::Dates,
         Category::Family,
@@ -62,6 +65,8 @@ impl Category {
         Category::Empty,
         Category::Media,
         Category::Places,
+        Category::Research,
+        Category::Citations,
         Category::Sources,
         Category::Files,
         Category::Coords,
@@ -76,6 +81,8 @@ impl Category {
             Category::Empty => t!("quality.category.empty"),
             Category::Media => t!("quality.category.media"),
             Category::Places => t!("quality.category.places"),
+            Category::Research => t!("quality.category.research"),
+            Category::Citations => t!("quality.category.citations"),
             Category::Coords => t!("quality.category.coords"),
             Category::Sources => t!("quality.category.sources"),
             Category::Files => t!("quality.category.files"),
@@ -92,6 +99,8 @@ impl Category {
             Category::Empty => "empty",
             Category::Media => "media",
             Category::Places => "places",
+            Category::Research => "research",
+            Category::Citations => "citations",
             Category::Coords => "coords",
             Category::Sources => "sources",
             Category::Files => "files",
@@ -125,7 +134,14 @@ pub fn category(code: &str) -> Category {
         "unattached_file" => Category::Files,
         "possible_duplicate_place" | "place_hierarchy" | "bad_coords" | "place_format" => Category::Places,
         "missing_coords" => Category::Coords,
-        "possible_duplicate" => Category::Duplicates,
+        "stale_lead" => Category::Research,
+        "url_in_page" => Category::Citations,
+        "possible_duplicate"
+        | "duplicate_fact"
+        | "superseded_estimate"
+        | "same_couple"
+        | "duplicate_source"
+        | "possible_duplicate_source" => Category::Duplicates,
         _ => Category::Dates,
     }
 }
@@ -152,11 +168,23 @@ pub fn fix_of(code: &str) -> Option<Fix> {
         "broken_link" => Fix { label: t!("quality.fix.remove_link"), batch: Some(t!("quality.fix.remove_links")) },
         "moved_file" => Fix { label: t!("quality.fix.fix_path"), batch: Some(t!("quality.fix.fix_paths")) },
         "missing_form" => Fix { label: t!("quality.fix.infer_format"), batch: Some(t!("quality.fix.infer_formats")) },
-        "duplicate_media" => Fix { label: t!("quality.fix.merge"), batch: Some(t!("quality.fix.merge_all")) },
+        "duplicate_media" | "duplicate_fact" | "same_couple" | "duplicate_source" => {
+            Fix { label: t!("quality.fix.merge"), batch: Some(t!("quality.fix.merge_all")) }
+        }
         "unattached_file" => {
             Fix { label: t!("quality.fix.create_media"), batch: Some(t!("quality.fix.create_all_media")) }
         }
         "place_hierarchy" => Fix { label: t!("quality.fix.harmonize"), batch: None },
+        "url_in_page" => {
+            Fix { label: t!("quality.fix.move_to_link"), batch: Some(t!("quality.fix.move_all_to_links")) }
+        }
+        "age_read_as_days" => {
+            Fix { label: t!("quality.fix.read_in_years"), batch: Some(t!("quality.fix.read_all_in_years")) }
+        }
+        "stale_lead" => Fix { label: t!("quality.fix.close_found"), batch: Some(t!("quality.fix.close_all_found")) },
+        "superseded_estimate" => {
+            Fix { label: t!("quality.fix.delete_estimate"), batch: Some(t!("quality.fix.delete_estimates")) }
+        }
         // Compared and merged in the merge window, never in bulk.
         "possible_duplicate" | "possible_duplicate_place" => Fix { label: t!("quality.fix.compare"), batch: None },
         _ => return None,
@@ -217,6 +245,13 @@ pub fn run_with(g: &Gedcom, files: Option<&Files>) -> Vec<Issue> {
     if g.version().starts_with('7') {
         structure(g, &mut more);
     }
+    repeated_facts(g, &mut more);
+    superseded_estimates(g, &mut more);
+    ages(g, &mut more);
+    same_couple(g, &mut more);
+    duplicate_sources(g, &mut more);
+    stale_leads(g, &mut more);
+    urls_in_pages(g, &mut more);
     empty(g, &mut more);
     unused(g, &mut more);
     media(g, files, &mut more);
@@ -278,6 +313,463 @@ fn duplicates(g: &Gedcom, out: &mut Vec<Issue>) {
         i.ignored = true;
         out.push(i);
     }
+}
+
+// ---------------------------------------------------------------------------
+// Repeated vital events
+// ---------------------------------------------------------------------------
+
+/// Events a person has once. GEDCOM 7 lets them repeat, the first being preferred, but two births
+/// are either the same one written twice or two readings of the records to choose between.
+const ONCE: &[&str] = &["BIRT", "CHR", "BAPM", "DEAT", "BURI", "CREM"];
+
+/// A vital event given more than once: `duplicate_fact` when it is surely the same event (see
+/// [`same_event`]), merged into the first; `conflicting_fact` otherwise: dates or places that
+/// contradict each other, or two estimates neither of which contains the other. Events with different `TYPE`s (a civil and a
+/// religious burial) are left alone.
+fn repeated_facts(g: &Gedcom, out: &mut Vec<Issue>) {
+    for r in g.records_of(RecordKind::Individual) {
+        let Some(x) = r.xref.as_deref() else { continue };
+        for (i, e) in r.children.iter().enumerate() {
+            if !ONCE.contains(&e.tag.as_str()) {
+                continue;
+            }
+            let earlier: Vec<&Node> = r.children[..i]
+                .iter()
+                .filter(|o| o.tag == e.tag && o.child_val("TYPE") == e.child_val("TYPE"))
+                .collect();
+            let Some(first) = earlier.first() else { continue };
+            let event = event_label(&e.tag).unwrap_or_default();
+            let who = g.record_label(x);
+            let (a, b) = (crate::merge::describe(first), crate::merge::describe(e));
+            let found = if earlier.iter().any(|o| same_event(o, e)) {
+                let message = t!("quality.duplicate_fact", event = event, who = who, a = a, b = b);
+                issue(Severity::Warning, "duplicate_fact", x, vec![i], message.into())
+            } else {
+                let message = t!("quality.conflicting_fact", event = event, who = who, a = a, b = b);
+                issue(Severity::Warning, "conflicting_fact", x, vec![i], message.into())
+            };
+            out.push(found);
+        }
+    }
+}
+
+/// An estimated birth or death (`ABT`, `EST`, `CAL`, `BEF`, `AFT`, `BET`) and the exact date of
+/// the event that follows it: the baptism or christening, the burial or cremation.
+const FOLLOWED_BY: &[(&str, &[&str])] = &[("BIRT", &["BAPM", "CHR"]), ("DEAT", &["BURI", "CREM"])];
+
+/// What an estimate may carry to be deleted: its citations, notes and media go to the exact event.
+const ESTIMATE_PARTS: &[&str] = &["DATE", "PLAC", "SOUR", "NOTE", "SNOTE", "OBJE"];
+
+/// The exact event that makes an estimated birth or death useless, and its position: dated to the
+/// day, within the estimate or less than a year after it (a baptism follows the birth, a burial the
+/// death), at the same place if both have one. `None` when the estimate says more (an age, an
+/// address…) or contradicts the record.
+fn superseding<'a>(r: &'a Node, e: &Node) -> Option<(usize, &'a Node)> {
+    use crate::date::DateKind;
+    let (_, after) = FOLLOWED_BY.iter().find(|(t, _)| *t == e.tag)?;
+    let date = Date::parse(e.child_val("DATE")?);
+    if matches!(date.kind(), None | Some(DateKind::Exact | DateKind::From | DateKind::To | DateKind::FromTo)) {
+        return None;
+    }
+    if e.children.iter().any(|c| !ESTIMATE_PARTS.contains(&c.tag.as_str())) || !matches!(e.val(), "" | "Y") {
+        return None;
+    }
+    let estimate = Span::of(&date)?;
+    let year = 366;
+    r.children.iter().enumerate().find(|(_, o)| {
+        let Some(d) = o.child_val("DATE").map(Date::parse) else { return false };
+        let exact = matches!(d.kind(), Some(DateKind::Exact)) && d.primary().is_some_and(|p| p.day.is_some());
+        let Some(at) = Span::of(&d).and_then(|s| s.lo) else { return false };
+        let place = |n: &Node| n.child_val("PLAC").map(str::trim).filter(|p| !p.is_empty()).map(first_level);
+        after.contains(&o.tag.as_str())
+            && exact
+            && estimate.lo.is_none_or(|lo| lo <= at)
+            && estimate.hi.is_none_or(|hi| at <= hi + year)
+            && (place(e).is_none() || place(e) == place(o))
+    })
+}
+
+fn first_level(p: &str) -> String {
+    sort_key(p.split(',').map(str::trim).find(|s| !s.is_empty()).unwrap_or(""))
+}
+
+/// “Birth of X: about 1819, baptized 19 May 1819”: an estimated birth or death beside the exact
+/// date of the baptism or burial it was estimated from. Deleting it moves its citations to the
+/// exact event.
+fn superseded_estimates(g: &Gedcom, out: &mut Vec<Issue>) {
+    for r in g.records_of(RecordKind::Individual) {
+        let Some(x) = r.xref.as_deref() else { continue };
+        for (i, e) in r.children.iter().enumerate() {
+            let Some((_, o)) = superseding(r, e) else { continue };
+            let message = t!(
+                "quality.superseded_estimate",
+                event = event_label(&e.tag).unwrap_or_default(),
+                who = g.record_label(x),
+                estimate = Date::parse(e.child_val("DATE").unwrap_or("")).display(),
+                exact = event_label(&o.tag).unwrap_or_default(),
+                date = Date::parse(o.child_val("DATE").unwrap_or("")).display()
+            );
+            out.push(issue(Severity::Warning, "superseded_estimate", x, vec![i], message.into()));
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The same couple in two families
+// ---------------------------------------------------------------------------
+
+/// Families that are the same union: the same husband and wife, or one spouse in common, no other
+/// spouse in one of them, and a child in both. Each comes with the family it merges into (the one
+/// with the most children and events, else the first), so a third family of the couple joins the
+/// same one.
+fn couples(g: &Gedcom) -> Vec<(String, String)> {
+    let fams: Vec<(&str, crate::model::Family)> = g
+        .records_of(RecordKind::Family)
+        .filter_map(|r| Some((r.xref.as_deref()?, g.family(r.xref.as_deref()?)?)))
+        .collect();
+    let same = |a: &crate::model::Family, b: &crate::model::Family| {
+        let (ha, wa, hb, wb) = (a.husband(), a.wife(), b.husband(), b.wife());
+        let both = |x: Option<&str>, y: Option<&str>| x.is_some() && x == y;
+        if both(ha, hb) && both(wa, wb) {
+            return true;
+        }
+        let agree = |x: Option<&str>, y: Option<&str>| x.is_none() || y.is_none() || x == y;
+        let common = both(ha, hb) || both(wa, wb);
+        let single = |h: Option<&str>, w: Option<&str>| h.is_none() || w.is_none();
+        common
+            && agree(ha, hb)
+            && agree(wa, wb)
+            && (single(ha, wa) || single(hb, wb))
+            && a.children().iter().any(|c| b.children().contains(c))
+    };
+    let weight = |f: &crate::model::Family| f.children().len() + f.events().len();
+    // Groups of the same union, joined through any pair (union-find).
+    let mut root: Vec<usize> = (0..fams.len()).collect();
+    fn find(root: &mut [usize], i: usize) -> usize {
+        if root[i] != i {
+            root[i] = find(root, root[i]);
+        }
+        root[i]
+    }
+    for i in 0..fams.len() {
+        for j in i + 1..fams.len() {
+            if same(&fams[i].1, &fams[j].1) {
+                let (a, b) = (find(&mut root, i), find(&mut root, j));
+                root[a.max(b)] = a.min(b);
+            }
+        }
+    }
+    let mut groups: HashMap<usize, Vec<usize>> = HashMap::new();
+    for i in 0..fams.len() {
+        let r = find(&mut root, i);
+        groups.entry(r).or_default().push(i);
+    }
+    let mut groups: Vec<Vec<usize>> = groups.into_values().filter(|g| g.len() > 1).collect();
+    groups.sort();
+    let mut out = Vec::new();
+    for group in groups {
+        let keep = *group.iter().max_by_key(|&&j| (weight(&fams[j].1), std::cmp::Reverse(j))).unwrap();
+        out.extend(group.iter().filter(|&&j| j != keep).map(|&j| (fams[j].0.to_string(), fams[keep].0.to_string())));
+    }
+    out
+}
+
+/// “X & Y” recorded as two families: merged into one, with the children, events, notes and sources
+/// of both.
+fn same_couple(g: &Gedcom, out: &mut Vec<Issue>) {
+    for (other, keep) in couples(g) {
+        let message = t!("quality.same_couple", family = g.record_label(&keep));
+        let mut found = issue(Severity::Warning, "same_couple", &other, vec![], message.into());
+        found.related = vec![keep];
+        out.push(found);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Duplicate sources
+// ---------------------------------------------------------------------------
+
+/// Sources described the same way (title, author, publication, abbreviation, repository and call
+/// number, compared loosely), with the one each merges into: the most cited, else the first.
+fn source_copies(g: &Gedcom) -> Vec<(String, String)> {
+    let mut groups: HashMap<Vec<String>, Vec<&str>> = HashMap::new();
+    let mut order: Vec<Vec<String>> = Vec::new();
+    for x in g.records_of(RecordKind::Source).filter_map(|r| r.xref.as_deref()) {
+        let Some(key) = g.source_key(x) else { continue };
+        let group = groups.entry(key.clone()).or_default();
+        if group.is_empty() {
+            order.push(key);
+        }
+        group.push(x);
+    }
+    let mut out = Vec::new();
+    for key in order {
+        let group = &groups[&key];
+        if group.len() < 2 {
+            continue;
+        }
+        let cited = |x: &str| g.referrers(x).len();
+        let (at, _) = group.iter().enumerate().max_by_key(|(i, x)| (cited(x), std::cmp::Reverse(*i))).unwrap();
+        out.extend(group.iter().filter(|x| **x != group[at]).map(|x| (x.to_string(), group[at].to_string())));
+    }
+    out
+}
+
+/// Titles of two sources that may name the same record: equal, or one within the other, case,
+/// accents, spaces and punctuation aside. Two records of one register have different titles (the
+/// burial of one person, the marriage of another).
+fn same_title(g: &Gedcom, a: &str, b: &str) -> bool {
+    let title = |x: &str| crate::proposal::loose(g.get(x).and_then(|s| s.child_val("TITL")).unwrap_or(""));
+    let (a, b) = (title(a), title(b));
+    !a.is_empty() && !b.is_empty() && (a.contains(&b) || b.contains(&a))
+}
+
+/// Two copies of a source (`duplicate_source`, merged), and two sources that one fact cites for the
+/// same page of the same register, under the same title or one within the other
+/// (`possible_duplicate_source`): the same record entered as two sources, to compare. Two facts
+/// citing the same page are not enough: a page holds several records.
+fn duplicate_sources(g: &Gedcom, out: &mut Vec<Issue>) {
+    let label = |x: &str| g.record_label(x);
+    for (other, keep) in source_copies(g) {
+        let message = t!("quality.duplicate_source", source = label(&keep));
+        let mut found = issue(Severity::Warning, "duplicate_source", &other, vec![], message.into());
+        found.related = vec![keep];
+        out.push(found);
+    }
+    // One fact citing two sources for the same page of the same register (publication, or
+    // repository and call number): the same record under two sources.
+    let loose = crate::proposal::loose;
+    let register = |p: &str| -> Option<(String, String, String)> {
+        let s = g.get(p).filter(|s| s.tag == "SOUR")?;
+        let repo = s.child("REPO");
+        let publ = loose(s.child_val("PUBL").unwrap_or(""));
+        let caln = loose(repo.and_then(|r| r.child_val("CALN")).unwrap_or(""));
+        (!publ.is_empty() || !caln.is_empty())
+            .then(|| (publ, repo.map(|r| r.val().to_string()).unwrap_or_default(), caln))
+    };
+    let mut pages: Vec<Vec<String>> = Vec::new();
+    for r in g.records.iter().filter(|r| matches!(r.tag.as_str(), "INDI" | "FAM")) {
+        r.walk(&mut |n| {
+            let mut seen: HashMap<(String, String, String, String), Vec<String>> = HashMap::new();
+            for c in n.children_with("SOUR") {
+                let (Some(p), Some(page)) = (c.pointer(), c.child_val("PAGE").map(loose)) else { continue };
+                let Some((publ, repo, caln)) = register(p).filter(|_| !page.is_empty()) else { continue };
+                let v = seen.entry((publ, repo, caln, page)).or_default();
+                if !v.iter().any(|x| x == p) {
+                    v.push(p.to_string());
+                }
+            }
+            pages.extend(seen.into_values().filter(|v| v.len() > 1));
+        });
+    }
+    let mut pairs: Vec<(String, String)> = Vec::new();
+    for v in &pages {
+        for (i, a) in v.iter().enumerate() {
+            for b in &v[i + 1..] {
+                let (a, b) = if a < b { (a, b) } else { (b, a) };
+                if g.source_key(a) != g.source_key(b)
+                    && same_title(g, a, b)
+                    && !pairs.iter().any(|p| (&p.0, &p.1) == (a, b))
+                {
+                    pairs.push((a.clone(), b.clone()));
+                }
+            }
+        }
+    }
+    pairs.sort();
+    for (a, b) in pairs {
+        let message = t!("quality.possible_duplicate_source", a = label(&a), b = label(&b));
+        let mut found = issue(Severity::Info, "possible_duplicate_source", &a, vec![], message.into());
+        found.related = vec![b];
+        out.push(found);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Research leads
+// ---------------------------------------------------------------------------
+
+/// A lead still planned whose record is now in the tree with a citation: the agent or the user
+/// found it without closing the lead, which still shows on the Research page.
+fn stale_leads(g: &Gedcom, out: &mut Vec<Issue>) {
+    for (owner, i, goal) in g.stale_leads() {
+        let message =
+            t!("quality.stale_lead", lead = event_label(goal.tag()).unwrap_or_default(), who = g.record_label(&owner));
+        out.push(issue(Severity::Info, "stale_lead", &owner, vec![i], message.into()));
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Citations
+// ---------------------------------------------------------------------------
+
+/// Positions of the citations (`SOUR` with a pointer) of a record, from the record.
+fn citations(r: &Node) -> Vec<Vec<usize>> {
+    fn walk(n: &Node, path: &mut Vec<usize>, out: &mut Vec<Vec<usize>>) {
+        for (i, c) in n.children.iter().enumerate() {
+            path.push(i);
+            if c.tag == "SOUR" && c.pointer().is_some() {
+                out.push(path.clone());
+            }
+            walk(c, path, out);
+            path.pop();
+        }
+    }
+    let mut out = Vec::new();
+    walk(r, &mut Vec::new(), &mut out);
+    out
+}
+
+fn at_path<'a>(r: &'a Node, path: &[usize]) -> Option<&'a Node> {
+    path.iter().try_fold(r, |n, &i| n.children.get(i))
+}
+
+/// A citation whose reference (`PAGE`) holds a web address: the address is the record's web page,
+/// a link of the source, not part of the reference.
+fn urls_in_pages(g: &Gedcom, out: &mut Vec<Issue>) {
+    for r in g.records.iter().filter(|r| matches!(r.tag.as_str(), "INDI" | "FAM")) {
+        let Some(x) = r.xref.as_deref() else { continue };
+        for path in citations(r) {
+            let Some(c) = at_path(r, &path) else { continue };
+            let Some(page) = c.child_val("PAGE").filter(|p| crate::weblink::split_url(p).1.is_some()) else {
+                continue;
+            };
+            let source = c.pointer().map(|s| g.record_label(s)).unwrap_or_default();
+            let message = t!("quality.url_in_page", who = g.record_label(x), source = source, page = page);
+            let mut found = issue(Severity::Warning, "url_in_page", x, path, message.into());
+            found.related = c.pointer().map(str::to_string).into_iter().collect();
+            out.push(found);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Ages against dates
+// ---------------------------------------------------------------------------
+
+/// Gap tolerated between a written age and the dates: ages in records are often rounded, or the
+/// person's own guess.
+const AGE_MARGIN_YEARS: f64 = 2.;
+
+/// A GEDCOM age (`32y`, `6m 12d`, `90d`) in days, and the length of its last unit (`32y` is any
+/// age from 32 to 33); `None` with a `<` or `>` qualifier, or unread.
+fn age_days(raw: &str) -> Option<(f64, f64)> {
+    let raw = raw.trim();
+    if raw.is_empty() || raw.starts_with(['<', '>']) {
+        return None;
+    }
+    let (mut days, mut last) = (0., 0.);
+    for part in raw.split_whitespace() {
+        let (n, unit) = part.split_at(part.find(|c: char| !c.is_ascii_digit())?);
+        let n: f64 = n.parse().ok()?;
+        last = match unit {
+            "y" => 365.2425,
+            "m" => 30.436875,
+            "w" => 7.,
+            "d" => 1.,
+            _ => return None,
+        };
+        days += n * last;
+    }
+    (last > 0.).then_some((days, last))
+}
+
+/// “90 days at the death, 89 years from the dates”, when an age written on an event is off by
+/// more than [`AGE_MARGIN_YEARS`] for every possible date of the birth (or baptism) and the event.
+fn age_off(age: Option<&str>, date: Option<&str>, birth: &Span) -> Option<String> {
+    use crate::analysis::span::Age;
+    let (stated, unit) = age_days(age?)?;
+    let at = Span::parse(date?)?;
+    let computed = Age::between(birth, &at);
+    let (min, max) = (computed.min? as f64, computed.max? as f64);
+    let off = if unit > 365. {
+        // In completed years, as records count them: “69” at 67 years and 11 months is 2 years off.
+        let (n, y) = ((stated / unit).round(), |d: f64| (d / unit).floor());
+        n > y(max) + AGE_MARGIN_YEARS || n < y(min) - AGE_MARGIN_YEARS
+    } else {
+        let margin = AGE_MARGIN_YEARS * 365.2425;
+        stated > max + margin || stated + unit < min - margin
+    };
+    off.then(|| {
+        let written = crate::vital_record::age_from_gedcom(age.unwrap_or(""));
+        t!("quality.age_from_dates", written = written, computed = computed.display().unwrap_or_default()).into()
+    })
+}
+
+/// An age written in days whose number is the age in years the dates give (`45d` for a death at
+/// 45 years: the German *Jahre* read as days), within [`AGE_MARGIN_YEARS`]: that number, to read in
+/// years. Never for someone the dates make younger than 2, whose age in days may be right.
+fn days_as_years(age: Option<&str>, date: Option<&str>, birth: &Span) -> Option<u32> {
+    use crate::analysis::span::Age;
+    let n: u32 = age?.trim().strip_suffix('d')?.parse().ok()?;
+    let computed = Age::between(birth, &Span::parse(date?)?);
+    let years = |d: i64| (d as f64 / 365.2425).floor();
+    let (min, max) = (years(computed.min?), years(computed.max?));
+    let n_f = f64::from(n);
+    (min >= 2. && n_f >= min - AGE_MARGIN_YEARS && n_f <= max + AGE_MARGIN_YEARS).then_some(n)
+}
+
+/// Ages written on a person's events (death, burial, census…) or on the spouses of a family event
+/// (`HUSB.AGE`, `WIFE.AGE`) that the birth and event dates contradict, such as an age in years read
+/// as days. An age in days that is the age in years ([`days_as_years`]) is `age_read_as_days`, read
+/// in years by its fix; for the others the record decides which is wrong.
+fn ages(g: &Gedcom, out: &mut Vec<Issue>) {
+    let birth = |x: &str| g.get(x).and_then(|r| check::life(r).birth);
+    for r in g.records_of(RecordKind::Individual) {
+        let Some(x) = r.xref.as_deref() else { continue };
+        let Some(b) = birth(x) else { continue };
+        for (i, e) in r.children.iter().enumerate() {
+            if matches!(e.tag.as_str(), "BIRT" | "CHR" | "BAPM") {
+                continue;
+            }
+            let Some(label) = event_label(&e.tag) else { continue };
+            let (age, date) = (e.child_val("AGE"), e.child_val("DATE"));
+            if let Some(ages) = age_off(age, date, &b) {
+                let message = t!("quality.age_mismatch", event = label, who = g.record_label(x), ages = ages);
+                let code = if days_as_years(age, date, &b).is_some() { "age_read_as_days" } else { "age_mismatch" };
+                out.push(issue(Severity::Warning, code, x, vec![i], message.into()));
+            }
+        }
+    }
+    for r in g.records_of(RecordKind::Family) {
+        let Some(f) = r.xref.as_deref() else { continue };
+        for (i, e) in r.children.iter().enumerate() {
+            let Some(label) = event_label(&e.tag) else { continue };
+            for (j, role) in e.children.iter().enumerate().filter(|(_, c)| matches!(c.tag.as_str(), "HUSB" | "WIFE")) {
+                let Some(p) = r.child(&role.tag).and_then(|n| n.pointer()) else { continue };
+                let Some(b) = birth(p) else { continue };
+                let (age, date) = (role.child_val("AGE"), e.child_val("DATE"));
+                if let Some(ages) = age_off(age, date, &b) {
+                    let message = t!("quality.age_mismatch", event = label, who = g.record_label(p), ages = ages);
+                    let code = if days_as_years(age, date, &b).is_some() { "age_read_as_days" } else { "age_mismatch" };
+                    let mut found = issue(Severity::Warning, code, f, vec![i, j], message.into());
+                    found.related = vec![p.to_string()];
+                    out.push(found);
+                }
+            }
+        }
+    }
+}
+
+/// Two values of a vital event that are the same one: one date within the other (an exact date
+/// within an estimate, `1819` and `12 MAR 1819`, equal dates) or one missing, and the same place or
+/// one missing. Two estimates that only overlap (`EST 1747`, `ABT 1754`) are two readings to choose
+/// between, not one event.
+fn same_event(a: &Node, b: &Node) -> bool {
+    let (da, db) = (a.child_val("DATE").unwrap_or("").trim(), b.child_val("DATE").unwrap_or("").trim());
+    // `y` within `x`; an open bound (`BEF 1772`) contains everything on its side.
+    let within = |x: Span, y: Span| {
+        x.lo.is_none_or(|lo| y.lo.is_some_and(|l| lo <= l)) && x.hi.is_none_or(|hi| y.hi.is_some_and(|h| h <= hi))
+    };
+    let dates = da.is_empty()
+        || db.is_empty()
+        || da.eq_ignore_ascii_case(db)
+        || match (Span::parse(da), Span::parse(db)) {
+            (Some(x), Some(y)) => x == y || within(x, y) || within(y, x),
+            _ => false,
+        };
+    dates && crate::merge::compatible(a, b)
 }
 
 // ---------------------------------------------------------------------------
@@ -849,6 +1341,7 @@ impl Gedcom {
         fixable.sort_by_key(|i| i.code == "place_hierarchy");
         let mut done = 0;
         let mut touched: HashSet<String> = HashSet::new();
+        let mut merged: Vec<String> = Vec::new();
         for i in fixable {
             let ok = match i.code {
                 "empty_fact" | "empty_note" if !i.path.is_empty() => self.remove_at(&i.xref, &i.path, &["NOTE"]),
@@ -858,6 +1351,13 @@ impl Gedcom {
                 "moved_file" => i.related.first().is_some_and(|f| self.set_media_file(&i.xref, &i.path, f)),
                 "missing_form" => self.infer_form(&i.xref, &i.path),
                 "duplicate_media" => i.related.first().is_some_and(|keep| self.merge_duplicate_media(keep, &i.xref)),
+                "duplicate_fact" => self.merge_repeated_fact(&i.xref, &i.path),
+                "superseded_estimate" => self.delete_estimate(&i.xref, &i.path),
+                "same_couple" => i.related.first().is_some_and(|keep| self.merge_families(keep, &i.xref).is_ok()),
+                "stale_lead" => self.close_stale_lead(&i.xref, &i.path),
+                "age_read_as_days" => self.read_age_in_years(&i.xref, &i.path),
+                "url_in_page" => self.move_url_to_link(&i.xref, &i.path),
+                "duplicate_source" => i.related.first().is_some_and(|keep| self.merge_sources(keep, &i.xref).is_ok()),
                 "place_hierarchy" => match (&i.related[..], i.path.first()) {
                     ([parent, from, to], Some(&level)) => self.rename_jurisdiction(level, parent, from, to) > 0,
                     _ => false,
@@ -871,7 +1371,16 @@ impl Gedcom {
             if ok {
                 done += 1;
                 touched.insert(i.xref.clone());
+                if matches!(i.code, "duplicate_fact" | "superseded_estimate" | "same_couple" | "duplicate_source") {
+                    merged
+                        .extend(std::iter::once(&i.xref).chain(&i.related).filter(|x| self.get(x).is_some()).cloned());
+                }
             }
+        }
+        // A merge can give a lead's record its citation (two families of a couple, the lead in one
+        // and the cited marriage in the other): those leads close in the same pass.
+        if !merged.is_empty() {
+            done += self.close_found_leads(&merged);
         }
         for x in touched {
             if let Some(r) = self.get_mut(&x) {
@@ -879,6 +1388,100 @@ impl Gedcom {
             }
         }
         done
+    }
+
+    /// Merges the vital event at `path` into the first earlier one of the same kind it can be: the
+    /// more precise date and place, the citations, notes and media of both. Later positions are
+    /// merged first by [`Gedcom::fix_issues`], so a third birth joins the first like the second.
+    fn merge_repeated_fact(&mut self, xref: &str, path: &[usize]) -> bool {
+        let &[i] = path else { return false };
+        let Some(r) = self.get_mut(xref) else { return false };
+        let Some(e) = r.children.get(i).filter(|e| ONCE.contains(&e.tag.as_str())).cloned() else { return false };
+        let Some(j) = r.children[..i]
+            .iter()
+            .position(|o| o.tag == e.tag && o.child_val("TYPE") == e.child_val("TYPE") && same_event(o, &e))
+        else {
+            return false;
+        };
+        r.children[j] = crate::merge::combine(&r.children[j], &e);
+        r.children.remove(i);
+        true
+    }
+
+    /// Deletes the estimated birth or death at `path` when an exact baptism or burial still makes it
+    /// useless; its citations, notes and media go to that event.
+    fn delete_estimate(&mut self, xref: &str, path: &[usize]) -> bool {
+        let &[i] = path else { return false };
+        let Some(r) = self.get_mut(xref) else { return false };
+        let Some(e) = r.children.get(i).cloned() else { return false };
+        let Some((j, _)) = superseding(r, &e) else { return false };
+        for c in e.children.iter().filter(|c| !matches!(c.tag.as_str(), "DATE" | "PLAC")) {
+            if !r.children[j].children.contains(c) {
+                r.children[j].insert_child(c.clone());
+            }
+        }
+        r.children.remove(i);
+        true
+    }
+
+    /// Takes the web address out of the reference of the citation at `path`, and makes it a web
+    /// link of the cited source, titled with the source and the reference, as a proposal does.
+    fn move_url_to_link(&mut self, xref: &str, path: &[usize]) -> bool {
+        let Some(c) = self.get(xref).and_then(|r| at_path(r, path)).filter(|c| c.tag == "SOUR") else { return false };
+        let (Some(source), Some(page)) = (c.pointer().map(str::to_string), c.child_val("PAGE")) else { return false };
+        let (rest, Some(url)) = crate::weblink::split_url(page) else { return false };
+        let title =
+            [self.get(&source).and_then(|s| s.child("TITL")).map(|t| t.text()).unwrap_or_default(), rest.clone()]
+                .into_iter()
+                .filter(|s| !s.trim().is_empty())
+                .collect::<Vec<_>>()
+                .join(", ");
+        if self.add_web_link(&source, &url, &title).is_err() {
+            return false;
+        }
+        let Some(r) = self.get_mut(xref) else { return false };
+        let Some(c) = path.iter().try_fold(r, |n, &i| n.children.get_mut(i)) else { return false };
+        if rest.is_empty() {
+            c.children.retain(|p| p.tag != "PAGE");
+        } else {
+            c.set_child_val("PAGE", &rest);
+        }
+        true
+    }
+
+    /// Reads in years the age in days at `path` (an individual event, or a spouse of a family
+    /// event) when it is still the age in years the dates give.
+    fn read_age_in_years(&mut self, xref: &str, path: &[usize]) -> bool {
+        let Some(r) = self.get(xref) else { return false };
+        let (node, birth) = match path {
+            [i] if r.tag == "INDI" => (r.children.get(*i), check::life(r).birth),
+            [i, j] if r.tag == "FAM" => {
+                let role = r.children.get(*i).and_then(|e| e.children.get(*j));
+                let person = role.and_then(|n| r.child(&n.tag)).and_then(|n| n.pointer());
+                (role, person.and_then(|p| self.get(p)).and_then(|p| check::life(p).birth))
+            }
+            _ => return false,
+        };
+        let date = match path {
+            [i, _] => r.children.get(*i).and_then(|e| e.child_val("DATE")),
+            _ => node.and_then(|n| n.child_val("DATE")),
+        };
+        let (Some(node), Some(birth)) = (node, birth) else { return false };
+        let Some(n) = days_as_years(node.child_val("AGE"), date, &birth) else { return false };
+        let Some(r) = self.get_mut(xref) else { return false };
+        let node = match path {
+            [i] => &mut r.children[*i],
+            [i, j] => &mut r.children[*i].children[*j],
+            _ => return false,
+        };
+        node.set_child_val("AGE", &format!("{n}y"));
+        true
+    }
+
+    /// Closes as found the lead at `path` when its record is still cited.
+    fn close_stale_lead(&mut self, xref: &str, path: &[usize]) -> bool {
+        let &[i] = path else { return false };
+        self.stale_leads().iter().any(|(o, at, _)| o == xref && *at == i) && self.close_lead_at(xref, i)
     }
 
     /// Removes the substructure at `path` if it is indeed an event or one of the `also` tags.

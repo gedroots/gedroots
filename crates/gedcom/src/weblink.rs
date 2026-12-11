@@ -25,6 +25,43 @@ use crate::model::Media;
 use crate::node::Node;
 use crate::schema;
 
+/// A reference with a web address in it (`acte 12, ARK https://…/ark:/…/v5`, `vue 5
+/// (https://…)`): the reference without it, and the address. The separators, the parenthesis and
+/// a label (`ARK`, `URL`, `lien`, `link`) left around it go too; a parenthesis that opens and
+/// closes before it stays.
+pub fn split_url(page: &str) -> (String, Option<String>) {
+    let Some(start) = page.find("https://").or_else(|| page.find("http://")) else {
+        return (page.trim().to_string(), None);
+    };
+    let end = page[start..].find(char::is_whitespace).map_or(page.len(), |e| start + e);
+    let url = page[start..end].trim_end_matches(['.', ',', ';', ')', ']']).to_string();
+    let seps: &[char] = &[' ', ',', ';', ':', '-', '–', '—', '|', '·'];
+    let mut before = page[..start].trim_end_matches(seps);
+    for label in ["ark", "url", "lien", "link", "web", "en ligne", "online"] {
+        let n = before.len();
+        if n >= label.len()
+            && before.is_char_boundary(n - label.len())
+            && before[n - label.len()..].eq_ignore_ascii_case(label)
+            && before[..n - label.len()].chars().last().is_none_or(|c| !c.is_alphanumeric())
+        {
+            before = before[..n - label.len()].trim_end_matches(seps);
+        }
+    }
+    let opened = before.ends_with(['(', '[']);
+    if opened {
+        before = before[..before.len() - 1].trim_end_matches(seps);
+    }
+    let mut after = page[start + url.len()..].trim_start_matches(seps);
+    if opened && after.starts_with([')', ']']) {
+        after = after[1..].trim_start_matches(seps);
+    }
+    let rest = match (before.is_empty(), after.is_empty()) {
+        (false, false) => format!("{before}, {after}"),
+        _ => format!("{before}{after}"),
+    };
+    (rest.trim().to_string(), Some(url))
+}
+
 /// Historical extension tag for a web address.
 pub const LEGACY_TAG: &str = "_URL";
 
@@ -387,5 +424,26 @@ mod tests {
         assert!(normalize_url("bonjour").is_err());
         assert_eq!(host("https://www.archives43.fr/ark:47539/s005?x=1"), "www.archives43.fr");
         assert_eq!(host("archives.cg54.fr"), "archives.cg54.fr");
+    }
+
+    #[test]
+    fn a_web_address_leaves_the_reference() {
+        let u = "https://data.matricula-online.eu/de/deutschland/passau/kammern/002_01/?pg=123";
+        let split = |p: &str| split_url(&p.replace("URL", u));
+        assert_eq!(split("acte n° 12, ARK URL"), ("acte n° 12".to_string(), Some(u.to_string())));
+        assert_eq!(split("ARK URL"), (String::new(), Some(u.to_string())));
+        assert_eq!(split("p.122, vue 123, URL"), ("p.122, vue 123".to_string(), Some(u.to_string())));
+        assert_eq!(split("p.12, vue 5 (URL"), ("p.12, vue 5".to_string(), Some(u.to_string())));
+        assert_eq!(
+            split("p.12, vue 5 (URL) entrée de mai"),
+            ("p.12, vue 5, entrée de mai".to_string(), Some(u.to_string()))
+        );
+        assert_eq!(
+            split("p.8, vue 9 (image 3-1_2), URL (page à confirmer : vue 10)"),
+            ("p.8, vue 9 (image 3-1_2), (page à confirmer : vue 10)".to_string(), Some(u.to_string()))
+        );
+        // A word ending like a label is not one.
+        assert_eq!(split("Bulark URL").0, "Bulark");
+        assert_eq!(split_url("acte 12, vue 5"), ("acte 12, vue 5".to_string(), None));
     }
 }

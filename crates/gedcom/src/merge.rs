@@ -73,7 +73,7 @@ pub struct MergePlan {
 }
 
 /// Date and place of an event, in words.
-fn describe(n: &Node) -> String {
+pub(crate) fn describe(n: &Node) -> String {
     if n.tag == "NAME" {
         return n.val().replace('/', "").split_whitespace().collect::<Vec<_>>().join(" ");
     }
@@ -117,7 +117,7 @@ fn width(raw: &str) -> Option<i64> {
 
 /// Two values of the same fact that can be the same (one date within the other, same place or
 /// one missing).
-fn compatible(a: &Node, b: &Node) -> bool {
+pub(crate) fn compatible(a: &Node, b: &Node) -> bool {
     match a.tag.as_str() {
         "NAME" => sort_key(a.val()).split_whitespace().eq(sort_key(b.val()).split_whitespace()),
         "SEX" => a.val() == b.val() || !matches!(a.val(), "M" | "F") || !matches!(b.val(), "M" | "F"),
@@ -146,7 +146,7 @@ fn add_unique(n: &mut Node, child: Node) {
 
 /// Combines two compatible values of a fact: the more precise date and place, the substructures
 /// of both.
-fn combine(a: &Node, b: &Node) -> Node {
+pub(crate) fn combine(a: &Node, b: &Node) -> Node {
     let mut out = a.clone();
     if a.tag == "SEX" {
         if !matches!(a.val(), "M" | "F") {
@@ -423,4 +423,112 @@ fn dedupe_links(n: &mut Node, tags: &[&str]) {
         out.push(c);
     }
     n.children = out;
+}
+
+/// What tells a source apart: its title, author, publication (the register), abbreviation, and
+/// the repository with its call number.
+const SOURCE_FIELDS: &[&str] = &["TITL", "AUTH", "PUBL", "ABBR"];
+
+impl Gedcom {
+    /// The description of a source that two copies of it share, compared loosely (case, accents,
+    /// spaces, punctuation): `None` for a source without a title.
+    pub(crate) fn source_key(&self, xref: &str) -> Option<Vec<String>> {
+        let s = self.get(xref).filter(|n| n.tag == "SOUR")?;
+        if s.child_val("TITL").is_none_or(|t| t.trim().is_empty()) {
+            return None;
+        }
+        let loose = crate::proposal::loose;
+        let mut key: Vec<String> = SOURCE_FIELDS.iter().map(|t| loose(s.child_val(t).unwrap_or(""))).collect();
+        let mut repos: Vec<String> = s
+            .children_with("REPO")
+            .map(|r| format!("{}|{}", r.val(), loose(r.child_val("CALN").unwrap_or(""))))
+            .collect();
+        repos.sort();
+        key.extend(repos);
+        Some(key)
+    }
+
+    /// Merges source `other` into `keep` (two copies of the same source): what `other` adds (notes,
+    /// media, repositories, data) goes to `keep`, which keeps its own title and publication; every
+    /// citation of `other` then cites `keep`, and the same citation made twice of one fact is
+    /// kept once.
+    pub fn merge_sources(&mut self, keep: &str, other: &str) -> Result<(), String> {
+        let is_source = |g: &Gedcom, x: &str| g.get(x).is_some_and(|n| n.tag == "SOUR");
+        if keep == other || !is_source(self, keep) || !is_source(self, other) {
+            return Err(t!("merge.error.not_sources").into());
+        }
+        let o = self.get(other).cloned().unwrap();
+        let mut k = self.get(keep).cloned().unwrap();
+        for c in o.children.iter().filter(|c| !SKIPPED.contains(&c.tag.as_str())) {
+            let single = SOURCE_FIELDS.contains(&c.tag.as_str()) || c.tag == "TEXT" || c.tag == "DATA";
+            match k
+                .children
+                .iter_mut()
+                .find(|x| x.tag == c.tag && (single || (c.pointer().is_some() && x.value == c.value)))
+            {
+                Some(x) if x.tag == "DATA" => merge_source_data(x, c),
+                Some(_) if single => {}
+                Some(x) => {
+                    for s in &c.children {
+                        add_unique(x, s.clone());
+                    }
+                }
+                None => k.insert_child(c.clone()),
+            }
+        }
+        k.touch();
+        self.replace(keep, k)?;
+        self.rename_pointers(other, keep);
+        self.delete(other);
+        let p = format!("@{keep}@");
+        let cites = |r: &Node| r.any(&|n| n.tag == "SOUR" && n.value.as_deref() == Some(p.as_str()));
+        for r in self.records_where_mut(cites) {
+            dedupe_citations(r, &p);
+        }
+        Ok(())
+    }
+}
+
+/// The `DATA` of two copies of a source: the events recorded (`EVEN`) of the same kinds cover the
+/// years of both (`FROM 1706 TO 1731` for two baptisms of 1706 and 1731), so that neither record
+/// falls outside its source's period; the rest is added.
+fn merge_source_data(keep: &mut Node, other: &Node) {
+    let years = |n: &Node| n.child_val("DATE").and_then(Span::years_of);
+    for c in &other.children {
+        let same = keep.children.iter_mut().find(|x| c.tag == "EVEN" && x.tag == "EVEN" && x.value == c.value);
+        match same {
+            Some(x) => match (years(x), years(c)) {
+                (Some((a0, a1)), Some((b0, b1))) => {
+                    let (from, to) = (a0.min(b0), a1.max(b1));
+                    if (from, to) != (a0, a1) {
+                        x.set_child_val("DATE", &format!("FROM {from} TO {to}"));
+                    }
+                    for s in c.children.iter().filter(|s| s.tag != "DATE") {
+                        add_unique(x, s.clone());
+                    }
+                }
+                // No period on the kept one: it covers everything already.
+                (None, _) if x.child("DATE").is_none() => {}
+                _ => add_unique(keep, c.clone()),
+            },
+            None => add_unique(keep, c.clone()),
+        }
+    }
+}
+
+/// The same citation of `p` twice under one structure: kept once.
+fn dedupe_citations(n: &mut Node, p: &str) {
+    let mut seen: Vec<Node> = Vec::new();
+    n.children.retain(|c| {
+        if c.tag == "SOUR" && c.val() == p {
+            if seen.contains(c) {
+                return false;
+            }
+            seen.push(c.clone());
+        }
+        true
+    });
+    for c in &mut n.children {
+        dedupe_citations(c, p);
+    }
 }

@@ -268,6 +268,62 @@ impl Gedcom {
         Some(&mut rec.children[i])
     }
 
+    /// Leads still open (planned, or only noted) whose record is now in the tree with a citation:
+    /// `(owner, position of the `_GR_TASK` in it, goal)`. A record searched in vain (`NOT_FOUND`),
+    /// found or ignored is left as it is, and so are the parents.
+    pub fn stale_leads(&self) -> Vec<(String, usize, Goal)> {
+        let mut out = Vec::new();
+        for r in &self.records {
+            let Some(x) = r.xref.as_deref() else { continue };
+            for (i, t) in r.children.iter().enumerate().filter(|(_, c)| c.tag == TASK_TAG) {
+                let Some(goal) = Goal::from_tag(t.val()) else { continue };
+                let open = matches!(
+                    TaskState::parse(t.child_val(STAT_TAG).unwrap_or("")),
+                    TaskState::Suggested | TaskState::Planned
+                );
+                if open && cited(r, goal) {
+                    out.push((x.to_string(), i, goal));
+                }
+            }
+        }
+        out
+    }
+
+    /// Closes as found the open leads of these records (and of their unions) whose record is now
+    /// cited, after a proposal was saved. Returns how many were closed.
+    pub fn close_found_leads(&mut self, records: &[String]) -> usize {
+        let mut owners: Vec<String> = records.to_vec();
+        for x in records {
+            if let Some(i) = self.individual(x) {
+                owners.extend(i.fams().into_iter().map(str::to_string));
+            }
+        }
+        let stale: Vec<(String, usize, Goal)> =
+            self.stale_leads().into_iter().filter(|(o, _, _)| owners.contains(o)).collect();
+        stale.iter().filter(|(owner, at, _)| self.close_lead_at(owner, *at)).count()
+    }
+
+    /// Closes as found the `_GR_TASK` at position `at` of `owner` (a record may hold two logs of
+    /// the same lead, after a merge). `false` if it is not an open lead.
+    pub fn close_lead_at(&mut self, owner: &str, at: usize) -> bool {
+        let Some(task) = self.get_mut(owner).and_then(|r| r.children.get_mut(at)).filter(|t| t.tag == TASK_TAG) else {
+            return false;
+        };
+        if !matches!(
+            TaskState::parse(task.child_val(STAT_TAG).unwrap_or("")),
+            TaskState::Suggested | TaskState::Planned
+        ) {
+            return false;
+        }
+        task.set_child_val(STAT_TAG, TaskState::Found.value());
+        if let Some(i) = task.children.iter().position(|c| c.tag == STAT_TAG) {
+            let stat = task.children.remove(i);
+            task.children.insert(0, stat);
+        }
+        self.declare_task_tags();
+        true
+    }
+
     /// Sets the state of a lead, with an optional note (why it is planned or ignored; empty keeps
     /// the current one). `Suggested` removes the log if no search was noted.
     pub fn set_research_state(&mut self, owner: &str, goal: Goal, state: TaskState, note: &str) -> bool {
@@ -298,8 +354,8 @@ impl Gedcom {
             return false;
         }
         self.declare_task_tags();
+        let log = log_node(&self.placed(entry));
         let Some(task) = self.task_mut(owner, goal) else { return false };
-        let log = log_node(entry);
         task.children.push(log);
         let result = entry.result.unwrap_or(SearchResult::Nothing);
         let current = TaskState::parse(task.child_val(STAT_TAG).unwrap_or(""));
@@ -321,6 +377,17 @@ impl Gedcom {
             task.children.insert(0, stat);
         }
         true
+    }
+
+    /// The entry with its place written as the tree writes it, like an event's
+    /// ([`Gedcom::known_place`]): the full name of a place of the tree, or of its only municipality
+    /// of that name.
+    fn placed(&self, entry: &NewEntry) -> NewEntry {
+        let mut e = entry.clone();
+        if !e.place.trim().is_empty() {
+            e.place = self.known_place(&e.place);
+        }
+        e
     }
 
     /// Corrects an entry of a lead's log (a misread name, a search noted on the wrong lead): the
@@ -354,8 +421,9 @@ impl Gedcom {
             [] => return Err(format!("no entry of this lead's log starts with “{start}”")),
             _ => return Err(format!("{} entries start with “{start}”: give more of the text", found.len())),
         };
+        let entry = entry.map(|e| self.placed(e));
         let task = self.task_mut(owner, goal).expect("found above");
-        match entry {
+        match &entry {
             Some(e) => task.children[i] = log_node(e),
             None => {
                 task.children.remove(i);
@@ -495,6 +563,12 @@ fn log_node(entry: &NewEntry) -> Node {
         log.children.push(Node::with_value(AGENT_TAG, entry.agent.trim()));
     }
     log
+}
+
+/// The record of `goal` is in `r` with at least one citation (a baptism for a birth, a burial for a
+/// death).
+fn cited(r: &Node, goal: Goal) -> bool {
+    r.children.iter().any(|e| goal.tags().contains(&e.tag.as_str()) && e.child("SOUR").is_some())
 }
 
 #[cfg(test)]
@@ -687,5 +761,19 @@ mod tests {
         assert!(text.contains("2 TAG _GR_VIEWS "));
         let again = Gedcom::parse(&text).unwrap().research_task("I1", Goal::Death).unwrap();
         assert_eq!(again.log[1].views, "31-33");
+    }
+
+    #[test]
+    fn a_logged_place_is_written_as_the_tree_writes_it() {
+        let file = FILE.replace("2 PLAC Rennes", "2 PLAC Rennes, Ille-et-Vilaine, Bretagne, France");
+        let mut g = Gedcom::parse(&file).unwrap();
+        let search = NewEntry { text: "Deaths 1883–1892".into(), place: "rennes".into(), ..Default::default() };
+        assert!(g.log_research("I1", Goal::Death, &search, false));
+        let other = NewEntry { text: "Deaths, Vitré".into(), place: "Vitré".into(), ..Default::default() };
+        assert!(g.log_research("I1", Goal::Death, &other, false));
+        let log = g.research_task("I1", Goal::Death).unwrap().log;
+        // A place of the tree takes its full name; another stays as written.
+        assert_eq!(log[0].place, "Rennes, Ille-et-Vilaine, Bretagne, France");
+        assert_eq!(log[1].place, "Vitré");
     }
 }
