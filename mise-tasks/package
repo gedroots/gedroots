@@ -3,6 +3,7 @@
 #USAGE flag "--upload" help="Add them to this version's draft GitHub release"
 #
 # Needs the release tools: `MISE_ENV=release mise run package`. Output in <target>/dist:
+# Packaging dry run before 2026.12.2 (llama.cpp built without OpenSSL, #232/#237).
 # - macOS: GEDRoots.dmg, GEDRoots-osx-Setup.pkg, GEDRoots-osx-Portable.zip;
 # - Windows: GEDRoots-win-Setup.exe, GEDRoots-win-Portable.zip;
 # - Linux: GEDRoots.AppImage;
