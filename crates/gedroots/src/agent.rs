@@ -35,9 +35,19 @@ use std::sync::Mutex;
 /// Listening port, fixed so that the command copied into the agent stays valid.
 pub const PORT: u16 = 47_280;
 
+/// The port the server listens on: `GEDROOTS_AGENT_PORT` when it is set, so that a second GEDRoots
+/// (the bench, a development build) can run beside the one in use.
+pub fn port() -> u16 {
+    port_from(std::env::var("GEDROOTS_AGENT_PORT").ok().as_deref())
+}
+
+fn port_from(var: Option<&str>) -> u16 {
+    var.and_then(|v| v.trim().parse().ok()).filter(|&p| p != 0).unwrap_or(PORT)
+}
+
 /// Address of the MCP server.
 pub fn url() -> String {
-    format!("http://127.0.0.1:{PORT}/mcp")
+    format!("http://127.0.0.1:{}/mcp", port())
 }
 
 /// A change queued: its id, the proposals waiting, the issues it would create.
@@ -453,7 +463,7 @@ fn start(token: &str) {
             Ok(rt) => rt,
             Err(e) => return set_status(Status::Failed(e.to_string())),
         };
-        if let Err(e) = rt.block_on(tools::serve(bridge, token, PORT, cancel.clone())) {
+        if let Err(e) = rt.block_on(tools::serve(bridge, token, port(), cancel.clone())) {
             // Stop requested: not an error.
             if !cancel.is_cancelled() {
                 set_status(Status::Failed(e));
@@ -525,7 +535,16 @@ fn new_token() -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{Settings, Tree, new_token, parse};
+    use super::{PORT, Settings, Tree, new_token, parse, port_from};
+
+    #[test]
+    fn the_port_variable_overrides_the_fixed_port() {
+        assert_eq!(port_from(None), PORT);
+        assert_eq!(port_from(Some("47281")), 47_281);
+        assert_eq!(port_from(Some(" 47281 ")), 47_281);
+        assert_eq!(port_from(Some("0")), PORT);
+        assert_eq!(port_from(Some("web")), PORT);
+    }
 
     #[test]
     fn trees_are_named_by_name_file_or_id() {

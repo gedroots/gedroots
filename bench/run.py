@@ -30,7 +30,8 @@ import report  # noqa: E402
 import tasks  # noqa: E402
 
 ROOT = HERE.parent
-MCP_PORT = 47280
+# Not GEDRoots' own port (47280), so that the bench runs while GEDRoots is open.
+MCP_PORT = 47281
 TOKEN = "bench"
 
 # Lean system prompt: the agent is a research assistant, not a coding assistant.
@@ -70,6 +71,7 @@ def start_app(app, tree, run_dir, disp):
     (config / "GEDRoots").mkdir(parents=True, exist_ok=True)
     (config / "GEDRoots" / "agents").write_text(f"enabled=1\ntoken={TOKEN}\nclient=\n")
     env = dict(os.environ,
+               GEDROOTS_AGENT_PORT=str(MCP_PORT),
                XDG_CONFIG_HOME=str(config),
                XDG_DATA_HOME=str(run_dir / "data"),
                XDG_STATE_HOME=str(run_dir / "state"),
@@ -323,7 +325,7 @@ def main():
             (d / f"{t.id}.ged").write_text(tasks.build(t.tree), encoding="utf-8")
         return
     if not free(MCP_PORT):
-        sys.exit(f"port {MCP_PORT} is taken: quit GEDRoots first")
+        sys.exit(f"port {MCP_PORT} is taken: is another bench running?")
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True,
                             text=True).stdout.strip() or "unknown"
     label = a.label or commit
