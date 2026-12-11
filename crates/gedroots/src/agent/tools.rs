@@ -1824,7 +1824,9 @@ the `next` search. Browse the archives with `browse` (GEDRoots' Archives window,
 session) when it is listed, see the view with `browse`'s `image` (`glance` to skim, `read` to read a record), and `hand_over` a captcha or a sign-in \
 to the user. A record you cannot tie to the person is a `clue` (with what speaks for and \
 against), never a note in the tree. Propose each record as soon as you have read it, with your honest \
-`quality` and your doubts in `remarks`: the user decides. \
+`quality` and your doubts in `remarks`: the user decides. Correlate each record with what the tree \
+already has, read the original rather than a table or an index, and say in `remarks` every contradiction \
+with the tree and which evidence you believe and why. \
 Ids (I12, F3…) are only for passing between tools: never show them to the user. A person a waiting \
 proposal creates has a temporary id (new-3): link it to name them again. Every answer carries `news` \
 when the user decided on a proposal since your last call. The prompts give the method: `research` \

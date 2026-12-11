@@ -69,5 +69,9 @@ committed, the run folders (transcripts, saved trees, the MCP call journal in de
 local.
 
 Variables: `--system lean` (default) gives the agent a short research-assistant system prompt,
-`--system default` Claude Code's own; `--tasks T1,T4` picks tasks; `--max-turns` and `--timeout`
+`--system default` Claude Code's own; `--method research` sends the task's request inside
+GEDRoots' `research` prompt (`read_record` likewise), as a user who starts the agent with
+`/mcp__gedroots__research` would, so that a change to a prompt's method shows in the numbers
+(default `none`: the request alone, which measures only the tools and the server's instructions);
+`--tasks T1,T4` picks tasks; `--max-turns` and `--timeout`
 bound a run.
